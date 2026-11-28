@@ -60,6 +60,8 @@ import {
 } from './endgame-summons.js';
 import { readRaw, readTable } from './raw.js';
 import { createEnemyPhaseHpResolver } from './enemy-phase-hp.js';
+import { createEndgameConfigLoader } from './endgame-config.js';
+import { endgamePlacements } from './endgame-occurrences.js';
 import { ENDGAME_TABLE_NAMES } from './source-requirements.js';
 import { resolvePureFictionFinalHp, resolvePureFictionHpModifier } from './pure-fiction-hp.js';
 import {
@@ -817,38 +819,26 @@ function summarizeSummons(
     unresolvedStance: 0,
     invalidReferences: 0
   };
-  for (const group of dataset.groups)
-    for (const encounter of group.encounters)
-      for (const slot of encounter.battles)
-        for (const stage of slot.stages) {
-          const model = stage.waveModel;
-          const enemies =
-            model.kind === 'fixed'
-              ? model.waves.flatMap((wave) => wave.enemies)
-              : model.waves.flatMap((wave) =>
-                  wave.monsterGroups.flatMap((group) => group.orderedEnemies)
-                );
-          for (const enemy of enemies) {
-            counts.presets++;
-            if (enemy.mechanics.summons.length) counts.declaredSummoners++;
-            if (!enemy.summonTargets?.length) continue;
-            counts.summoners++;
-            summonerVariants.add(enemy.monsterId);
-            for (const target of enemy.summonTargets) {
-              counts.candidates++;
-              counts[target.hp.status]++;
-              if (target.speed.status === 'unavailable') counts.unresolvedSpeed++;
-              if (target.toughness.display.status === 'unavailable') counts.unresolvedStance++;
-              const reasons = [target.hp, target.speed, target.toughness.display].flatMap((stat) =>
-                'reason' in stat ? [summarizeStatGap(stat.reason)] : []
-              );
-              for (const reason of new Set(reasons))
-                classified.set(reason, (classified.get(reason) ?? 0) + 1);
-              targetVariants.add(target.monsterId);
-              variantPairs.add(`${enemy.monsterId}:${target.monsterId}`);
-            }
-          }
-        }
+  for (const { enemy } of endgamePlacements(dataset)) {
+    counts.presets++;
+    if (enemy.mechanics.summons.length) counts.declaredSummoners++;
+    if (!enemy.summonTargets?.length) continue;
+    counts.summoners++;
+    summonerVariants.add(enemy.monsterId);
+    for (const target of enemy.summonTargets) {
+      counts.candidates++;
+      counts[target.hp.status]++;
+      if (target.speed.status === 'unavailable') counts.unresolvedSpeed++;
+      if (target.toughness.display.status === 'unavailable') counts.unresolvedStance++;
+      const reasons = [target.hp, target.speed, target.toughness.display].flatMap((stat) =>
+        'reason' in stat ? [summarizeStatGap(stat.reason)] : []
+      );
+      for (const reason of new Set(reasons))
+        classified.set(reason, (classified.get(reason) ?? 0) + 1);
+      targetVariants.add(target.monsterId);
+      variantPairs.add(`${enemy.monsterId}:${target.monsterId}`);
+    }
+  }
   counts.invalidReferences = diagnostics
     .filter(
       ({ mode, code }) =>
@@ -882,11 +872,13 @@ type SummonCoverage = ReturnType<typeof summarizeSummons>;
 
 export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
   const tables = await loadTables(root);
-  const resolvePhaseHp = createEnemyPhaseHpResolver(root, tables.monsterSkills);
+  const loadConfig = createEndgameConfigLoader(root);
+  const resolvePhaseHp = createEnemyPhaseHpResolver(root, tables.monsterSkills, loadConfig);
   const inspectSummonTasks = createSummonTaskResolver(
     root,
     tables.monsterSkills,
-    tables.battleEvents
+    tables.battleEvents,
+    loadConfig
   );
   const summonDiagnostics = new Map<string, SummonDiagnostic>();
   const summonRelationEvidence: SummonRelationEvidence[] = [];
@@ -1242,8 +1234,8 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         return result;
       }
       result.characterConfig = template.JsonConfig;
-      const characterFile = path.join(root, template.JsonConfig);
-      if (!(await fileExists(characterFile))) {
+      const character = await loadConfig(template.JsonConfig);
+      if (!character) {
         result.complete = false;
         diagnostics.characterConfigsMissing += 1;
         diagnostics.warn('missing-character-config', '无法读取敌人角色配置', {
@@ -1252,12 +1244,12 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         });
         return result;
       }
-      const character = await readRaw<Record<string, unknown>>(root, template.JsonConfig);
       const phaseCount = integer(character.MaxMonsterPhase ?? 0, 'MaxMonsterPhase');
       if (phaseCount > 0) result.phaseCount = phaseCount;
       result.abilityReferences = collectAbilityReferences(character);
       const abilityPath = companionAbilityPath(template.JsonConfig);
-      if (!(await fileExists(path.join(root, abilityPath)))) {
+      const ability = await loadConfig(abilityPath);
+      if (!ability) {
         result.complete = false;
         diagnostics.abilityConfigsMissing += 1;
         diagnostics.warn('missing-ability-config', '无法确定或读取 companion ability 配置', {
@@ -1267,7 +1259,6 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         return result;
       }
       result.abilityConfig = abilityPath;
-      const ability = await readRaw<Record<string, unknown>>(root, abilityPath);
       const operationTypes: string[] = [];
       collectOperationTypes(ability, operationTypes);
       result.sharedHp = operationTypes.some((type) => type.endsWith('.DefineHPSharedGroup'));

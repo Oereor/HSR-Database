@@ -5,14 +5,12 @@ import { describe, expect, it } from 'vitest';
 import type {
   EndgameDatasetByMode,
   EndgameBattleSlot,
-  EndgameGroup,
   EndgameMode,
   EndgameStage,
   EnemyOccurrence,
   ResolvedMazeBuff
 } from '../../src/lib/domain/endgame';
 import {
-  buildEndgameDomain,
   buildUniqueIndex,
   resolveEndgameSchedule,
   resolveStageInfiniteGroupId
@@ -41,13 +39,20 @@ import {
 } from '../../scripts/data/pure-fiction-hp';
 
 const modes: EndgameMode[] = ['moc', 'pf', 'as', 'aa'];
+const datasets = new Map<EndgameMode, Promise<EndgameDatasetByMode[EndgameMode]>>();
 
 async function dataset<TMode extends EndgameMode>(
   mode: TMode
 ): Promise<EndgameDatasetByMode[TMode]> {
-  return JSON.parse(
-    await readFile(path.join(generatedRoot, 'views', 'zh-CN', 'endgame', `${mode}.json`), 'utf8')
-  ) as EndgameDatasetByMode[TMode];
+  let pending = datasets.get(mode);
+  if (!pending) {
+    pending = readFile(
+      path.join(generatedRoot, 'views', 'zh-CN', 'endgame', `${mode}.json`),
+      'utf8'
+    ).then((data) => JSON.parse(data) as EndgameDatasetByMode[EndgameMode]);
+    datasets.set(mode, pending);
+  }
+  return (await pending) as EndgameDatasetByMode[TMode];
 }
 
 function occurrences(stage: EndgameStage): EnemyOccurrence[] {
@@ -930,31 +935,6 @@ describe('历史 PF 波次组引用', () => {
 });
 
 describe('Endgame 真实数据管线', () => {
-  it('构建仅驻内存的中立结构、TextRef 与唯一 raw occurrence identity', async () => {
-    const domain = await buildEndgameDomain(
-      path.resolve(process.env.HSR_DATA_ROOT ?? '../TurnBasedGameData')
-    );
-    const groups = modes.flatMap((mode) => domain.datasets[mode].groups as EndgameGroup[]);
-    const encounters = groups.flatMap((group) => group.encounters);
-    const allOccurrences = encounters
-      .flatMap((encounter) => encounter.battles)
-      .flatMap((battle) => battle.stages)
-      .flatMap(occurrences);
-    expect(groups.every((group) => group.name === undefined)).toBe(true);
-    expect(encounters.every((encounter) => encounter.name === undefined)).toBe(true);
-    expect(allOccurrences.every((occurrence) => occurrence.name === undefined)).toBe(true);
-    const identities = allOccurrences.map(({ occurrenceId }) => occurrenceId);
-    expect(identities.every(Boolean)).toBe(true);
-    expect(new Set(identities).size).toBe(identities.length);
-    const turbulence = domain.datasets.moc.groups
-      .find(({ groupId }) => groupId === 1034)
-      ?.encounters.find(({ configId }) => configId === 5312)?.memoryTurbulence?.buff;
-    expect(turbulence?.nameSource?.kind).toBe('direct');
-    expect(turbulence?.descriptionSource?.kind).toBe('parameterized');
-    expect(turbulence?.name).toBeUndefined();
-    expect(turbulence?.description).toBeUndefined();
-  }, 120_000);
-
   it('所有 occurrence 名称均通过稳定 MonsterTemplateID join projected Enemy view', async () => {
     const enemyCatalog = JSON.parse(
       await readFile(path.join(generatedRoot, 'views', 'zh-CN', 'catalogs', 'enemies.json'), 'utf8')

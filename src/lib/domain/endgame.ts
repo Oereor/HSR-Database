@@ -4,7 +4,7 @@ import type { NeutralTextSource } from './neutral';
 export type DecimalString = string & { readonly __decimalString: unique symbol };
 
 export type EndgameMode = 'moc' | 'pf' | 'as' | 'aa';
-export const ENDGAME_SCHEMA_VERSION = 29 as const;
+export const ENDGAME_SCHEMA_VERSION = 30 as const;
 
 export function supportsEndgameSummons(
   mode: EndgameMode,

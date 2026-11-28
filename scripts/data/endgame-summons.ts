@@ -12,7 +12,7 @@ import type {
 } from '../../src/lib/domain/endgame.js';
 import { decimalEquals } from './decimal.js';
 import { effectiveSkillParams, resolveSkillValue } from './enemy-skill-params.js';
-import { readRaw } from './raw.js';
+import { createEndgameConfigLoader } from './endgame-config.js';
 
 type Raw = Record<string, any>;
 type Evidence = { file: string; name: string; pointer?: string };
@@ -96,6 +96,7 @@ function customValues(character: Raw, monster: Raw) {
     keys.set(hash, keys.has(hash) ? undefined : key);
   }
   return {
+    keys: [...values.keys()],
     byName: (key: string) => unwrap(values.get(key)),
     byHash: (hash: string) => unwrap(values.get(keys.get(hash) ?? ''))
   };
@@ -103,6 +104,13 @@ function customValues(character: Raw, monster: Raw) {
 
 type Frame = { node: Raw; pointer: string; parents: Frame[]; earlier: Raw[] };
 type Template = { body: Raw; pointer: string };
+type LocalSummons = { definite: Set<number>; possible: Set<number>; unbound: boolean };
+
+function mergeSummons(into: LocalSummons, next: LocalSummons) {
+  for (const id of next.definite) into.definite.add(id);
+  for (const id of next.possible) into.possible.add(id);
+  into.unbound ||= next.unbound;
+}
 
 function* taskFrames(value: unknown, pointer = '', parents: Frame[] = []): Generator<Frame> {
   if (!value || typeof value !== 'object') return;
@@ -219,12 +227,19 @@ function inheritedStats(properties: unknown): Stat[] {
 export function createSummonTaskResolver(
   root: string,
   skillRows: readonly Raw[],
-  battleEventRows: ReadonlyArray<{ BattleEventID: number; AbilityList?: string[] }> = []
+  battleEventRows: ReadonlyArray<{ BattleEventID: number; AbilityList?: string[] }> = [],
+  load: (file: string) => Promise<Raw | undefined> = createEndgameConfigLoader(root)
 ) {
   const events = new Map(battleEventRows.map((row) => [row.BattleEventID, row.AbilityList ?? []]));
   const skills = new Map(skillRows.map((skill) => [skill.SkillID, skill]));
-  const files = new Map<string, Promise<Raw | undefined>>();
   const byMonster = new Map<string, Promise<SummonTaskEvidence>>();
+  const fileIndexes = new Map<string, Promise<Ability[]>>();
+  type Ability = Evidence & {
+    body: Raw;
+    globals: Raw;
+    aliases: Raw;
+    templates: Map<string, Template>;
+  };
   let abilityFiles: Promise<string[]> | undefined;
 
   function familyAbilityFiles(characterPath: string) {
@@ -242,16 +257,29 @@ export function createSummonTaskResolver(
         .map((file) => `${monsterAbilityDirectory}/${file}`)
     );
   }
-  function load(file: string) {
-    if (!files.has(file))
-      files.set(
-        file,
-        readRaw<Raw>(root, file).catch((error) => {
-          if (error.cause?.code === 'ENOENT') return undefined;
-          throw error;
-        })
-      );
-    return files.get(file)!;
+  function fileIndex(file: string) {
+    let pending = fileIndexes.get(file);
+    if (!pending) {
+      pending = load(file).then((config) => {
+        const templates = new Map<string, Template>(
+          (config?.GlobalTemplates ?? []).map((body: Raw, index: number) => [
+            body.Name,
+            { body, pointer: `/GlobalTemplates/${index}` }
+          ])
+        );
+        return (config?.AbilityList ?? []).map((body: Raw, position: number) => ({
+          file,
+          name: body.Name,
+          body,
+          globals: config?.GlobalModifiers ?? {},
+          aliases: config?.GlobalTargetAlias ?? {},
+          pointer: `/AbilityList/${position}`,
+          templates
+        }));
+      });
+      fileIndexes.set(file, pending);
+    }
+    return pending;
   }
 
   async function inspect(
@@ -274,35 +302,14 @@ export function createSummonTaskResolver(
         'Config/ConfigAbility/Monster/Monster_Common_Ability.json'
       ])
     ];
-    type Ability = Evidence & {
-      body: Raw;
-      globals: Raw;
-      aliases: Raw;
-      templates: Map<string, Template>;
-    };
     const abilities = new Map<string, Ability>();
     const alternatives = new Map<string, Ability | null>();
     async function indexAbilities(file: string, primary: boolean) {
-      const config = await load(file);
-      const templates = new Map<string, Template>(
-        (config?.GlobalTemplates ?? []).map((body: Raw, index: number) => [
-          body.Name,
-          { body, pointer: `/GlobalTemplates/${index}` }
-        ])
-      );
-      for (const [index, body] of (config?.AbilityList ?? []).entries()) {
-        if (abilities.has(body.Name)) continue;
-        const ability = {
-          file,
-          name: body.Name,
-          body,
-          globals: config?.GlobalModifiers ?? {},
-          aliases: config?.GlobalTargetAlias ?? {},
-          pointer: `/AbilityList/${index}`,
-          templates
-        };
-        if (primary) abilities.set(body.Name, ability);
-        else alternatives.set(body.Name, alternatives.has(body.Name) ? null : ability);
+      for (const ability of await fileIndex(file)) {
+        const { name } = ability;
+        if (abilities.has(name)) continue;
+        if (primary) abilities.set(name, ability);
+        else alternatives.set(name, alternatives.has(name) ? null : ability);
       }
     }
     for (const file of paths) await indexAbilities(file, true);
@@ -339,6 +346,7 @@ export function createSummonTaskResolver(
     }
 
     const sharedGroups: SharedGroup[] = [];
+    const constructedParts = new Set<number>();
     const sharedGuard = sharedGuards.get(ownerId);
     let guardMatched = false;
     let reproduction: Evidence | undefined;
@@ -346,6 +354,7 @@ export function createSummonTaskResolver(
     const active = new Set<Raw>();
     const initialFloats = character.DynamicValues?.Floats ?? {};
     type LevelValues = ReadonlyMap<string, string | number | undefined>;
+    const monsterDynamic = customValues({}, { CustomValues: monster.DynamicValues });
 
     function readValue(value: Raw, floats: Raw, level: LevelValues, allowCustom = true) {
       const fixed =
@@ -358,7 +367,7 @@ export function createSummonTaskResolver(
         return id(values.byName(binding.TriggerKey));
       if (binding && binding.Type !== 'None') return undefined;
       if (level.has(hash)) return id(level.get(hash));
-      return allowCustom ? id(values.byHash(hash)) : undefined;
+      return allowCustom ? (id(monsterDynamic.byHash(hash)) ?? id(values.byHash(hash))) : undefined;
     }
 
     function targetFor(data: Raw, floats: Raw, level: LevelValues, casterIsOwner: boolean) {
@@ -404,13 +413,59 @@ export function createSummonTaskResolver(
       return level;
     }
 
+    function casterPredicate(node: Raw, casterIsOwner: boolean): boolean | undefined {
+      if (!casterIsOwner || node?.TargetType?.Alias !== 'Caster') return;
+      if (node.CompareType && node.CompareType !== 'Equal') return;
+      const kind = taskKind(node);
+      const pair =
+        kind === 'ByCompareMonsterTemplateID'
+          ? [id(monster.MonsterTemplateID), constant(node.TargetMonsterTemplateID)]
+          : kind === 'ByCompareMonsterID'
+            ? [id(monster.MonsterID), constant(node.TargetMonsterID)]
+            : [];
+      if (pair.length === 2 && pair.every((value) => value !== undefined))
+        return (pair[0] === pair[1]) !== (node.Inverse === true);
+    }
+
+    function memberPredicate(node: Raw, targetId: number): boolean | undefined {
+      const kind = taskKind(node);
+      if (kind === 'ByAny' || kind === 'ByAll') {
+        const results: Array<boolean | undefined> = (node.PredicateList ?? []).map((item: Raw) =>
+          memberPredicate(item, targetId)
+        );
+        const decisive = kind === 'ByAny';
+        if (results.includes(decisive)) return decisive !== (node.Inverse === true);
+        if (results.length && !results.includes(undefined))
+          return !decisive !== (node.Inverse === true);
+        return;
+      }
+      if (
+        kind !== 'ByCompareMonsterID' ||
+        (node.TargetType && node.TargetType.Alias !== 'ParamEntity') ||
+        (node.CompareType && node.CompareType !== 'Equal')
+      )
+        return;
+      const compared = constant(node.TargetMonsterID);
+      if (compared !== undefined) return (compared === targetId) !== (node.Inverse === true);
+    }
+
+    function templateValues(node: Raw, floats: Raw, level: LevelValues, casterIsOwner: boolean) {
+      const result = new Map(level);
+      for (const [key, value] of Object.entries(node.DynamicValues ?? {})) {
+        if (key === 'Floats' || !value || typeof value !== 'object') continue;
+        result.set(summonConfigKeyHash(key), readValue(value as Raw, floats, level, casterIsOwner));
+      }
+      return result;
+    }
+
     function scan(
       scope: Ability,
       floats: Raw,
       inheritedLevel: LevelValues,
       casterIsOwner: boolean,
       modifierOwnerIsOwner = false,
-      conditional = false
+      conditional = false,
+      incomingSummons?: LocalSummons
     ) {
       const { body, file, name } = scope;
       if (active.has(body)) return;
@@ -420,14 +475,124 @@ export function createSummonTaskResolver(
       const templates = new Map(scope.templates);
       for (const [index, body] of (TaskListTemplate ?? []).entries())
         templates.set(body.Name, { body, pointer: `${scope.pointer}/TaskListTemplate/${index}` });
+
+      function localSummons(
+        steps: readonly Raw[],
+        level: LevelValues,
+        floats = bindings,
+        visiting = new Set<Raw>()
+      ): LocalSummons {
+        const result: LocalSummons = { definite: new Set(), possible: new Set(), unbound: false };
+        for (const step of steps) {
+          if (taskKind(step) === 'SummonMonster') {
+            for (const data of step.SummonMonsterDataList ?? []) {
+              const target = targetFor(data, floats, level, casterIsOwner);
+              if (target === undefined) result.unbound = true;
+              else {
+                result.definite.add(target);
+                result.possible.add(target);
+              }
+            }
+          } else if (taskKind(step) === 'PredicateTaskList') {
+            const decision = casterPredicate(step.Predicate, casterIsOwner);
+            if (decision !== undefined) {
+              mergeSummons(
+                result,
+                localSummons(
+                  (decision ? step.SuccessTaskList : step.FailedTaskList) ?? [],
+                  level,
+                  floats,
+                  visiting
+                )
+              );
+            } else {
+              const success = localSummons(step.SuccessTaskList ?? [], level, floats, visiting);
+              const failure = localSummons(step.FailedTaskList ?? [], level, floats, visiting);
+              mergeSummons(result, {
+                definite: new Set([...success.definite].filter((id) => failure.definite.has(id))),
+                possible: new Set([...success.possible, ...failure.possible]),
+                unbound: success.unbound || failure.unbound
+              });
+            }
+          } else if (taskKind(step) === 'IncludeTaskListTemplate') {
+            const template = templates.get(unwrap(step.Name ?? step.TemplateName));
+            if (!template || visiting.has(template.body)) {
+              result.unbound = true;
+              continue;
+            }
+            visiting.add(template.body);
+            mergeSummons(
+              result,
+              localSummons(
+                template.body.TaskList ?? [],
+                templateValues(step, floats, level, casterIsOwner),
+                {
+                  ...floats,
+                  ...step.DynamicValues?.Floats,
+                  ...template.body.DynamicValues?.Floats
+                },
+                visiting
+              )
+            );
+            visiting.delete(template.body);
+          } else if (
+            taskKind(step) === 'RandomConfig' &&
+            JSON.stringify(step).includes('SummonMonster')
+          ) {
+            result.unbound = true;
+          }
+        }
+        return result;
+      }
+
+      function prefixSummons(earlier: Raw[], parents: Frame[]) {
+        const prefix = localSummons(earlier, inheritedLevel);
+        if (incomingSummons) mergeSummons(prefix, incomingSummons);
+        for (const parent of parents) {
+          if (['PredicateTaskList', 'RetargetList', 'Retarget'].includes(taskKind(parent.node)))
+            mergeSummons(prefix, localSummons(parent.earlier, inheritedLevel));
+        }
+        return prefix;
+      }
+
       for (const { node, pointer, parents, earlier } of taskFrames(logic, scope.pointer)) {
-        const fromBranch =
-          conditional ||
-          parents.some(({ node }) =>
-            ['PredicateTaskList', 'RandomConfig'].includes(taskKind(node))
-          );
+        let fromBranch = conditional;
+        let unreachable = false;
+        for (const parent of parents) {
+          if (
+            taskKind(parent.node) === 'RandomConfig' ||
+            (taskKind(parent.node) === 'SummonMonster' &&
+              pointer.slice(parent.pointer.length).includes('/OnMonsterCreate/'))
+          )
+            fromBranch = true;
+          if (taskKind(parent.node) !== 'PredicateTaskList') continue;
+          const decision = casterPredicate(parent.node.Predicate, casterIsOwner);
+          const branch = pointer.slice(parent.pointer.length + 1).split('/')[0];
+          if (decision === undefined) fromBranch = true;
+          else if (branch === (decision ? 'FailedTaskList' : 'SuccessTaskList')) unreachable = true;
+        }
+        if (unreachable) continue;
         const kind = taskKind(node);
         const provenance = { file, name, pointer };
+        if (kind === 'ConstructBodyPart' && casterIsOwner) {
+          const targetId = targetFor(node, bindings, inheritedLevel, casterIsOwner);
+          if (targetId !== undefined && declared.includes(targetId)) {
+            constructedParts.add(targetId);
+            const override = node.OverrideEliteGroup;
+            const creation = creationEffects(node.OnMonsterCreate);
+            tasks.push({
+              ...provenance,
+              targetId,
+              eliteOverride:
+                override === undefined
+                  ? undefined
+                  : (readValue(override, bindings, inheritedLevel, casterIsOwner) ?? 'dynamic'),
+              inherited: inheritedStats(node.InheritPropertyList),
+              unknownCreation: creation.unknown,
+              creationChanges: creation.changed
+            });
+          }
+        }
         if (kind === 'SummonMonster') {
           for (const [index, data] of (node.SummonMonsterDataList ?? []).entries()) {
             const hash = data.MonsterIDFromCustomValue?.Hash ?? directHash(data.MonsterID);
@@ -465,12 +630,13 @@ export function createSummonTaskResolver(
               ? casterIsOwner
               : main === 'ModifierOwnerEntity' && modifierOwnerIsOwner;
           const retarget = parents.findLast(({ node }) => taskKind(node) === 'RetargetList')?.node;
-          const localSummons = earlier.filter((step) => taskKind(step) === 'SummonMonster');
-          const targetIds = localSummons.flatMap((step) =>
-            (step.SummonMonsterDataList ?? []).map((data: Raw) =>
-              targetFor(data, bindings, inheritedLevel, casterIsOwner)
-            )
-          );
+          const prefix = prefixSummons(earlier, parents);
+          const latest = earlier.at(-1);
+          const lastData = latest?.SummonMonsterDataList;
+          const last =
+            taskKind(latest) === 'SummonMonster' && lastData?.length === 1
+              ? targetFor(lastData[0], bindings, inheritedLevel, casterIsOwner)
+              : undefined;
           const exact = (
             target: Raw | undefined,
             seen = new Set<string>()
@@ -485,17 +651,12 @@ export function createSummonTaskResolver(
             if (
               alias === 'CasterSummonedMinions' &&
               casterIsOwner &&
-              targetIds.length &&
-              targetIds.every((value: number | undefined) => value !== undefined)
+              prefix.definite.size &&
+              prefix.definite.size === prefix.possible.size &&
+              !prefix.unbound
             )
-              return [...new Set(targetIds)] as number[];
-            if (
-              alias === 'LastSummonMonsters' &&
-              localSummons.length &&
-              localSummons.at(-1)?.SummonMonsterDataList?.length === 1 &&
-              targetIds.at(-1)
-            )
-              return [targetIds.at(-1)!];
+              return [...prefix.definite];
+            if (alias === 'LastSummonMonsters' && last !== undefined) return [last];
             if (typeof alias === 'string' && scope.aliases[alias] && !seen.has(alias))
               return exact(scope.aliases[alias], new Set([...seen, alias]));
             if (
@@ -516,11 +677,24 @@ export function createSummonTaskResolver(
               if (member !== undefined) return [member];
             }
           };
-          const members =
-            selector === 'ParamEntityList' && retarget && !retarget.Predicate
-              ? exact(retarget.TargetType)
-              : exact(node.SubTargets);
+          const memberSelector =
+            selector === 'ParamEntityList' && retarget ? retarget.TargetType : node.SubTargets;
+          const filtered = selector === 'ParamEntityList' && !!retarget?.Predicate;
+          const selection = !filtered
+            ? undefined
+            : memberSelector?.Alias === 'AllDarkTeam'
+              ? [ownerId, ...declared]
+              : exact(memberSelector);
+          const filteredMembers = selection?.filter(
+            (id) => memberPredicate(retarget!.Predicate, id) === true
+          );
+          const filteredPossible = selection?.filter(
+            (id) => memberPredicate(retarget!.Predicate, id) === undefined
+          );
+          const members = filtered ? filteredMembers : exact(memberSelector);
           const mainIds = exact(node.MainTarget);
+          const directCasterMembers =
+            !filtered && memberSelector?.Alias === 'CasterSummonedMinions' && casterIsOwner;
           const bounded = mainIds && members && new Set([...mainIds, ...members]).size > 1;
           if (bounded && !fromBranch) {
             const pool = [...new Set([...mainIds, ...members])];
@@ -528,15 +702,19 @@ export function createSummonTaskResolver(
             sharedGroups.push({
               ...provenance,
               members: confirmed,
-              possible: [],
+              possible: (filteredPossible ?? []).filter(
+                (id) => declared.includes(id) && !pool.includes(id)
+              ),
               ownerMember: pool.includes(ownerId),
               selector
             });
           } else {
             const guarded = sharedGuard?.name === name && sharedGuard.selector === selector;
+            const locallyBound = directCasterMembers && !prefix.unbound && prefix.possible.size > 0;
             const broad = [
               'ParamEntityList',
               'CasterSummonedMinions',
+              'LastSummonMonsters',
               'AllDarkTeam - ModifierOwnerEntity'
             ].includes(selector);
             if (guarded) guardMatched = true;
@@ -550,15 +728,28 @@ export function createSummonTaskResolver(
                   .filter((task) => task.name === name && task.file === file)
                   .map((task) => task.pointer)
               ).size >= sharedGuard.targets.length;
+            const confirmed = fallback
+              ? sharedGuard.targets
+              : directCasterMembers && mainIds && !fromBranch
+                ? declared.filter((id) => id !== ownerId && prefix.definite.has(id))
+                : [];
+            const possible = fallback
+              ? []
+              : guarded
+                ? sharedGuard.targets
+                : filtered && selection
+                  ? [...(members ?? []), ...(filteredPossible ?? [])]
+                  : (members ??
+                    (locallyBound
+                      ? declared.filter((id) => prefix.possible.has(id))
+                      : broad
+                        ? declared
+                        : []));
             sharedGroups.push({
               ...provenance,
-              members: fallback ? sharedGuard.targets : [],
-              possible: fallback
-                ? []
-                : guarded
-                  ? sharedGuard.targets
-                  : (members ?? (broad ? declared : [])),
-              ownerMember,
+              members: confirmed,
+              possible: possible.filter((id) => !confirmed.includes(id)),
+              ownerMember: mainIds?.includes(ownerId) ?? ownerMember,
               selector
             });
           }
@@ -585,7 +776,7 @@ export function createSummonTaskResolver(
                   : `/GlobalModifiers/${modifierName}`
               },
               bindings,
-              inheritedLevel,
+              templateValues(node, bindings, inheritedLevel, casterIsOwner),
               casterIsOwner,
               (casterIsOwner && node.TargetType?.Alias === 'Caster') ||
                 (modifierOwnerIsOwner && node.TargetType?.Alias === 'ModifierOwnerEntity'),
@@ -605,10 +796,11 @@ export function createSummonTaskResolver(
                 pointer: template.pointer
               },
               { ...bindings, ...node.DynamicValues?.Floats },
-              inheritedLevel,
+              templateValues(node, bindings, inheritedLevel, casterIsOwner),
               casterIsOwner,
               modifierOwnerIsOwner,
-              fromBranch
+              fromBranch,
+              prefixSummons(earlier, parents)
             );
           else if (typeof templateName === 'string') unboundAbilities.add(templateName);
         }
@@ -636,32 +828,38 @@ export function createSummonTaskResolver(
       if (match) scan(match, initialFloats, new Map(), true);
       else if (typeof name === 'string' && !/Camera/i.test(name)) unboundAbilities.add(name);
     }
+    // One operation can be reached from multiple bindings. Keep results with different
+    // concrete parameters separate, while avoiding duplicate audit events for identical scans.
+    const unique = <T>(rows: T[]) => [
+      ...new Map(rows.map((row) => [JSON.stringify(row), row])).values()
+    ];
+    const partsWithoutElite =
+      character.MonsterConfig?.InheritEliteGroupForBodyPart === false
+        ? [
+            ...new Set([
+              ...constructedParts,
+              ...values.keys
+                .filter((key) => /^PartEntity\d+_MonsterID$/.test(key))
+                .map((key) => id(values.byName(key)))
+                .filter(
+                  (member): member is number => member !== undefined && declared.includes(member)
+                )
+            ])
+          ]
+        : undefined;
     return {
-      tasks,
-      sharedGroups,
+      tasks: unique(tasks),
+      sharedGroups: unique(sharedGroups),
       reproduction,
       missingGuard:
         (!!sharedGuard && !guardMatched) || (broodSkillIds.has(ownerId) && !reproduction),
       unboundAbilities: [...unboundAbilities],
-      ...(character.MonsterConfig?.InheritEliteGroupForBodyPart === false
-        ? {
-            bodyPartsWithoutEliteInheritance: Object.keys(
-              Object.fromEntries(
-                (monster.CustomValues ?? []).map((row: Raw) => [row.BFLIFKBEOPJ, row.MNDFOPKBHKP])
-              )
-            )
-              .filter((key) => /^PartEntity\d+_MonsterID$/.test(key))
-              .map((key) => id(values.byName(key)))
-              .filter(
-                (member): member is number => member !== undefined && declared.includes(member)
-              )
-          }
-        : {})
+      ...(partsWithoutElite?.length ? { bodyPartsWithoutEliteInheritance: partsWithoutElite } : {})
     };
   }
 
   return (monster: Raw, characterPath?: string) => {
-    const key = String(monster.MonsterID);
+    const key = JSON.stringify([monster.MonsterID, characterPath]);
     if (!byMonster.has(key)) byMonster.set(key, inspect(monster, characterPath));
     return byMonster.get(key)!;
   };

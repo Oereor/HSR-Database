@@ -8,6 +8,7 @@ import {
   selectSummonStats,
   type SummonTaskEvidence
 } from '../../scripts/data/endgame-summons.js';
+import { stagePlacements } from '../../scripts/data/endgame-occurrences.js';
 import { resolveEndgameHpBase } from '../../scripts/data/enemy-stats.js';
 import { canonicalDecimal } from '../../scripts/data/decimal.js';
 import * as raw from '../../scripts/data/raw.js';
@@ -158,6 +159,84 @@ const readKey = (key: string) => ({
 
 describe('Concrete summon binding', () => {
   it.each([
+    [101, 201, 301, 401, 501],
+    [1912, 2829, 3910, 4901, 5902]
+  ])(
+    'keeps ordered pool membership local to the tasks that can reach it (%s)',
+    async (owner, first, second, conditional, later) => {
+      const characterFile = 'Config/ConfigCharacter/Monster/Monster_Fixture_00_Config.json';
+      const spawn = (MonsterID: ReturnType<typeof fixed> | ReturnType<typeof readKey>) =>
+        op('SummonMonster', { SummonMonsterDataList: [{ MonsterID }] });
+      const share = op('DefineHPSharedGroup', {
+        MainTarget: alias('Caster'),
+        SubTargets: alias('CasterSummonedMinions')
+      });
+      const source = {
+        AbilityList: [
+          {
+            Name: 'Init',
+            OnStart: [
+              op('PredicateTaskList', {
+                Predicate: op('ByCompareMonsterTemplateID', {
+                  TargetType: alias('Caster'),
+                  TargetMonsterTemplateID: fixed(owner)
+                }),
+                SuccessTaskList: [
+                  spawn(readKey('LeadSlot')),
+                  op('IncludeTaskListTemplate', {
+                    Name: 'Pool',
+                    DynamicValues: { Companion: fixed(second) }
+                  })
+                ],
+                FailedTaskList: [spawn(fixed(later)), share]
+              }),
+              spawn(fixed(later))
+            ]
+          }
+        ],
+        GlobalTemplates: [
+          {
+            Name: 'Pool',
+            TaskList: [
+              spawn(readKey('Companion')),
+              op('PredicateTaskList', {
+                Predicate: op('RuntimeCondition'),
+                SuccessTaskList: [spawn(fixed(conditional))]
+              }),
+              share
+            ]
+          }
+        ]
+      };
+      const resolver = createSummonTaskResolver('node_modules', [], [], async (file) =>
+        file === characterFile
+          ? { AbilityList: ['Init'] }
+          : file.endsWith('Fixture_00_Ability.json')
+            ? source
+            : undefined
+      );
+      const evidence = await resolver(
+        {
+          MonsterID: owner,
+          MonsterTemplateID: owner,
+          SummonIDList: [first, second, conditional, later],
+          DynamicValues: [{ BFLIFKBEOPJ: 'LeadSlot', MNDFOPKBHKP: { Value: String(first) } }]
+        },
+        characterFile
+      );
+      const context = (id: number) =>
+        resolveSummonContext(owner, id, actorElite, evidence, regular);
+      expect(evidence.sharedGroups).toEqual([
+        expect.objectContaining({ members: [first, second], possible: [conditional] })
+      ]);
+      expect(context(first).shared).toBe(true);
+      expect(context(second).shared).toBe(true);
+      expect(context(conditional).unresolved.get('hp')).toBe('unresolved-shared-membership');
+      expect(context(later).unresolved.size).toBe(0);
+    }
+  );
+
+  it.each([
     [901, 902, 903],
     [40003, 70004, 1200302]
   ])(
@@ -306,13 +385,56 @@ describe('Concrete summon binding', () => {
       load.mockRestore();
     }
   });
+
+  it('binds an explicit RetargetList filter without expanding the other candidates', async () => {
+    const characterFile = 'Config/ConfigCharacter/Monster/Monster_Fixture_00_Config.json';
+    const source = {
+      AbilityList: [
+        {
+          Name: 'Init',
+          OnStart: [
+            op('SummonMonster', {
+              SummonMonsterDataList: [52, 57].map((id) => ({ MonsterID: fixed(id) }))
+            }),
+            op('RetargetList', {
+              TargetType: alias('AllDarkTeam'),
+              Predicate: op('ByCompareMonsterID', {
+                TargetType: alias('ParamEntity'),
+                TargetMonsterID: fixed(52)
+              }),
+              TaskList: [
+                op('DefineHPSharedGroup', {
+                  MainTarget: alias('Caster'),
+                  SubTargets: alias('ParamEntityList')
+                })
+              ]
+            })
+          ]
+        }
+      ]
+    };
+    const inspect = createSummonTaskResolver('node_modules', [], [], async (file) =>
+      file === characterFile
+        ? { AbilityList: ['Init'] }
+        : file.endsWith('Fixture_00_Ability.json')
+          ? source
+          : undefined
+    );
+    const evidence = await inspect({ MonsterID: 50, SummonIDList: [52, 57] }, characterFile);
+    expect(evidence.sharedGroups).toEqual([
+      expect.objectContaining({ ownerMember: true, members: [52], possible: [] })
+    ]);
+    const independent = resolveSummonContext(50, 57, actorElite, evidence, regular);
+    expect(independent.shared).toBe(false);
+    expect(independent.unresolved.size).toBe(0);
+  });
 });
 
 describe('Pinned Endgame summon data', () => {
   let domain: EndgameDomain;
   beforeAll(async () => {
     domain = await buildEndgameDomain(assertDataRoot());
-  }, 30000);
+  }, 120_000);
 
   function owner(groupId: number, stageId: number, monsterId: number) {
     const group = domain.datasets.moc.groups.find((entry) => entry.groupId === groupId)!;
@@ -324,6 +446,28 @@ describe('Pinned Endgame summon data', () => {
       .flatMap((wave) => wave.enemies)
       .find((enemy) => enemy.monsterId === monsterId)!;
   }
+
+  it('构建仅驻内存的中立结构、TextRef 与唯一 raw occurrence identity', async () => {
+    const groups = Object.values(domain.datasets).flatMap((dataset) => [...dataset.groups]);
+    const encounters = groups.flatMap((group) => group.encounters);
+    const allOccurrences = encounters
+      .flatMap((encounter) => encounter.battles)
+      .flatMap((battle) => battle.stages)
+      .flatMap((stage) => [...stagePlacements(stage)].map(({ enemy }) => enemy));
+    expect(groups.every((group) => group.name === undefined)).toBe(true);
+    expect(encounters.every((encounter) => encounter.name === undefined)).toBe(true);
+    expect(allOccurrences.every((occurrence) => occurrence.name === undefined)).toBe(true);
+    const identities = allOccurrences.map(({ occurrenceId }) => occurrenceId);
+    expect(identities.every(Boolean)).toBe(true);
+    expect(new Set(identities).size).toBe(identities.length);
+    const turbulence = domain.datasets.moc.groups
+      .find(({ groupId }) => groupId === 1034)
+      ?.encounters.find(({ configId }) => configId === 5312)?.memoryTurbulence?.buff;
+    expect(turbulence?.nameSource?.kind).toBe('direct');
+    expect(turbulence?.descriptionSource?.kind).toBe('parameterized');
+    expect(turbulence?.name).toBeUndefined();
+    expect(turbulence?.description).toBeUndefined();
+  });
 
   it('reconstructs the benchmark and the same concrete target in a different stage', () => {
     const group = domain.datasets.moc.groups.find((entry) => entry.groupId === 1036)!;
@@ -521,6 +665,25 @@ describe('Pinned Endgame summon data', () => {
       [401207604, 'shared', 'resolved'],
       [401207704, 'shared', 'resolved']
     ]);
+  });
+
+  it('binds direct AA body parts while preserving missing Stance inputs', () => {
+    for (const [encounter, stageId, hp, speed] of [
+      ['904:normal', 30509021, '2817265.62375', '190.08'],
+      ['904:hard', 30509022, '11269062.2625', '216']
+    ] as const) {
+      const stage = stageFor('aa', 9, encounter, stageId);
+      const owner = [...stagePlacements(stage)].find(({ enemy }) => enemy.monsterId === 403501001);
+      const parts = owner?.enemy.summonTargets?.filter(({ monsterId }) => monsterId !== 403502001);
+      expect(parts?.map(({ monsterId }) => monsterId)).toEqual([403206001, 403207001]);
+      for (const part of parts ?? []) {
+        if (part.hp.status !== 'configured' || part.speed.status !== 'resolved')
+          throw new Error(`Expected configured stats for ${part.monsterId}`);
+        expect(canonicalDecimal(part.hp.factors.baseEncounterMaxHpPerBar)).toBe(hp);
+        expect(canonicalDecimal(part.speed.configuredValue)).toBe(speed);
+        expect(part.toughness.display).toEqual({ status: 'unavailable', reason: 'missing-base' });
+      }
+    }
   });
 
   it('reports mode coverage and stage-owned events without adding them to actor targets', () => {

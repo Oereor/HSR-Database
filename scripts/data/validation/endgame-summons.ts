@@ -4,8 +4,6 @@ import type {
   EliteGroupTable,
   EndgameDatasetByMode,
   EndgameModeDataset,
-  EndgameStage,
-  EnemyOccurrence,
   SummonedEnemyOccurrence
 } from '../../../src/lib/domain/endgame.js';
 import { supportsEndgameSummons } from '../../../src/lib/domain/endgame.js';
@@ -19,6 +17,8 @@ import {
 } from '../decimal.js';
 import { readTable } from '../raw.js';
 import { createEnemyPhaseHpResolver } from '../enemy-phase-hp.js';
+import { createEndgameConfigLoader } from '../endgame-config.js';
+import { endgamePlacements } from '../endgame-occurrences.js';
 import {
   createSummonTaskResolver,
   directSummonIds,
@@ -27,43 +27,12 @@ import {
 
 type Raw = Record<string, any>;
 
-function* placements(dataset: EndgameModeDataset): Generator<{
-  stage: EndgameStage;
-  enemy: EnemyOccurrence;
-  waveId: number;
-  monsterGroupId?: number;
-  position: number;
-}> {
-  for (const group of dataset.groups)
-    for (const encounter of group.encounters)
-      for (const battle of encounter.battles)
-        for (const stage of battle.stages) {
-          const model = stage.waveModel;
-          if (model.kind === 'fixed') {
-            for (const wave of model.waves)
-              for (const [position, enemy] of wave.enemies.entries())
-                yield { stage, enemy, waveId: wave.wave, position };
-          } else {
-            for (const wave of model.waves)
-              for (const spawn of wave.monsterGroups)
-                for (const [position, enemy] of spawn.orderedEnemies.entries())
-                  yield {
-                    stage,
-                    enemy,
-                    waveId: wave.waveId,
-                    monsterGroupId: spawn.monsterGroupId,
-                    position
-                  };
-          }
-        }
-}
-
 /** Artifact-only checks used by the build-input gate. */
 export function assertSummonArtifacts(
   dataset: EndgameModeDataset,
   nameFor: (target: SummonedEnemyOccurrence) => string | undefined
 ) {
-  for (const { stage, enemy } of placements(dataset)) {
+  for (const { stage, enemy } of endgamePlacements(dataset)) {
     if (enemy.summonTargets === undefined) continue;
     const fail = (message: string) => {
       throw new Error(
@@ -219,15 +188,17 @@ export async function validateSummonSemantics(
   };
   const tablesFor = (id: number) =>
     (Object.keys(elites) as EliteGroupTable[]).filter((table) => elites[table].has(id));
+  const loadConfig = createEndgameConfigLoader(root);
   const taskEvidence = createSummonTaskResolver(
     root,
     raw.skills,
-    battleEventRows.map(({ BattleEventID, AbilityList }) => ({ BattleEventID, AbilityList }))
+    battleEventRows.map(({ BattleEventID, AbilityList }) => ({ BattleEventID, AbilityList })),
+    loadConfig
   );
-  const phaseHp = createEnemyPhaseHpResolver(root, raw.skills);
+  const phaseHp = createEnemyPhaseHpResolver(root, raw.skills, loadConfig);
 
   for (const dataset of Object.values(datasets))
-    for (const { stage, enemy, waveId, monsterGroupId, position } of placements(dataset)) {
+    for (const { stage, enemy, waveId, monsterGroupId, position } of endgamePlacements(dataset)) {
       const fail = (property: string): never => {
         throw new Error(
           `Invalid ${dataset.mode} summon ${stage.stageId}:${enemy.monsterId} ${property}`
