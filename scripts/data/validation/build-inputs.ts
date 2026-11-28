@@ -103,6 +103,61 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+function assertEndgamePlacements(groups: unknown[], label: string, mode: EndgameMode) {
+  function records(value: unknown, location: string): Record<string, unknown>[] {
+    if (!Array.isArray(value) || !value.every(isRecord))
+      throw new Error(`${label} ${location} must be an array of records`);
+    return value;
+  }
+  function enemies(value: unknown, location: string) {
+    for (const [index, enemy] of records(value, location).entries()) {
+      const at = `${location}[${index}]`;
+      if (
+        !Number.isSafeInteger(enemy.monsterId) ||
+        !isRecord(enemy.hp) ||
+        !isRecord(enemy.mechanics) ||
+        !Array.isArray(enemy.mechanics.summons)
+      )
+        throw new Error(`${label} ${at} has invalid enemy identity, HP or mechanics`);
+    }
+  }
+  for (const group of records(groups, 'groups')) {
+    const groupAt = `group=${group.groupId}`;
+    if (group.mode !== mode) throw new Error(`${label} ${groupAt} has invalid mode`);
+    for (const encounter of records(group.encounters, `${groupAt}.encounters`)) {
+      const encounterAt = `${groupAt} encounter=${encounter.id ?? encounter.configId}`;
+      for (const battle of records(encounter.battles, `${encounterAt}.battles`)) {
+        const battleAt = `${encounterAt} slot=${battle.slot}`;
+        for (const stage of records(battle.stages, `${battleAt}.stages`)) {
+          const stageAt = `${battleAt} stage=${stage.stageId}`;
+          const model = stage.waveModel;
+          if (!isRecord(model) || (model.kind !== 'fixed' && model.kind !== 'spawn-sequence'))
+            throw new Error(`${label} ${stageAt} has invalid waveModel.kind`);
+          for (const wave of records(model.waves, `${stageAt}.waveModel.waves`)) {
+            if (model.kind === 'fixed') {
+              if (!Number.isSafeInteger(wave.wave))
+                throw new Error(`${label} ${stageAt} has invalid fixed wave number`);
+              enemies(wave.enemies, `${stageAt} wave=${wave.wave}.enemies`);
+            } else {
+              if (!Number.isSafeInteger(model.waveGroupId) || !Number.isSafeInteger(wave.waveId))
+                throw new Error(`${label} ${stageAt} has invalid spawn-sequence identity`);
+              const waveAt = `${stageAt} wave=${wave.waveId}`;
+              for (const spawn of records(wave.monsterGroups, `${waveAt}.monsterGroups`)) {
+                if (!Number.isSafeInteger(spawn.monsterGroupId))
+                  throw new Error(`${label} ${waveAt} has invalid monsterGroupId`);
+                enemies(
+                  spawn.orderedEnemies,
+                  `${waveAt} spawn=${spawn.monsterGroupId}.orderedEnemies`
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 const sourceMacro = /\{(?:[FM]#|NICKNAME\}|TextID#|RUBY_[BE]#)|#\{[\w-]+:|#\d+\[(?:i|f\d*)\]/;
 
 function assertNoSourceMacros(value: unknown, location: string): void {
@@ -441,6 +496,7 @@ export async function validateBuildInputs(
             new Set(groupIds).size !== groupIds.length
           )
             throw new Error(`${locale} Endgame ${mode} group inventory is invalid`);
+          assertEndgamePlacements(value.groups, `${locale} Endgame ${mode}`, mode);
           endgame[locale][mode] = value as unknown as EndgameDatasetByMode[EndgameMode];
           return;
         }

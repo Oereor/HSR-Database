@@ -75,6 +75,10 @@ export function assertSummonArtifacts(
       fail('invalid collection');
     let previous = -1;
     for (const target of enemy.summonTargets) {
+      if (!target || typeof target !== 'object' || !Number.isSafeInteger(target.monsterId))
+        throw new Error(
+          `${dataset.mode} stage=${stage.stageId} monster=${enemy.monsterId} summonTargets: invalid target identity`
+        );
       const index = enemy.mechanics.summons.indexOf(target.monsterId);
       if (
         index <= previous ||
@@ -96,6 +100,7 @@ export function assertSummonArtifacts(
         !Array.isArray(target.context.eliteCandidates) ||
         !target.context.eliteCandidates.every(
           (candidate) =>
+            candidate &&
             Number.isSafeInteger(candidate.id) &&
             candidate.id > 0 &&
             (candidate.table === 'elite' ||
