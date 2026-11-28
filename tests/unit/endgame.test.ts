@@ -1,7 +1,7 @@
 import { ENDGAME_SCHEMA_VERSION } from '../../src/lib/domain/endgame.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type {
   EndgameDatasetByMode,
   EndgameBattleSlot,
@@ -218,12 +218,90 @@ describe('MazeBuff 共享配置解析', () => {
 });
 
 describe('荒腔走板可选补充说明投影', () => {
-  let neutral: EndgameDomain;
-  beforeAll(async () => {
-    neutral = await buildEndgameDomain(
-      path.resolve(process.env.HSR_DATA_ROOT ?? '../TurnBasedGameData')
-    );
-  });
+  const emptyCoverage = {
+    presets: 0,
+    declaredSummoners: 0,
+    summoners: 0,
+    candidates: 0,
+    configured: 0,
+    shared: 0,
+    unresolved: 0,
+    unresolvedSpeed: 0,
+    unresolvedStance: 0,
+    invalidReferences: 0,
+    summonerVariants: 0,
+    targetVariants: 0,
+    variantPairs: 0,
+    affectedRelations: {},
+    legacyGuardRelations: 0,
+    diagnosticOccurrences: 0,
+    taskOnlyVariantPairs: 0
+  };
+  const emptySummary = { groups: 0, encounters: 0, battleSlots: 0, stages: 0, occurrences: 0 };
+  const audit: EndgameDomain['audit'] = {
+    coreErrors: { count: 0, samples: [] },
+    warnings: { count: 0, samples: [] },
+    inferredMonsterEliteFallbacks: 0,
+    mechanics: { characterConfigsMissing: 0, abilityConfigsMissing: 0 },
+    stanceConversion: {
+      totalOccurrences: 0,
+      resolvedInternal: 0,
+      missingInternal: 0,
+      resolvedDisplay: 0,
+      nonDivisibleByThree: 0,
+      conversionUnavailable: 0,
+      multiBarOccurrences: 0,
+      nonPositiveDisplay: 0,
+      samples: []
+    },
+    summons: {
+      configured: 0,
+      shared: 0,
+      unresolved: 0,
+      byMode: { moc: emptyCoverage, pf: emptyCoverage, aa: emptyCoverage, as: emptyCoverage },
+      diagnostics: [],
+      relationEvidence: [],
+      stageBattleEvents: []
+    },
+    mazeBuffs: {
+      distinctReferenced: 1,
+      resolved: 1,
+      displayReady: 0,
+      missingLocalization: 0,
+      missingIconPath: 0,
+      missingDescriptionParams: 0,
+      unusedParams: 0
+    },
+    asBossGuides: createAsBossGuideResolver(
+      {
+        mazeExtras: [],
+        guides: [],
+        tags: [],
+        extraEffects: []
+      },
+      { warn() {} }
+    ).getAudit(),
+    modifierRelations: {
+      moc: { memoryTurbulence: 0, groupMismatches: 0 },
+      pf: {
+        groupBaseMechanics: 0,
+        encounterBaseMechanics: 0,
+        battleWillMechanics: 0,
+        cacophonyGroups: 1,
+        cacophonyOptions: 1
+      },
+      as: { aftertastes: 0, axiomSets: 0, axiomOptions: 0, stageBindingMismatches: 0 },
+      aa: { traits: 0, judgmentQuadrants: 0, quadrantOptions: 0, battleEventReferences: 0 }
+    },
+    summary: {
+      modes: {
+        moc: emptySummary,
+        pf: { ...emptySummary, groups: 1 },
+        aa: emptySummary,
+        as: emptySummary
+      }
+    }
+  };
 
   function buff(simple = true): ResolvedMazeBuff {
     return createMazeBuffResolver(
@@ -250,13 +328,14 @@ describe('荒腔走板可选补充说明投影', () => {
     const resolver = await createTextResolver(getLocaleConfig(locale), textMap);
     const result = projectEndgame(
       {
-        ...neutral,
+        audit,
         datasets: {
-          moc: { ...neutral.datasets.moc, groups: [] },
-          as: { ...neutral.datasets.as, groups: [] },
-          aa: { ...neutral.datasets.aa, groups: [] },
+          moc: { schemaVersion: ENDGAME_SCHEMA_VERSION, mode: 'moc', groups: [] },
+          as: { schemaVersion: ENDGAME_SCHEMA_VERSION, mode: 'as', groups: [] },
+          aa: { schemaVersion: ENDGAME_SCHEMA_VERSION, mode: 'aa', groups: [] },
           pf: {
-            ...neutral.datasets.pf,
+            schemaVersion: ENDGAME_SCHEMA_VERSION,
+            mode: 'pf',
             groups: [
               {
                 mode: 'pf',
