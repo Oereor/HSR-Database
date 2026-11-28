@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { switchLanguage } from '../helpers/language';
 
 const trigger = '[data-endgame-summon-trigger]';
 const card = (id: number) => `[data-endgame-enemy-card][data-monster-id="${id}"]`;
@@ -147,4 +148,19 @@ test('MoC shared and unknown HP preserve the other card attributes', async ({ pa
   await expect(target.locator('[data-endgame-hp]')).toHaveText('-');
   await expect(target.locator('[data-endgame-speed]')).toHaveText('120');
   await expect(target.locator('[data-endgame-hp-shared]')).toHaveCount(0);
+});
+
+test('switching locale keeps the summon encounter and concrete target', async ({ page }) => {
+  const season = '/endgame/moc/1036/?encounter=5512';
+  await page.goto(season);
+  await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
+  await switchLanguage(page, 'en', `/en${season}`);
+  await expect(page).toHaveURL(new URL(`/en${season}`, page.url()).href);
+  await page.locator(card(4064010)).locator(trigger).click();
+  const target = page.getByRole('dialog').locator(card(4062010));
+  await expect(target.locator('[data-endgame-enemy-link]')).toHaveAttribute(
+    'href',
+    '/en/enemies/4062010/?monster=4062010'
+  );
+  await expect(target.locator('[data-endgame-hp]')).toHaveText('672,129');
 });
