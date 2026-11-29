@@ -17,6 +17,10 @@ for (const prefix of ['', '/en']) {
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
     await card.locator('[data-endgame-enemy-link]').click();
-    await expect(page).toHaveURL(new RegExp(`${prefix}/enemies/4035010/$`));
+    await expect(page).toHaveURL(`${prefix}/enemies/4035010/?monster=403501001`);
+    await expect(page.locator('[data-selected-monster]')).toHaveAttribute(
+      'data-selected-monster',
+      '403501001'
+    );
   });
 }

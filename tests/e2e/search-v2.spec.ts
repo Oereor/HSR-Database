@@ -47,10 +47,13 @@ test('公开 ID 在全局和四类目录可用，目录筛选和排序继续生�
     ['enemy', 'enemies']
   ] as const) {
     const id = index.documents.find(({ target }) => target.kind === kind)!.target.id;
-    const href = `/${path}/${id}/`;
+    const href = `/${path}/${id}/${kind === 'enemy' ? `?monster=${id}` : ''}`;
     for (const url of [`/search/?q=${id}`, `/${path}/?q=${id}&sort=name`]) {
       await page.goto(url);
-      await expect(page.locator(`a.entity-overview-card[href="${href}"]`)).toBeVisible();
+      const card = page.locator(`a.entity-overview-card[href="${href}"]`);
+      await expect(card).toBeVisible();
+      if (kind === 'enemy')
+        await expect(card.locator(`[data-matched-monster="${id}"]`)).toBeVisible();
     }
   }
 

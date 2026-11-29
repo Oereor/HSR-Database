@@ -1098,11 +1098,13 @@ test('四种 Endgame 模式的统一敌方卡使用整卡链接并显示可访�
     await page.goto(url);
     const card = page.locator('[data-endgame-enemy-card]').first();
     const templateId = await card.getAttribute('data-template-id');
+    const monsterId = await card.getAttribute('data-monster-id');
     expect(templateId).not.toBeNull();
+    expect(monsterId).not.toBeNull();
     expect(await card.evaluate((element) => element.tagName)).toBe('ARTICLE');
     await expect(card.locator('[data-endgame-enemy-link]')).toHaveAttribute(
       'href',
-      `/enemies/${templateId}/`
+      `/enemies/${templateId}/?monster=${monsterId}`
     );
     await expect(card.locator('a')).toHaveCount(1);
     await expect(card.locator('a button')).toHaveCount(0);
@@ -1225,7 +1227,9 @@ test('兵锋骑士难度 4 显示玩家侧韧性且不显示机制弹窗', async
   ] as const) {
     const card = page.locator(`[data-monster-id="${monsterId}"]`);
     await expect(card.locator('[data-endgame-toughness]')).toHaveText(toughness);
-    await expect(card.locator('[aria-haspopup="dialog"]')).toHaveCount(0);
+    await expect(
+      card.locator('[aria-haspopup="dialog"]:not([data-endgame-summon-trigger])')
+    ).toHaveCount(0);
   }
   await expect(page.locator('.hp-mechanics, .toughness-mechanics')).toHaveCount(0);
 });

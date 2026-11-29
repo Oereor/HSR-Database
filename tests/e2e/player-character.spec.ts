@@ -599,7 +599,8 @@ test('reuses the Player cache and renders real progression without changing stat
   await expect(skillSlider).toHaveAttribute('aria-valuenow', '12');
   const technique = page.locator('[data-skill-category="technique"]');
   await expect(technique.getByRole('slider')).toHaveCount(0);
-  await expect(technique.locator('output')).toHaveText('Lv.1');
+  await expect(technique.locator('output')).toHaveCount(0);
+  await expect(technique.locator('[data-skill-id] .levelled-description')).toBeVisible();
 
   const tree = page.locator('#traces [data-skill-tree-mode="readonly"]');
   await expect(tree.getByRole('button')).toHaveCount(0);
