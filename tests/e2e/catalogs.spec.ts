@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { RelicCatalogEntry } from '../../src/lib/domain/types';
+import {
+  DEFAULT_TRAILBLAZER_GENDER,
+  isVisibleStaticCharacter
+} from '../../src/lib/domain/trailblazer';
 
 const relicCatalog = JSON.parse(
   readFileSync('src/lib/generated/views/zh-CN/catalogs/relics.json', 'utf8')
@@ -623,12 +627,17 @@ for (const prefix of ['', '/en']) {
           errors.push(message.text());
       });
       const target = kind === 'enemies' ? 48 : 36;
-      const total = JSON.parse(
+      const entries = JSON.parse(
         readFileSync(
           `src/lib/generated/views/${prefix ? 'en' : 'zh-CN'}/catalogs/${kind}.json`,
           'utf8'
         )
-      ).length;
+      ) as Array<{ id: string }>;
+      const total =
+        kind === 'characters'
+          ? entries.filter(({ id }) => isVisibleStaticCharacter(id, DEFAULT_TRAILBLAZER_GENDER))
+              .length
+          : entries.length;
       const path = `${prefix}/${kind}/`;
       const response = await page.request.get(path);
       expect((await response.text()).match(/class="entity-overview-card /g)?.length).toBe(target);

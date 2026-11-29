@@ -1,0 +1,5 @@
+---
+title: 'New Feature: Enemy summon target details in Endgame'
+---
+
+We now add a dialog for enemy units that summons other targets during battle, which showcases the details of summoned units, including their HP, SPD, Toughness, and Weaknesses. 

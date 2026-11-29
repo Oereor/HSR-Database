@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { selectTrailblazer } from '../helpers/trailblazer';
 import { withTrailblazerGender } from '../../src/lib/domain/trailblazer';
@@ -108,7 +108,9 @@ for (const [prefix, male] of [
     const sourceId = '8007';
     const femaleId = withTrailblazerGender(sourceId, 'female');
     const teams = data.teamsByAvatar[sourceId];
-    await page.goto(`${prefix}/characters/${femaleId}/#build-guide`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${prefix}/characters/${femaleId}/`);
+    await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
     const cards = page.locator('#build-guide [data-team-id]');
     await expect(cards).toHaveCount(teams.length);
     expect(
@@ -122,14 +124,34 @@ for (const [prefix, male] of [
       withTrailblazerGender(avatarId, 'female')
     );
     const slots = first.locator('ol [data-team-avatar]');
+    async function expectTooltipFor(trigger: Locator) {
+      await expect
+        .poll(async () => {
+          const id = await trigger.getAttribute('aria-describedby');
+          if (!id) return false;
+          return page
+            .getByRole('tooltip')
+            .and(page.locator(`[id="${id}"][data-state$="-open"]`))
+            .isVisible();
+        })
+        .toBe(true);
+    }
     await expect(slots).toHaveCount(4);
     expect(
       await slots.evaluateAll((elements) =>
         elements.map((element) => element.getAttribute('data-team-avatar'))
       )
     ).toEqual(starters);
-    await slots.first().focus();
-    await expect(page.getByRole('tooltip').first()).toBeVisible();
+    await slots.first().scrollIntoViewIfNeeded();
+    if (!isMobile) await page.mouse.move(0, 0);
+    await slots.first().evaluate(async (link) => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+      link.focus({ preventScroll: true });
+    });
+    await expect(slots.first()).toBeFocused();
+    await expectTooltipFor(slots.first());
     await expect(first.locator('[data-team-target] a')).toHaveAttribute(
       'href',
       `${prefix}/characters/${femaleId}/`
@@ -171,18 +193,19 @@ for (const [prefix, male] of [
         elements.map((element) => element.getAttribute('data-team-avatar'))
       )
     ).toEqual(expectedBackups);
+    await links.first().scrollIntoViewIfNeeded();
     if (!isMobile) {
       await popover.evaluate(async (panel) => {
         await Promise.allSettled(panel.getAnimations().map((animation) => animation.finished));
       });
       await links.first().hover();
-      await expect(page.getByRole('tooltip')).toBeVisible();
-      await page.locator('#build-guide-teams').hover();
+      await expectTooltipFor(links.first());
+      await page.mouse.move(0, 0);
       await expect(page.getByRole('tooltip')).toHaveCount(0);
     }
     await page.keyboard.press('Tab');
     await expect(links.first()).toBeFocused();
-    await expect(page.getByRole('tooltip')).toBeVisible();
+    await expectTooltipFor(links.first());
     await page.keyboard.press('Escape');
     await expect(popover).toHaveCount(0);
     await expect(firstTrigger).toBeFocused();

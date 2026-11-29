@@ -25,11 +25,12 @@ const equipmentFields = `pieces effects effectRequirements required allowedMainS
 equipmentRecommendation sourceLabelSources slotCode pathCode categoryCode typeCode`;
 const enemyFields = `template monsters defaultMonsterId representative variants statsRef statProgressions availableLevels weaknesses resistances
 specialResistances summons skills skillPhases phaseList tag damageType visible
-hardLevelGroup eliteGroup baseStats criticalDamage`;
+hardLevelGroup eliteGroup baseStats criticalDamage camp sortId`;
 const endgameFields = `groups encounters battles stages schedule waveModel waves enemies orderedEnemies monsterGroups
 spawnSequence maxMonsterCount maxTeammateCount ability params clearPreviousAbility stageAbilities
 previewMonsterIds mechanics memoryTurbulence groupBaseMechanic battleWillMechanics cacophony axiomSets
-aftertaste bossGuides traits judgmentQuadrant provenance ownerId periods occurrences locator voracityLevel`;
+aftertaste bossGuides traits judgmentQuadrant provenance ownerId periods occurrences locator voracityLevel
+summonTargets context eliteCandidates eliteSelection confidence evidence factors file`;
 const neutralFieldsByDomain = {
   characters: fields(commonFields, statFields, characterFields, equipmentFields),
   lightCones: fields(commonFields, statFields, equipmentFields),

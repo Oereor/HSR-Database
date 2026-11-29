@@ -1,9 +1,9 @@
 import { render } from 'svelte/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import RelicPieceCard from '../../src/lib/components/relic/RelicPieceCard.svelte';
 import { buildRelicDomain } from '../../scripts/data/domain/relic';
 import { projectRelic } from '../../scripts/data/projection/relic';
-import { createTextResolver, loadTextMap } from '../../scripts/data/localization';
+import { createTextResolver, loadTextMap, type TextMap } from '../../scripts/data/localization';
 import { getLocaleConfig, type Locale } from '../../scripts/data/locale-registry';
 import { resolveDataRoot } from '../../scripts/data/paths';
 import { readTable } from '../../scripts/data/raw';
@@ -28,12 +28,13 @@ async function domainForSet101(): Promise<RelicSetDomain> {
   return buildRelicDomain({ tables: Object.fromEntries(entries) }).find((set) => set.id === '101')!;
 }
 
-async function projectSet(domain: RelicSetDomain, locale: Locale): Promise<RelicSet> {
+async function projectSet(
+  domain: RelicSetDomain,
+  locale: Locale,
+  textMap: TextMap
+): Promise<RelicSet> {
   const config = getLocaleConfig(locale);
-  const resolver = await createTextResolver(
-    { locale, textMapCode: config.textMapCode },
-    await loadTextMap(root, config.textMapCode)
-  );
+  const resolver = await createTextResolver({ locale, textMapCode: config.textMapCode }, textMap);
   return projectRelic(domain, {
     locale,
     resolver,
@@ -43,15 +44,25 @@ async function projectSet(domain: RelicSetDomain, locale: Locale): Promise<Relic
 }
 
 describe('relic piece lore', () => {
+  let domain: RelicSetDomain;
+  let chineseText: TextMap;
+  let englishText: TextMap;
+  beforeAll(async () => {
+    [domain, chineseText, englishText] = await Promise.all([
+      domainForSet101(),
+      loadTextMap(root, getLocaleConfig('zh-CN').textMapCode),
+      loadTextMap(root, getLocaleConfig('en').textMapCode)
+    ]);
+  });
+
   it('projects the matching name, short description, and full story in each locale', async () => {
-    const domain = await domainForSet101();
     expect(domain.pieces[0].loreSource).toMatchObject({
       kind: 'direct',
       ref: { kind: 'symbolic', key: 'RelicStoryContent_31011' }
     });
 
-    const chinese = (await projectSet(domain, 'zh-CN')).pieces[0];
-    const english = (await projectSet(domain, 'en')).pieces[0];
+    const chinese = (await projectSet(domain, 'zh-CN', chineseText)).pieces[0];
+    const english = (await projectSet(domain, 'en', englishText)).pieces[0];
     expect(chinese.name).toBe('过客的逢春木簪');
     expect(chinese.description).toContain('枯木曾作发簪');
     expect(chinese.lore).toContain('佚名之人自漫长的沉眠中醒来');
@@ -63,9 +74,11 @@ describe('relic piece lore', () => {
   });
 
   it('omits the story region when upstream lore is absent', async () => {
-    const domain = await domainForSet101();
-    domain.pieces[0] = { ...domain.pieces[0], loreSource: undefined };
-    const piece = (await projectSet(domain, 'zh-CN')).pieces[0];
+    const withoutLore: RelicSetDomain = {
+      ...domain,
+      pieces: [{ ...domain.pieces[0], loreSource: undefined }, ...domain.pieces.slice(1)]
+    };
+    const piece = (await projectSet(withoutLore, 'zh-CN', chineseText)).pieces[0];
     expect(piece.lore).toBe('');
     const { body } = render(RelicPieceCard, { props: { piece } });
     expect(body).toContain('data-relic-slot="HEAD"');

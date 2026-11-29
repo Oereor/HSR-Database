@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { MaterialCatalog, MaterialDetailCatalog } from '../../src/lib/domain/training/types';
 import { gameTextToPlain } from '../../src/lib/domain/game-text';
+import { DEFAULT_TRAILBLAZER_GENDER, trailblazerNickname } from '../../src/lib/domain/trailblazer';
 
 const modal = (page: Page) => page.locator('.item-detail-modal');
 const cell = (page: Page, group = 'total', id = '2') =>
@@ -39,7 +40,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await cell(page, 'total', '110263').click();
     await expect(modal(page)).toHaveAttribute('data-item-detail-id', '110263');
     await expect(modal(page).locator('.item-detail-modal__background')).toContainText(
-      locale === 'en' ? 'Trailblazer' : '开拓者'
+      trailblazerNickname(locale, DEFAULT_TRAILBLAZER_GENDER)
     );
     await expect(modal(page).locator('.item-detail-modal__background')).not.toContainText(
       '{NICKNAME}'

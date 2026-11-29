@@ -5,7 +5,7 @@ import type {
 } from '../../src/lib/domain/endgame.js';
 import { compareDecimals, decimalEquals, multiplyDecimals, parseDecimal } from './decimal.js';
 import { effectiveSkillParams, resolveSkillValue } from './enemy-skill-params.js';
-import { readRaw } from './raw.js';
+import { createEndgameConfigLoader } from './endgame-config.js';
 
 type Raw = Record<string, any>;
 
@@ -107,9 +107,12 @@ export function calculatePhaseHp(
   }));
 }
 
-export function createEnemyPhaseHpResolver(root: string, skillRows: readonly Raw[]) {
+export function createEnemyPhaseHpResolver(
+  root: string,
+  skillRows: readonly Raw[],
+  load = createEndgameConfigLoader(root)
+) {
   const skills = new Map(skillRows.map((row) => [String(row.SkillID), row]));
-  const characters = new Map<string, Promise<Raw | undefined>>();
   const monsters = new Map<string, Promise<EnemyHpPhase[] | undefined>>();
   return async (monster: Raw, template: Raw, final: EnemyHpFinalResolution) => {
     const id = String(monster.MonsterID);
@@ -119,15 +122,7 @@ export function createEnemyPhaseHpResolver(root: string, skillRows: readonly Raw
         (async () => {
           const file = template.JsonConfig;
           if (typeof file !== 'string') return undefined;
-          if (!characters.has(file))
-            characters.set(
-              file,
-              readRaw<Raw>(root, file).catch((error) => {
-                if (error.cause?.code === 'ENOENT') return undefined;
-                throw error;
-              })
-            );
-          return parseEnemyPhaseRatios(await characters.get(file), monster, skills);
+          return parseEnemyPhaseRatios(await load(file), monster, skills);
         })()
       );
     const phases = await monsters.get(id);

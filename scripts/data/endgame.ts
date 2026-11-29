@@ -20,6 +20,8 @@ import type {
   EndgameStage,
   EnemyMechanics,
   EnemyOccurrence,
+  EnemyStatUnavailableReason,
+  SummonedEnemyOccurrence,
   MocEncounter,
   MocGroup,
   MocMemoryTurbulence,
@@ -35,6 +37,7 @@ import type {
   SpawnWave,
   SpawnWaveParam
 } from '../../src/lib/domain/endgame.js';
+import { ENDGAME_SCHEMA_VERSION, supportsEndgameSummons } from '../../src/lib/domain/endgame.js';
 import { textSource as neutralTextSource } from './domain/shared.js';
 import {
   compareDecimals,
@@ -42,12 +45,23 @@ import {
   decimalOf,
   internalStanceToToughness,
   isWholeDecimal,
-  multiplyDecimals,
   parseDecimal
 } from './decimal.js';
-import { resolveEnemyConfiguredStat, resolveEnemyInternalStance } from './enemy-stats.js';
+import {
+  resolveEndgameHpBase,
+  resolveEnemyConfiguredStat,
+  resolveEnemyInternalStance
+} from './enemy-stats.js';
+import {
+  createSummonTaskResolver,
+  directSummonIds,
+  resolveSummonContext,
+  selectSummonStats
+} from './endgame-summons.js';
 import { readRaw, readTable } from './raw.js';
 import { createEnemyPhaseHpResolver } from './enemy-phase-hp.js';
+import { createEndgameConfigLoader } from './endgame-config.js';
+import { endgamePlacements } from './endgame-occurrences.js';
 import { ENDGAME_TABLE_NAMES } from './source-requirements.js';
 import { resolvePureFictionFinalHp, resolvePureFictionHpModifier } from './pure-fiction-hp.js';
 import {
@@ -304,6 +318,7 @@ interface PeakBossRow {
 
 interface BattleEventRow {
   BattleEventID: Id;
+  AbilityList?: string[];
 }
 
 export interface EndgameDiagnosticSample {
@@ -341,6 +356,21 @@ export interface EndgameAudit {
       reason: string;
     }>;
   };
+  summons: {
+    configured: number;
+    shared: number;
+    unresolved: number;
+    byMode: Record<EndgameMode, SummonCoverage>;
+    diagnostics: SummonDiagnostic[];
+    relationEvidence: SummonRelationEvidence[];
+    stageBattleEvents: Array<{
+      mode: EndgameMode;
+      stageId: number;
+      battleEventId: number;
+      abilities: string[];
+      found: boolean;
+    }>;
+  };
   mazeBuffs: MazeBuffResolutionAudit;
   asBossGuides: AsBossGuideAudit;
   modifierRelations: {
@@ -374,7 +404,6 @@ export interface EndgameDomain {
   audit: EndgameAudit;
 }
 
-const SCHEMA_VERSION = 26 as const;
 const MODES: EndgameMode[] = ['moc', 'pf', 'as', 'aa'];
 const MAX_SAMPLES = 20;
 const PF_ROUNDING_METADATA = {
@@ -726,9 +755,133 @@ async function fileExists(file: string): Promise<boolean> {
   }
 }
 
+interface SummonDiagnostic {
+  code: string;
+  mode: EndgameMode;
+  stageId: number;
+  ownerId: number;
+  targetId?: number;
+  evidence?: string;
+  count: number;
+}
+
+interface SummonRelationEvidence {
+  occurrenceId: string;
+  mode: EndgameMode;
+  ownerId: number;
+  targetId: number;
+  legacyGuard: boolean;
+  sharedGroups: ReturnType<typeof resolveSummonContext>['sharedGroups'];
+}
+
+const summarizeStatGap = (
+  reason: EnemyStatUnavailableReason | 'non-terminating-unit-conversion'
+) => {
+  switch (reason) {
+    case 'unbound-summon-task':
+      return 'static-parser-gap';
+    case 'unresolved-shared-membership':
+      return 'shared-membership-review';
+    case 'runtime-inheritance':
+    case 'dynamic-summon-task':
+      return 'runtime-dependent';
+    case 'unbound-creation-task':
+      return 'static-parser-gap';
+    case 'missing-elite-group':
+    case 'missing-base':
+    case 'invalid-reference':
+      return 'missing-or-invalid-reference';
+    case 'ambiguous-elite-context':
+      return 'ambiguous-static-context';
+    default:
+      return 'other';
+  }
+};
+
+function summarizeSummons(
+  dataset: EndgameDatasetByMode[EndgameMode],
+  diagnostics: SummonDiagnostic[],
+  relationEvidence: readonly SummonRelationEvidence[]
+) {
+  const summonerVariants = new Set<number>();
+  const targetVariants = new Set<number>();
+  const variantPairs = new Set<string>();
+  const classified = new Map<string, number>();
+  const counts = {
+    presets: 0,
+    declaredSummoners: 0,
+    summoners: 0,
+    candidates: 0,
+    configured: 0,
+    shared: 0,
+    unresolved: 0,
+    unresolvedSpeed: 0,
+    unresolvedStance: 0,
+    invalidReferences: 0
+  };
+  for (const { enemy } of endgamePlacements(dataset)) {
+    counts.presets++;
+    if (enemy.mechanics.summons.length) counts.declaredSummoners++;
+    if (!enemy.summonTargets?.length) continue;
+    counts.summoners++;
+    summonerVariants.add(enemy.monsterId);
+    for (const target of enemy.summonTargets) {
+      counts.candidates++;
+      counts[target.hp.status]++;
+      if (target.speed.status === 'unavailable') counts.unresolvedSpeed++;
+      if (target.toughness.display.status === 'unavailable') counts.unresolvedStance++;
+      const reasons = [target.hp, target.speed, target.toughness.display].flatMap((stat) =>
+        'reason' in stat ? [summarizeStatGap(stat.reason)] : []
+      );
+      for (const reason of new Set(reasons))
+        classified.set(reason, (classified.get(reason) ?? 0) + 1);
+      targetVariants.add(target.monsterId);
+      variantPairs.add(`${enemy.monsterId}:${target.monsterId}`);
+    }
+  }
+  counts.invalidReferences = diagnostics
+    .filter(
+      ({ mode, code }) =>
+        mode === dataset.mode && ['invalid-summon-raw-id', 'invalid-summon-target'].includes(code)
+    )
+    .reduce((total, { count }) => total + count, 0);
+  return {
+    ...counts,
+    summonerVariants: summonerVariants.size,
+    targetVariants: targetVariants.size,
+    variantPairs: variantPairs.size,
+    affectedRelations: Object.fromEntries([...classified].sort(([a], [b]) => a.localeCompare(b))),
+    legacyGuardRelations: relationEvidence.filter(
+      (row) => row.mode === dataset.mode && row.legacyGuard
+    ).length,
+    diagnosticOccurrences: diagnostics
+      .filter((row) => row.mode === dataset.mode)
+      .reduce((sum, row) => sum + row.count, 0),
+    taskOnlyVariantPairs: new Set(
+      diagnostics
+        .filter(
+          (row) =>
+            row.mode === dataset.mode && row.code === 'summon-task-target-outside-declaration'
+        )
+        .map((row) => `${row.ownerId}:${row.targetId}`)
+    ).size
+  };
+}
+
+type SummonCoverage = ReturnType<typeof summarizeSummons>;
+
 export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
   const tables = await loadTables(root);
-  const resolvePhaseHp = createEnemyPhaseHpResolver(root, tables.monsterSkills);
+  const loadConfig = createEndgameConfigLoader(root);
+  const resolvePhaseHp = createEnemyPhaseHpResolver(root, tables.monsterSkills, loadConfig);
+  const inspectSummonTasks = createSummonTaskResolver(
+    root,
+    tables.monsterSkills,
+    tables.battleEvents,
+    loadConfig
+  );
+  const summonDiagnostics = new Map<string, SummonDiagnostic>();
+  const summonRelationEvidence: SummonRelationEvidence[] = [];
   const diagnostics = new Diagnostics();
   const context = (mode: EndgameMode, extra: Record<string, string | number | undefined>) => ({
     mode,
@@ -1081,8 +1234,8 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         return result;
       }
       result.characterConfig = template.JsonConfig;
-      const characterFile = path.join(root, template.JsonConfig);
-      if (!(await fileExists(characterFile))) {
+      const character = await loadConfig(template.JsonConfig);
+      if (!character) {
         result.complete = false;
         diagnostics.characterConfigsMissing += 1;
         diagnostics.warn('missing-character-config', '无法读取敌人角色配置', {
@@ -1091,12 +1244,12 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         });
         return result;
       }
-      const character = await readRaw<Record<string, unknown>>(root, template.JsonConfig);
       const phaseCount = integer(character.MaxMonsterPhase ?? 0, 'MaxMonsterPhase');
       if (phaseCount > 0) result.phaseCount = phaseCount;
       result.abilityReferences = collectAbilityReferences(character);
       const abilityPath = companionAbilityPath(template.JsonConfig);
-      if (!(await fileExists(path.join(root, abilityPath)))) {
+      const ability = await loadConfig(abilityPath);
+      if (!ability) {
         result.complete = false;
         diagnostics.abilityConfigsMissing += 1;
         diagnostics.warn('missing-ability-config', '无法确定或读取 companion ability 配置', {
@@ -1106,7 +1259,6 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         return result;
       }
       result.abilityConfig = abilityPath;
-      const ability = await readRaw<Record<string, unknown>>(root, abilityPath);
       const operationTypes: string[] = [];
       collectOperationTypes(ability, operationTypes);
       result.sharedHp = operationTypes.some((type) => type.endsWith('.DefineHPSharedGroup'));
@@ -1141,6 +1293,15 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
     return pending;
   };
 
+  const eliteTables: Record<EliteGroupTable, typeof elites> = {
+    elite: elites,
+    'infinite-elite': infiniteElites
+  };
+  const tablesForElite = (id: number) =>
+    (Object.keys(eliteTables) as EliteGroupTable[]).filter((table) =>
+      eliteTables[table].has(String(id))
+    );
+
   const resolveElite = (
     mode: EndgameMode,
     eliteGroupId: number,
@@ -1165,6 +1326,73 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         eliteGroupId
       });
     return elite ? { row: elite, table: 'elite' } : { row: infinite!, table: 'infinite-elite' };
+  };
+
+  const buildOccurrenceStats = (
+    template: MonsterTemplateRow,
+    monster: MonsterRow,
+    hard: HardLevelRow,
+    elite: EliteRow,
+    statContext: EndgameDiagnosticSample['context'],
+    stanceRuntimeUnclear: boolean
+  ): Pick<EnemyOccurrence, 'speed' | 'toughness'> => {
+    const speed = resolveConfiguredStat(
+      'Speed',
+      template.SpeedBase,
+      monster.SpeedModifyRatio,
+      monster.SpeedModifyValue,
+      hard.SpeedRatio,
+      elite.SpeedRatio,
+      statContext
+    );
+    const internalStance = resolveInternalStance(
+      template.StanceBase,
+      monster.StanceModifyRatio,
+      monster.StanceModifyValue,
+      hard.StanceRatio,
+      elite.StanceRatio,
+      statContext
+    );
+    const displayedToughness =
+      internalStance.status === 'resolved'
+        ? internalStanceToToughness(internalStance.resolvedInternal)
+        : undefined;
+    if (internalStance.status === 'resolved' && displayedToughness === undefined)
+      diagnostics.warn(
+        'non-terminating-stance-conversion',
+        'resolved internal stance 无法精确换算为玩家韧性',
+        { ...statContext, resolvedInternal: internalStance.resolvedInternal }
+      );
+    let barCount: number | undefined;
+    if (template.StanceCount !== undefined) {
+      barCount = integer(
+        template.StanceCount,
+        `MonsterTemplate ${template.MonsterTemplateID}.StanceCount`
+      );
+      if (barCount < 1)
+        diagnostics.fail('invalid-stance-count', 'StanceCount 必须为正整数', {
+          ...statContext,
+          stanceCount: barCount
+        });
+    }
+    return {
+      speed,
+      toughness: {
+        internalStance,
+        display:
+          displayedToughness !== undefined
+            ? { status: 'resolved', perBar: displayedToughness }
+            : {
+                status: 'unavailable',
+                reason:
+                  internalStance.status === 'unavailable'
+                    ? internalStance.reason
+                    : 'non-terminating-unit-conversion'
+              },
+        ...(barCount ? { barCount } : {}),
+        runtimeStatus: stanceRuntimeUnclear ? 'runtime-unclear' : 'static'
+      }
+    };
   };
 
   const buildOccurrence = async (
@@ -1223,30 +1451,17 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
       stageId: stage.StageID,
       monsterId
     });
-    const hpBase = decimalOf(
+    const hpFactors = resolveEndgameHpBase(
       template.HPBase,
-      `MonsterTemplate ${template.MonsterTemplateID}.HPBase`
-    );
-    const instanceRatio = decimalOf(monster.HPModifyRatio, `Monster ${monsterId}.HPModifyRatio`);
-    const levelRatio = decimalOf(
+      monster.HPModifyRatio,
       hard.HPRatio,
-      `HardLevel ${stage.HardLevelGroup}:${stage.Level}.HPRatio`
+      elite.row.HPRatio
     );
-    const eliteRatio = decimalOf(elite.row.HPRatio, `EliteGroup ${resolvedEliteGroupId}.HPRatio`);
-    const baseEncounterMaxHpPerBar = multiplyDecimals([
-      hpBase,
-      instanceRatio,
-      levelRatio,
-      eliteRatio
-    ]);
+    const { baseEncounterMaxHpPerBar } = hpFactors;
     const finalHp =
       mode === 'pf' && pfHpModifier
         ? resolvePureFictionFinalHp({
-            hpBase,
-            instanceRatio,
-            levelRatio,
-            eliteRatio,
-            baseEncounterMaxHpPerBar,
+            ...hpFactors,
             rank: template.Rank,
             modifier: pfHpModifier
           }).final
@@ -1264,46 +1479,161 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
       monsterId,
       monsterTemplateId: template.MonsterTemplateID
     };
-    const speed = resolveConfiguredStat(
-      'Speed',
-      template.SpeedBase,
-      monster.SpeedModifyRatio,
-      monster.SpeedModifyValue,
-      hard.SpeedRatio,
-      elite.row.SpeedRatio,
-      statContext
+    const configuredStats = buildOccurrenceStats(
+      template,
+      monster,
+      hard,
+      elite.row,
+      statContext,
+      !scan.complete || scan.manipulatesStance
     );
-    const internalStance = resolveInternalStance(
-      template.StanceBase,
-      monster.StanceModifyRatio,
-      monster.StanceModifyValue,
-      hard.StanceRatio,
-      elite.row.StanceRatio,
-      statContext
-    );
-    const displayedToughness =
-      internalStance.status === 'resolved'
-        ? internalStanceToToughness(internalStance.resolvedInternal)
-        : undefined;
-    if (internalStance.status === 'resolved' && displayedToughness === undefined)
-      diagnostics.warn(
-        'non-terminating-stance-conversion',
-        'resolved internal stance 无法精确换算为玩家韧性',
-        { ...statContext, resolvedInternal: internalStance.resolvedInternal }
-      );
-    let barCount: number | undefined;
-    if (template.StanceCount !== undefined) {
-      barCount = integer(
-        template.StanceCount,
-        `MonsterTemplate ${template.MonsterTemplateID}.StanceCount`
-      );
-      if (barCount < 1)
-        diagnostics.fail('invalid-stance-count', 'StanceCount 必须为正整数', {
-          ...statContext,
-          stanceCount: barCount
+    const occurrenceScope = `${mode}:group:${String(contextData.groupId)}:encounter:${String(contextData.configId)}:variant:${String(contextData.variant ?? '')}:slot:${String(contextData.slot)}:stage:${stage.StageID}`;
+    const occurrenceId =
+      contextSource === 'stage'
+        ? `${occurrenceScope}:fixed:${String(contextData.wave)}:position:${String(contextData.position)}:monster:${monsterId}`
+        : `${occurrenceScope}:spawn:${String(contextData.waveId)}:group:${String(contextData.monsterGroupId)}:position:${String(contextData.position)}:monster:${monsterId}`;
+    const reportedSummonIssues = new Set<string>();
+    const report = (code: string, targetId?: number, evidence?: string) => {
+      const key = `${mode}:${stage.StageID}:${code}:${monsterId}:${targetId ?? ''}:${evidence ?? ''}`;
+      if (reportedSummonIssues.has(key)) return;
+      reportedSummonIssues.add(key);
+      const current = summonDiagnostics.get(key);
+      if (current) current.count++;
+      else
+        summonDiagnostics.set(key, {
+          code,
+          mode,
+          stageId: stage.StageID,
+          ownerId: monsterId,
+          ...(evidence ? { evidence } : {}),
+          ...(targetId !== undefined ? { targetId } : {}),
+          count: 1
         });
+    };
+    const summonEnabled = supportsEndgameSummons(
+      mode,
+      contextSource === 'stage' ? 'fixed' : 'spawn-sequence'
+    );
+    const summons = (monster.SummonIDList ?? []).flatMap((id) => {
+      if (!summonEnabled || Number.isSafeInteger(id)) return [integer(id, 'SummonIDList')];
+      report('invalid-summon-raw-id');
+      return [];
+    });
+    const summonTargets: SummonedEnemyOccurrence[] = [];
+    if (summonEnabled && summons.length) {
+      const evidence = await inspectSummonTasks(monster, template.JsonConfig);
+      for (const ability of evidence.unboundAbilities ?? [])
+        report('summon-missing-battle-ability', undefined, ability);
+      for (const task of evidence.tasks) {
+        if (task.targetId === undefined)
+          report(
+            'summon-task-selector-unbound',
+            undefined,
+            `${task.file}#${task.name}${task.hash ? `:${task.hash}` : ''}`
+          );
+        else if (!summons.includes(task.targetId))
+          report(
+            'summon-task-target-outside-declaration',
+            task.targetId,
+            `${task.file}#${task.name}`
+          );
+      }
+      if (evidence.missingGuard) report('summon-evidence-guard-mismatch');
+      const ids = directSummonIds(
+        summons,
+        monsterId,
+        evidence,
+        (id) => {
+          const candidate = monsters.get(String(id));
+          return !!candidate && templates.has(String(candidate.MonsterTemplateID));
+        },
+        report
+      );
+      for (const id of ids) {
+        const target = monsters.get(String(id))!;
+        const targetTemplate = templates.get(String(target.MonsterTemplateID))!;
+        const policy = resolveSummonContext(
+          monsterId,
+          id,
+          { id: resolvedEliteGroupId, table: elite.table },
+          evidence,
+          tablesForElite
+        );
+        if (policy.sharedGroups.length || policy.legacyGuard)
+          summonRelationEvidence.push({
+            occurrenceId,
+            mode,
+            ownerId: monsterId,
+            targetId: id,
+            legacyGuard: policy.legacyGuard,
+            sharedGroups: policy.sharedGroups
+          });
+        const targetScan = await scanMechanics(targetTemplate);
+        for (const code of policy.contextDiagnostics) report(code, id);
+        const candidateStats = policy.eliteCandidates.map(({ id: group, table }) => {
+          const targetElite = table && eliteTables[table].get(String(group));
+          if (!targetElite) return undefined;
+          let hp;
+          try {
+            hp = resolveEndgameHpBase(
+              targetTemplate.HPBase,
+              target.HPModifyRatio,
+              hard.HPRatio,
+              targetElite.HPRatio
+            );
+          } catch {
+            report('invalid-summon-hp-input', id);
+          }
+          return {
+            hp,
+            ...buildOccurrenceStats(
+              targetTemplate,
+              target,
+              hard,
+              targetElite,
+              {
+                ...statContext,
+                monsterId: id,
+                monsterTemplateId: target.MonsterTemplateID
+              },
+              !targetScan.complete || targetScan.manipulatesStance
+            )
+          };
+        });
+        const resolved = selectSummonStats(policy, candidateStats);
+        if (resolved.hp.status === 'configured') {
+          const phases = await resolvePhaseHp(target, targetTemplate, {
+            status: 'resolved',
+            source: 'base-encounter',
+            rounding: 'display-half-up',
+            maxHpPerBar: resolved.hp.factors.baseEncounterMaxHpPerBar
+          });
+          if (phases) resolved.hp.phases = phases;
+        } else if (resolved.hp.status === 'unresolved')
+          report(`summon-hp-${resolved.hp.reason}`, id);
+        if (resolved.speed.status === 'unavailable')
+          report(`summon-speed-${resolved.speed.reason}`, id);
+        if (resolved.toughness.display.status === 'unavailable')
+          report(`summon-toughness-${resolved.toughness.display.reason}`, id);
+        const voracityLevel = voracityLevelFor(stage.StageID, id);
+        summonTargets.push({
+          monsterId: id,
+          monsterTemplateId: target.MonsterTemplateID,
+          ...(voracityLevel !== undefined ? { voracityLevel } : {}),
+          context: {
+            level: stage.Level,
+            hardLevelGroup: stage.HardLevelGroup,
+            source: 'summoner-occurrence',
+            eliteContextSource: actualContextSource,
+            eliteCandidates: policy.eliteCandidates,
+            eliteSelection: policy.eliteSelection,
+            confidence: 'inferred',
+            ...(policy.evidence.length ? { evidence: policy.evidence } : {})
+          },
+          ...resolved
+        });
+      }
     }
-    const summons = (monster.SummonIDList ?? []).map((id) => integer(id, 'SummonIDList'));
     const unclear =
       !scan.complete ||
       (scan.phaseCount ?? 1) > 1 ||
@@ -1329,11 +1659,6 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
       effectiveTotalHpStatus:
         unclear || finalHp.status === 'unresolved' ? 'runtime-unclear' : 'static'
     };
-    const occurrenceScope = `${mode}:group:${String(contextData.groupId)}:encounter:${String(contextData.configId)}:variant:${String(contextData.variant ?? '')}:slot:${String(contextData.slot)}:stage:${stage.StageID}`;
-    const occurrenceId =
-      contextSource === 'stage'
-        ? `${occurrenceScope}:fixed:${String(contextData.wave)}:position:${String(contextData.position)}:monster:${monsterId}`
-        : `${occurrenceScope}:spawn:${String(contextData.waveId)}:group:${String(contextData.monsterGroupId)}:position:${String(contextData.position)}:monster:${monsterId}`;
     const voracityLevel = voracityLevelFor(stage.StageID, monsterId);
     return {
       occurrenceId,
@@ -1341,11 +1666,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
       monsterId,
       monsterTemplateId: monster.MonsterTemplateID,
       hp: {
-        hpBase,
-        instanceRatio,
-        levelRatio,
-        eliteRatio,
-        baseEncounterMaxHpPerBar,
+        ...hpFactors,
         final: finalHp,
         ...(phases ? { phases } : {}),
         eliteGroupId: resolvedEliteGroupId,
@@ -1353,25 +1674,16 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         eliteContextSource: actualContextSource,
         eliteContextConfidence: confidence
       },
-      speed,
-      toughness: {
-        internalStance,
-        display:
-          displayedToughness !== undefined
-            ? { status: 'resolved', perBar: displayedToughness }
-            : {
-                status: 'unavailable',
-                reason:
-                  internalStance.status === 'unavailable'
-                    ? internalStance.reason
-                    : 'non-terminating-unit-conversion'
-              },
-        ...(barCount ? { barCount } : {}),
-        runtimeStatus: !scan.complete || scan.manipulatesStance ? 'runtime-unclear' : 'static'
-      },
-      mechanics
+      ...configuredStats,
+      mechanics,
+      ...(summonTargets.length ? { summonTargets } : {})
     };
   };
+
+  const stageBattleEvents = new Map<
+    string,
+    EndgameDomain['audit']['summons']['stageBattleEvents'][number]
+  >();
 
   const resolveStage = (
     mode: EndgameMode,
@@ -1393,6 +1705,22 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         eventId,
         stageId: stageIds[0]
       });
+    if (mode === 'aa' || mode === 'as')
+      for (const entry of stage.StageConfigData ?? []) {
+        if (entry.BFLIFKBEOPJ !== '_CreateBattleEvent') continue;
+        for (const token of String(entry.MNDFOPKBHKP).split(/[;,|]/)) {
+          const battleEventId = Number(token.trim());
+          if (!Number.isSafeInteger(battleEventId) || battleEventId <= 0) continue;
+          const battleEvent = battleEvents.get(String(battleEventId));
+          stageBattleEvents.set(`${mode}:${stage.StageID}:${battleEventId}`, {
+            mode,
+            stageId: stage.StageID,
+            battleEventId,
+            abilities: battleEvent?.AbilityList ?? [],
+            found: !!battleEvent
+          });
+        }
+      }
     return stage;
   };
 
@@ -1741,7 +2069,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         encounters
       });
     }
-    datasets.moc = { schemaVersion: SCHEMA_VERSION, mode, groups };
+    datasets.moc = { schemaVersion: ENDGAME_SCHEMA_VERSION, mode, groups };
   }
 
   {
@@ -1885,7 +2213,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         cacophony
       });
     }
-    datasets.pf = { schemaVersion: SCHEMA_VERSION, mode, groups };
+    datasets.pf = { schemaVersion: ENDGAME_SCHEMA_VERSION, mode, groups };
   }
 
   {
@@ -2097,7 +2425,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         axiomSets
       });
     }
-    datasets.as = { schemaVersion: SCHEMA_VERSION, mode, groups };
+    datasets.as = { schemaVersion: ENDGAME_SCHEMA_VERSION, mode, groups };
   }
 
   const peakConfigs = buildUniqueIndex(
@@ -2303,7 +2631,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
       judgmentQuadrant
     });
   }
-  datasets.aa = { schemaVersion: SCHEMA_VERSION, mode: 'aa', groups: aaGroups };
+  datasets.aa = { schemaVersion: ENDGAME_SCHEMA_VERSION, mode: 'aa', groups: aaGroups };
 
   const summary = Object.fromEntries(
     MODES.map((mode) => {
@@ -2419,6 +2747,37 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
     }
   }
 
+  const summonDiagnosticRows = [...summonDiagnostics.values()].sort(
+    (a, b) =>
+      a.mode.localeCompare(b.mode) ||
+      a.stageId - b.stageId ||
+      a.ownerId - b.ownerId ||
+      (a.targetId ?? 0) - (b.targetId ?? 0) ||
+      a.code.localeCompare(b.code) ||
+      (a.evidence ?? '').localeCompare(b.evidence ?? '')
+  );
+  const byMode = {
+    moc: summarizeSummons(datasets.moc, summonDiagnosticRows, summonRelationEvidence),
+    aa: summarizeSummons(datasets.aa, summonDiagnosticRows, summonRelationEvidence),
+    as: summarizeSummons(datasets.as, summonDiagnosticRows, summonRelationEvidence),
+    pf: summarizeSummons(datasets.pf, summonDiagnosticRows, summonRelationEvidence)
+  };
+  const totals = Object.values(byMode);
+  const summons = {
+    byMode,
+    configured: totals.reduce((sum, mode) => sum + mode.configured, 0),
+    shared: totals.reduce((sum, mode) => sum + mode.shared, 0),
+    unresolved: totals.reduce((sum, mode) => sum + mode.unresolved, 0),
+    diagnostics: summonDiagnosticRows,
+    relationEvidence: summonRelationEvidence.sort(
+      (a, b) => a.occurrenceId.localeCompare(b.occurrenceId) || a.targetId - b.targetId
+    ),
+    stageBattleEvents: [...stageBattleEvents.values()].sort(
+      (a, b) =>
+        a.mode.localeCompare(b.mode) || a.stageId - b.stageId || a.battleEventId - b.battleEventId
+    )
+  };
+
   return {
     datasets,
     audit: {
@@ -2430,6 +2789,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         abilityConfigsMissing: diagnostics.abilityConfigsMissing
       },
       stanceConversion,
+      summons,
       mazeBuffs: mazeBuffResolver.getAudit(),
       asBossGuides: asBossGuideResolver.getAudit(),
       modifierRelations,

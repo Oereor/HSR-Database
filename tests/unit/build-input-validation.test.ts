@@ -1,11 +1,12 @@
+import { ENDGAME_SCHEMA_VERSION } from '../../src/lib/domain/endgame.js';
 import { CHARACTER_NAMING_POLICY_VERSION } from '../../src/lib/search/name-metadata';
 import { DATA_MANIFEST_SCHEMA_VERSION } from '../../src/lib/domain/data-manifest.js';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DataManifest, GeneratedArtifactMetadata } from '../../src/lib/domain/types';
-import type { EndgameDatasetByMode } from '../../src/lib/domain/endgame';
+import type { EndgameDatasetByMode, EndgameWaveModel } from '../../src/lib/domain/endgame';
 import { computeDataRevision } from '../../scripts/data/generated-artifacts';
 import { buildGeneratedRouteInventory } from '../../scripts/data/routes';
 import { canonicalJsonDigest } from '../../scripts/data/source-metadata';
@@ -62,6 +63,37 @@ function metadata(value: unknown, locale?: 'zh-CN' | 'en'): GeneratedArtifactMet
   };
 }
 
+function stageFixture(waveModel: EndgameWaveModel) {
+  return {
+    id: 'fixture',
+    configId: 1,
+    variant: 'floor' as const,
+    battles: [
+      {
+        slot: 1,
+        stages: [
+          {
+            eventId: 1,
+            stageId: 1,
+            level: 50,
+            hardLevelGroup: 1,
+            stageAbilities: [],
+            previewMonsterIds: [],
+            waveModel
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const fixedWave = { kind: 'fixed', waves: [{ wave: 1, enemies: [] }] } satisfies EndgameWaveModel;
+const spawnWave = {
+  kind: 'spawn-sequence',
+  waveGroupId: 1,
+  waves: [{ waveId: 1, monsterGroups: [{ monsterGroupId: 2, orderedEnemies: [] }], params: [] }]
+} satisfies EndgameWaveModel;
+
 async function createFixture(): Promise<Fixture> {
   const root = await mkdtemp(path.join(process.cwd(), '.build-input-validation-'));
   temporaryRoots.push(root);
@@ -89,12 +121,43 @@ async function createFixture(): Promise<Fixture> {
     relics: ['3'],
     enemies: ['4']
   };
-  const datasets = {
-    moc: { schemaVersion: 26, mode: 'moc', groups: [{ groupId: 10 }] },
-    pf: { schemaVersion: 26, mode: 'pf', groups: [{ groupId: 20 }] },
-    as: { schemaVersion: 26, mode: 'as', groups: [{ groupId: 30 }] },
-    aa: { schemaVersion: 26, mode: 'aa', groups: [{ groupId: 40 }] }
-  } as unknown as EndgameDatasetByMode;
+  const datasets: EndgameDatasetByMode = {
+    moc: {
+      schemaVersion: ENDGAME_SCHEMA_VERSION,
+      mode: 'moc',
+      groups: [{ mode: 'moc', groupId: 10, encounters: [stageFixture(fixedWave)] }]
+    },
+    pf: {
+      schemaVersion: ENDGAME_SCHEMA_VERSION,
+      mode: 'pf',
+      groups: [
+        { mode: 'pf', groupId: 20, encounters: [stageFixture(spawnWave)], battleWillMechanics: [] }
+      ]
+    },
+    as: {
+      schemaVersion: ENDGAME_SCHEMA_VERSION,
+      mode: 'as',
+      groups: [
+        {
+          mode: 'as',
+          groupId: 30,
+          encounters: [{ ...stageFixture(fixedWave), bossGuides: [] }],
+          axiomSets: []
+        }
+      ]
+    },
+    aa: {
+      schemaVersion: ENDGAME_SCHEMA_VERSION,
+      mode: 'aa',
+      groups: [
+        {
+          mode: 'aa',
+          groupId: 40,
+          encounters: [{ ...stageFixture(spawnWave), variant: 'boss-hard', traits: [] }]
+        }
+      ]
+    }
+  };
   const artifacts: DataManifest['artifacts'] = {};
 
   const fileFor = (logicalPath: string) =>
@@ -189,6 +252,7 @@ async function createFixture(): Promise<Fixture> {
   const enemySearchEntry = { id: '4', name: 'Enemy', variants: enemyIdentities };
 
   for (const locale of ['zh-CN', 'en'] as const) {
+    const camp = { id: '99', sortId: 99, name: locale === 'en' ? 'Fixture camp' : '测试阵营' };
     for (const [category, id] of [
       ['characters', '1'],
       ['light-cones', '2'],
@@ -203,7 +267,14 @@ async function createFixture(): Promise<Fixture> {
     }
     await writeArtifact(
       `views/${locale}/catalogs/enemies.json`,
-      [{ ...enemySearchEntry, type: 'Minion', representative: { monsterId: '4', weaknesses: [] } }],
+      [
+        {
+          ...enemySearchEntry,
+          type: 'Minion',
+          camp,
+          representative: { monsterId: '4', weaknesses: [] }
+        }
+      ],
       locale
     );
     await writeArtifact(
@@ -213,6 +284,7 @@ async function createFixture(): Promise<Fixture> {
           monsterTemplateId: '4',
           name: 'Enemy',
           rank: 'Minion',
+          camp,
           baseStats: { hp: '1', attack: '1', defence: '1', criticalDamage: '1' }
         },
         defaultMonsterId: '4',
@@ -533,6 +605,51 @@ describe('production build-input validation', () => {
     });
   });
 
+  it.each([
+    [{ mode: 'moc', groupId: 10 }, /en Endgame moc group=10\.encounters/],
+    [
+      {
+        mode: 'moc',
+        groupId: 10,
+        encounters: [stageFixture({ ...fixedWave, kind: 'invalid' } as never)]
+      },
+      /en Endgame moc group=10 encounter=fixture slot=1 stage=1 has invalid waveModel.kind/
+    ],
+    [
+      {
+        mode: 'moc',
+        groupId: 10,
+        encounters: [
+          stageFixture({
+            kind: 'fixed',
+            waves: [
+              {
+                wave: 1,
+                enemies: [
+                  {
+                    monsterId: 4,
+                    hp: {},
+                    mechanics: { summons: [4] },
+                    summonTargets: [null]
+                  } as never
+                ]
+              }
+            ]
+          })
+        ]
+      },
+      /moc stage=1 monster=4 summonTargets: invalid target identity/
+    ]
+  ])('rejects malformed Endgame placements or targets with context', async (group, error) => {
+    const fixture = await createFixture();
+    await fixture.rewrite('views/en/endgame/moc.json', {
+      schemaVersion: ENDGAME_SCHEMA_VERSION,
+      mode: 'moc',
+      groups: [group]
+    });
+    await expect(fixture.validate()).rejects.toThrow(error);
+  });
+
   it('rejects stale local Rating V2 policy bytes even with intact generated artifacts', async () => {
     const fixture = await createFixture();
     fixture.manifest.ratingV2PolicyInput.sha256 = '0'.repeat(64);
@@ -635,6 +752,24 @@ describe('production build-input validation', () => {
       }
     });
     await expect(fixture.validate()).rejects.toThrow('Enemy search inventory differs from catalog');
+  });
+
+  it('rejects invalid or inconsistent Enemy camps even with refreshed artifact hashes', async () => {
+    const fixture = await createFixture();
+    const catalogFile = 'views/en/catalogs/enemies.json';
+    const detailFile = 'views/en/details/enemies/4.json';
+    const catalog = JSON.parse(
+      await readFile(path.join(fixture.generatedRoot, catalogFile), 'utf8')
+    );
+    const detail = JSON.parse(await readFile(path.join(fixture.generatedRoot, detailFile), 'utf8'));
+    catalog[0].camp.id = '1';
+    await fixture.rewrite(catalogFile, catalog);
+    await expect(fixture.validate()).rejects.toThrow('Enemy catalog 4 does not match');
+    detail.template.camp.sortId = '99';
+    await fixture.rewrite(detailFile, detail);
+    await expect(fixture.validate()).rejects.toThrow(
+      'Enemy 4 has an invalid template or detail shape'
+    );
   });
 
   it('accepts schema-valid semantic detail drift after integrity metadata is refreshed', async () => {

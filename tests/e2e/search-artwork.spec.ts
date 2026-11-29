@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import type { EndgameOccurrenceShard, GlobalSearchIndex } from '../../src/lib/domain/search-index';
+import {
+  endgameOccurrenceLocatorKey,
+  type EndgameOccurrenceShard,
+  type GlobalSearchIndex
+} from '../../src/lib/domain/search-index';
 
 for (const locale of ['zh-CN', 'en'] as const) {
   const index = JSON.parse(
@@ -17,7 +21,8 @@ for (const locale of ['zh-CN', 'en'] as const) {
     const response = await request.get(`/generated/${locale}/endgame-occurrences/${target.id}`);
     expect(response.ok()).toBe(true);
     const shard = (await response.json()) as EndgameOccurrenceShard;
-    const item = Object.values(shard.occurrences)[0];
+    const occurrence = target.occurrences[0].locator;
+    const item = shard.occurrences[endgameOccurrenceLocatorKey(occurrence)];
     const imageUrl = item.occurrence.portraitUrl!;
     expect(imageUrl).toMatch(/^\/generated-enemy-assets\/icons\//);
     expect((await request.get(imageUrl)).ok()).toBe(true);
@@ -29,9 +34,12 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await expect
       .poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
       .toBe(true);
-    const occurrence = target.occurrences[0].locator;
-    await page.goto(`${prefix}/endgame/${occurrence.mode}/${occurrence.groupId}/`);
-    const detailImage = page.locator(selector).first().locator('[data-enemy-portrait]');
+    const encounter = new URLSearchParams({ encounter: occurrence.encounterId });
+    await page.goto(`${prefix}/endgame/${occurrence.mode}/${occurrence.groupId}/?${encounter}`);
+    const detailImage = page
+      .locator(`${selector}[data-monster-id="${occurrence.monsterId}"]`)
+      .first()
+      .locator('[data-enemy-portrait]');
     await detailImage.scrollIntoViewIfNeeded();
     await expect(detailImage).toHaveAttribute('src', imageUrl);
     await expect
