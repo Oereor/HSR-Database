@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "turnBasedGameData": {
     "repository": "https://github.com/DimbreathBot/TurnBasedGameData.git",
-    "commit": "25cf028e97b54a640c674bd8ce0c8a4d65805c8d"
+    "commit": "957e082a26122ad5a9f41d7b7746a363c7fcef25"
   },
   "starRailRes": {
     "repository": "https://github.com/Mar-7th/StarRailRes.git",
