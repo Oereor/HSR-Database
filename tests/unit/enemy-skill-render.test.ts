@@ -21,24 +21,37 @@ const skill: EnemySkillView = {
 };
 const renderSkill = (value: EnemySkillView) =>
   render(EnemySkillDetail, { props: { skill: value } }).body;
-const rows = (body: string) => [
-  ...body.matchAll(/<div[^>]*class="enemy-skill-fact-row[^>]*>([\s\S]*?)<\/div>/g)
-];
-const headings = (body: string, level: number) =>
-  [...body.matchAll(new RegExp(`<h${level}[^>]*>([\\s\\S]*?)<\\/h${level}>`, 'g'))].map((match) =>
-    match[1].replace(/<!--[\s\S]*?-->/g, '').trim()
-  );
+const facts = (html: string) =>
+  [...html.matchAll(/<li[^>]*data-enemy-fact="[^"]+"[^>]*>[\s\S]*?<\/li>/g)].map(([fact]) => fact);
+const textOf = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-describe('enemy skill presentation', () => {
-  const useLocale = () => overwriteGetLocale(() => 'zh-CN');
-
+describe('enemy skill fact flow', () => {
   it.each(['zh-CN', 'en'] as const)(
-    'renders independent values and max-energy units in %s',
+    'renders localized atomic values and qualifiers in %s',
     (locale) => {
       overwriteGetLocale(() => locale);
-      const body = renderSkill({
+      const html = renderSkill({
         ...skill,
         detail: {
+          damage: [
+            { target: 'primary', multipliers: [parseDecimal('1.3')], scaling: 'attack' },
+            { target: 'adjacent', multipliers: [parseDecimal('1')], scaling: 'attack' },
+            {
+              multipliers: ['0.9', '1.1', '1.8', '2.2'].map((value) => parseDecimal(value)),
+              scaling: 'attack'
+            }
+          ],
+          hitEnergy: {
+            kind: 'cast',
+            rows: [
+              { target: 'primary', value: parseDecimal('4.4') },
+              { target: 'adjacent', value: parseDecimal('4.40') }
+            ]
+          },
           energyChanges: [
             { kind: 'recovery', target: 'primary', unit: 'points', value: parseDecimal('5') },
             {
@@ -47,159 +60,116 @@ describe('enemy skill presentation', () => {
               unit: 'max-energy-ratio',
               value: parseDecimal('0.2')
             }
+          ],
+          actionShifts: [
+            { kind: 'delay', ratio: parseDecimal('0.5') },
+            { kind: 'advance', ratio: parseDecimal('1') }
           ]
         }
       });
-      expect(headings(body, 4)).toEqual([m.enemy_skill_numeric_information()]);
-      expect(headings(body, 5)).toEqual([
-        m.enemy_skill_energy_recovery(),
-        m.enemy_skill_energy_reduction()
-      ]);
-      expect(rows(body)[0][0]).toContain('data-energy-unit="points"');
-      expect(rows(body)[1][1]).toContain(m.enemy_skill_energy_max_ratio({ percent: '20%' }));
-      expect(body).not.toContain('data-enemy-skill-hit-energy');
-      expect(body).not.toContain('-20%');
-    }
-  );
-
-  it('merges equal blast rows and retains unequal targets and bounce phases', () => {
-    useLocale();
-    const cast = (adjacent: string) =>
-      renderSkill({
-        ...skill,
-        detail: {
-          hitEnergy: {
-            kind: 'cast',
-            rows: [
-              { target: 'primary', value: parseDecimal('4.4') },
-              { target: 'adjacent', value: parseDecimal(adjacent) }
-            ]
-          }
-        }
-      });
-    expect(rows(cast('4.4'))).toHaveLength(1);
-    expect(rows(cast('4.4'))[0][0]).toContain('data-hit-energy-target="primary-and-adjacent"');
-    expect(rows(cast('2.2'))).toHaveLength(2);
-    expect(rows(cast('2.2'))[1][1]).toContain(m.enemy_skill_target_adjacent());
-    const bounce = renderSkill({
-      ...skill,
-      detail: {
-        hitEnergy: {
-          kind: 'per-hit',
-          initial: parseDecimal('4.4'),
-          subsequent: parseDecimal('2.2')
-        }
-      }
-    });
-    expect(headings(bounce, 5)).toEqual([m.enemy_skill_energy_per_hit()]);
-    expect(rows(bounce)[0][1]).toContain(m.enemy_skill_energy_initial_hit());
-    expect(rows(bounce)[1][1]).toContain(m.enemy_skill_energy_subsequent_hit());
-  });
-
-  it.each(['zh-CN', 'en'] as const)(
-    'groups multiple targets and unlabelled candidates (%s)',
-    (locale) => {
-      overwriteGetLocale(() => locale);
-      const body = renderSkill({
-        ...skill,
-        detail: {
-          damage: [
-            { target: 'primary', multipliers: [parseDecimal('9')], scaling: 'attack' },
-            { target: 'adjacent', multipliers: [parseDecimal('2')], scaling: 'attack' },
-            {
-              multipliers: ['0.9', '1.1', '1.8', '2.2'].map((value) => parseDecimal(value)),
-              scaling: 'attack'
-            }
-          ]
-        }
-      });
-      expect(headings(body, 4)).toEqual([m.enemy_skill_numeric_information()]);
-      expect(headings(body, 5)).toEqual([m.enemy_skill_damage_multiplier()]);
-      const damageRows = rows(body);
-      expect(damageRows).toHaveLength(3);
-      expect(damageRows[0][0]).toContain('data-damage-target="primary"');
-      expect(damageRows[0][1]).toContain(m.enemy_skill_target_primary());
-      expect(damageRows[0][1]).toContain(m.enemy_skill_attack_ratio({ percent: '900%' }));
-      expect(damageRows[1][1]).toContain(m.enemy_skill_target_adjacent());
-      expect(damageRows[1][1]).toContain('200%');
-      expect(damageRows[2][0]).not.toContain('data-damage-target=');
-      expect(damageRows[2][1]).not.toContain('<span');
-      expect(damageRows[2][1]).toContain('enemy-skill-fact-value--unlabelled');
-      expect(damageRows[2][1]).toContain(
+      expect(textOf(html.match(/<h4\b[^>]*>[\s\S]*?<\/h4>/)?.[0] ?? '')).toBe(
+        m.enemy_skill_numeric_information()
+      );
+      expect(html).not.toContain('<h5');
+      const [blast, candidates, hit, recovery, reduction, delay, advance] = facts(html);
+      expect(textOf(blast)).toContain(
+        m.enemy_skill_qualified_fact({
+          value: '130%',
+          qualifier: m.enemy_skill_target_primary()
+        })
+      );
+      expect(textOf(blast)).toContain(
+        m.enemy_skill_qualified_fact({
+          value: '100%',
+          qualifier: m.enemy_skill_target_adjacent()
+        })
+      );
+      expect(textOf(blast)).toContain(m.enemy_skill_attack_ratio({ percent: '' }).trim());
+      expect(textOf(blast)).toContain(m.enemy_skill_fact_separator());
+      expect(candidates).not.toContain('data-damage-target');
+      expect(candidates).not.toContain('data-fact-qualifier');
+      expect(textOf(candidates)).toContain(
         m.enemy_skill_attack_ratio({ percent: '90% / 110% / 180% / 220%' })
       );
-      expect(damageRows[2][1].match(/<strong\b/g)).toHaveLength(1);
-      expect(body).toContain(skill.description);
+      expect(hit).toContain('data-hit-energy-target="primary-and-adjacent"');
+      expect(hit).not.toContain('data-fact-qualifier');
+      expect(textOf(hit)).toContain('4.4');
+      expect(recovery).toContain('data-energy-unit="points"');
+      expect(textOf(recovery)).toContain(m.enemy_skill_energy_recovery());
+      expect(textOf(reduction)).toContain(m.enemy_skill_energy_max_ratio({ percent: '20%' }));
+      expect(textOf(reduction)).not.toContain('-20%');
+      expect(delay).toContain('data-action-shift="delay"');
+      expect(textOf(delay)).toContain('50%');
+      expect(advance).toContain('data-action-shift="advance"');
+      expect(textOf(advance)).toContain('100%');
     }
   );
 
-  it.each([undefined, 'primary'] as const)(
-    'separates base chance from optional target %s',
-    (target) => {
-      useLocale();
-      const body = renderSkill({
-        ...skill,
-        detail: { applications: [{ target, baseChance: parseDecimal('1.2') }] }
-      });
-      expect(headings(body, 4)).toEqual([m.enemy_skill_numeric_information()]);
-      expect(headings(body, 5)).toEqual([m.enemy_skill_base_chance()]);
-      const [row] = rows(body);
-      expect(row[0]).toContain('data-base-chance');
-      expect(row[1]).toContain('120%');
-      expect(row[1]).not.toContain(m.enemy_skill_base_chance());
-      expect(row[0]).not.toContain('data-status-id');
-      if (target) {
-        expect(row[1]).toContain(m.enemy_skill_target_primary());
-        expect(row[1]).not.toContain('enemy-skill-fact-value--unlabelled');
-      } else {
-        expect(row[1]).not.toContain('<span');
-        expect(row[1]).toContain('enemy-skill-fact-value--unlabelled');
-      }
-    }
-  );
-
-  it('retains the visible association of named applications with different chances', () => {
-    useLocale();
-    const applications = [
-      { name: 'Synthetic effect A', statusId: 'a', baseChance: parseDecimal('0.5') },
-      {
-        name: 'Synthetic effect B',
-        statusId: 'b',
-        target: 'primary' as const,
-        baseChance: parseDecimal('0.8')
-      }
-    ];
-    const body = renderSkill({ ...skill, detail: { applications } });
-    expect(headings(body, 5)).toEqual([m.enemy_skill_base_chance()]);
-    for (const application of applications) {
-      expect(body).toContain(application.name);
-      expect(body).toContain(`data-status-id="${application.statusId}"`);
-    }
-    expect(rows(body).map((row) => row[1].match(/\d+%/)?.[0])).toEqual(['50%', '80%']);
-  });
-
-  it('groups action shifts once per kind in first-occurrence order, without invented targets', () => {
-    useLocale();
-    const body = renderSkill({
+  it('renders named statuses with GameText and retains overlapping chance associations', () => {
+    overwriteGetLocale(() => 'en');
+    const html = renderSkill({
       ...skill,
       detail: {
-        actionShifts: [
-          { kind: 'delay', ratio: parseDecimal('0.5') },
-          { kind: 'advance', ratio: parseDecimal('1') },
-          { kind: 'delay', ratio: parseDecimal('0.25') }
+        applications: [
+          {
+            statusId: 'a',
+            name: '<i>Synthetic A</i>',
+            target: 'primary',
+            baseChance: parseDecimal('1')
+          },
+          {
+            statusId: 'a',
+            name: '<i>Synthetic A</i>',
+            target: 'adjacent',
+            baseChance: parseDecimal('1')
+          },
+          { statusId: 'b', name: 'Synthetic B', target: 'primary', baseChance: parseDecimal('1') },
+          { target: 'all', baseChance: parseDecimal('0.8') }
         ]
       }
     });
-    expect(headings(body, 5)).toEqual([
-      m.enemy_skill_action_delay(),
-      m.enemy_skill_action_advance()
-    ]);
-    const shiftRows = rows(body);
-    expect(shiftRows.map((row) => row[1].match(/\d+%/)?.[0])).toEqual(['50%', '25%', '100%']);
-    for (const row of shiftRows) {
-      expect(row[1]).not.toContain('<span');
-      expect(row[1]).toContain('enemy-skill-fact-value--unlabelled');
-    }
+    const [a, b, anonymous] = facts(html);
+    expect(a).toContain('data-status-id="a"');
+    expect(a).toContain('data-chance-target="primary-and-adjacent"');
+    expect(a).toContain('<em>Synthetic A</em>');
+    expect(textOf(a)).toContain(m.enemy_skill_named_chance({ status: 'Synthetic A' }));
+    expect(textOf(a)).toContain('100%');
+    expect(b).toContain('data-status-id="b"');
+    expect(b).toContain('data-chance-target="primary"');
+    expect(textOf(b)).toContain('100%');
+    expect(anonymous).not.toContain('data-status-id');
+    expect(anonymous).toContain('data-chance-target="all"');
+    expect(textOf(anonymous)).toContain('80%');
+  });
+
+  it('keeps a standalone independent effect and labels different hit phases', () => {
+    overwriteGetLocale(() => 'zh-CN');
+    const onlyRecovery = renderSkill({
+      ...skill,
+      detail: {
+        energyChanges: [
+          { kind: 'recovery', target: 'all', unit: 'max-energy-ratio', value: parseDecimal('0.5') }
+        ]
+      }
+    });
+    expect(facts(onlyRecovery)).toHaveLength(1);
+    expect(textOf(facts(onlyRecovery)[0])).toContain(
+      m.enemy_skill_energy_max_ratio({ percent: '50%' })
+    );
+    const bounce = renderSkill({
+      ...skill,
+      detail: {
+        hitEnergy: { kind: 'per-hit', initial: parseDecimal('10'), subsequent: parseDecimal('5') }
+      }
+    });
+    expect(facts(bounce)).toHaveLength(1);
+    expect(textOf(bounce)).toContain(m.enemy_skill_energy_per_hit());
+    expect(textOf(bounce)).toContain(
+      m.enemy_skill_qualified_fact({ value: '10', qualifier: m.enemy_skill_energy_initial_hit() })
+    );
+    expect(textOf(bounce)).toContain(
+      m.enemy_skill_qualified_fact({ value: '5', qualifier: m.enemy_skill_energy_subsequent_hit() })
+    );
   });
 
   it.each([
@@ -211,12 +181,11 @@ describe('enemy skill presentation', () => {
         { target: 'primary' as const, baseChance: parseDecimal('0.8') }
       ]
     }
-  ])('omits the entire supplemental section when no numeric fact is displayable (%j)', (detail) => {
-    useLocale();
-    const body = renderSkill({ ...skill, detail });
-    expect(body).not.toContain('data-enemy-skill-facts');
-    expect(headings(body, 4)).toEqual([]);
-    expect(body).toContain(skill.description);
+  ])('omits the numeric title and flow when facts have no visible association (%j)', (detail) => {
+    const html = renderSkill({ ...skill, detail });
+    expect(html).not.toContain('data-enemy-skill-facts');
+    expect(html).not.toContain('<h4');
+    expect(html).toContain(skill.description);
   });
 });
 

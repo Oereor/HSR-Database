@@ -520,9 +520,11 @@ test('Skill Browser 显示已有的数值伤害、概率和行动变化', async 
 
   await page.goto('/enemies/3003051/');
   const statuses = page.locator('[data-enemy-skill-detail="300305101"]');
-  await expect(statuses.locator('[data-status-id]')).toHaveCount(0);
-  await expect(statuses.locator('[data-base-chance]')).toHaveCount(1);
-  await expect(statuses.locator('[data-base-chance]').first()).toContainText('100%');
+  await expect(statuses.locator('[data-base-chance]')).toHaveCount(2);
+  for (const id of ['230030501', '230030502']) {
+    const application = statuses.locator(`[data-base-chance][data-status-id="${id}"]`);
+    await expect(application.locator('[data-chance-target="primary"]')).toContainText('100%');
+  }
   await page.locator('[data-enemy-skill-option="300305105"]').click();
   await expect(page.locator('[data-enemy-skill-facts]')).toHaveCount(0);
 });
@@ -557,17 +559,11 @@ test('Skill Browser 展示独立候选并省略无标签组的目标说明', asy
     await expect(page.locator('[data-enemy-skill-damage]')).toContainText('180% / 360%');
     await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
     await page.locator('[data-enemy-skill-option="401401802"]').click();
-    const row = page.locator('[data-enemy-skill-damage] .enemy-skill-fact-row');
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('span')).toHaveCount(0);
-    await expect(row.locator('strong')).toContainText('90% / 110% / 180% / 220%');
-    const gridLeft = await row
-      .locator('..')
-      .evaluate((element) => element.getBoundingClientRect().left);
-    const valueLeft = await row
-      .locator('strong')
-      .evaluate((element) => element.getBoundingClientRect().left);
-    expect(Math.abs(valueLeft - gridLeft)).toBeLessThanOrEqual(1);
+    const part = page.locator('[data-enemy-skill-damage] [data-fact-part]');
+    await expect(part).toHaveCount(1);
+    await expect(part).not.toHaveAttribute('data-damage-target');
+    await expect(part.locator('[data-fact-qualifier]')).toHaveCount(0);
+    await expect(part.locator('strong')).toContainText('90% / 110% / 180% / 220%');
   }
   await page.goto('/enemies/4064012/');
   await page.locator('[data-enemy-skill-option="406401204"]').click();
@@ -576,7 +572,7 @@ test('Skill Browser 展示独立候选并省略无标签组的目标说明', asy
   await expect(page.locator('[data-damage-target="all"]')).toContainText('1,050%');
 });
 
-test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
+test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
   test.setTimeout(60_000);
   for (const prefix of ['', '/en']) {
     for (const width of [1440, 900, 390, 320]) {
@@ -621,35 +617,37 @@ test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度
         );
         expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
       }
-      const damage = detail.locator('[data-enemy-skill-damage]');
-      await expect(damage.locator('h5')).toHaveCount(1);
-      const grid = damage.locator('.enemy-skill-fact-grid');
-      const gridBox = (await grid.boundingBox())!;
-      const gridLimit = await grid.evaluate(
-        () => 34 * parseFloat(getComputedStyle(document.documentElement).fontSize)
-      );
-      expect(gridBox.width).toBeLessThanOrEqual(gridLimit + 1);
-      const primary = damage.locator('[data-damage-target="primary"]');
-      // Read geometry together so scroll anchoring during panel replacement cannot skew y values.
-      const geometry = await grid.evaluate((element) => {
-        const primaryRow = element.querySelector('[data-damage-target="primary"]')!;
+      const flow = detail.locator('[data-enemy-fact-flow]');
+      const primary = flow.locator('[data-damage-target="primary"]');
+      await expect(detail.locator('h4')).toHaveCount(1);
+      await expect(detail.locator('h5')).toHaveCount(0);
+      await expect(flow.locator('[data-enemy-skill-damage] [data-fact-part]')).toHaveCount(2);
+      await expect(primary.locator('[data-fact-qualifier]')).toBeVisible();
+      const geometry = await flow.evaluate((element) => {
+        const part = element.querySelector('[data-damage-target="primary"]')!;
+        const label = part.querySelector('[data-fact-label]')!.getBoundingClientRect();
+        const reading = part.querySelector('[data-fact-reading]')!.getBoundingClientRect();
         return {
-          qualifier: primaryRow.querySelector('span')!.getBoundingClientRect().toJSON(),
-          primary: primaryRow.querySelector('strong')!.getBoundingClientRect().toJSON(),
-          adjacent: element
-            .querySelector('[data-damage-target="adjacent"] strong')!
-            .getBoundingClientRect()
-            .toJSON(),
-          gap: parseFloat(getComputedStyle(element).columnGap)
+          label: label.toJSON(),
+          reading: reading.toJSON(),
+          localGap: parseFloat(getComputedStyle(part).columnGap),
+          flowGap: parseFloat(getComputedStyle(element).columnGap),
+          partsOverflow: [...element.querySelectorAll('[data-fact-part]')].some(
+            (node) => node.getBoundingClientRect().right > element.getBoundingClientRect().right + 1
+          )
         };
       });
-      expect(Math.abs(geometry.primary.x - geometry.adjacent.x)).toBeLessThanOrEqual(1);
-      if (width > 520) {
-        const gap = geometry.primary.x - geometry.qualifier.right;
-        expect(gap).toBeGreaterThan(0);
-        expect(gap).toBeLessThanOrEqual(geometry.gap + 1);
+      expect(geometry.partsOverflow).toBe(false);
+      expect(geometry.flowGap).toBeGreaterThan(geometry.localGap);
+      if (geometry.reading.top < geometry.label.bottom) {
+        expect(geometry.reading.x - geometry.label.right).toBeLessThanOrEqual(
+          geometry.localGap + 1
+        );
+        expect(geometry.reading.x).toBeGreaterThanOrEqual(geometry.label.right - 1);
       } else {
-        expect(geometry.primary.y).toBeGreaterThanOrEqual(geometry.qualifier.bottom);
+        expect(geometry.reading.top - geometry.label.bottom).toBeLessThanOrEqual(
+          geometry.localGap + 1
+        );
       }
 
       // Stress the real layout with extended existing text, without changing production fixtures.
@@ -659,18 +657,20 @@ test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度
       await detail.locator('h3').evaluate((element) => {
         element.textContent = element.textContent!.repeat(8);
       });
-      await primary.locator('span').evaluate((element) => {
-        element.textContent = element.textContent!.repeat(12);
-      });
+      for (const attribute of ['data-fact-label', 'data-fact-qualifier']) {
+        await primary.locator('[' + attribute + ']').evaluate((element) => {
+          element.textContent = element.textContent!.repeat(12);
+        });
+      }
       await primary.locator('strong').evaluate((element) => {
         element.textContent = Array(12).fill(element.textContent).join(' / ');
       });
       for (const element of [
         selector,
         detail,
-        grid,
-        primary.locator('span'),
-        primary.locator('strong')
+        flow,
+        primary,
+        primary.locator('[data-fact-reading]')
       ]) {
         expect(
           await element.evaluate((node) => node.scrollWidth - node.clientWidth)

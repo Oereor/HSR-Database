@@ -1,0 +1,271 @@
+<script lang="ts">
+  import GameText from '$lib/components/shared/GameText.svelte';
+  import { formatExactDecimal } from '$lib/domain/decimal';
+  import {
+    buildEnemySkillFacts,
+    groupEnemySkillFacts,
+    type EnemySkillFactGroup
+  } from '$lib/domain/enemy-skill-facts';
+  import {
+    formatEnemySkillMultipliers,
+    formatEnemySkillPercent
+  } from '$lib/domain/enemy-skill-format';
+  import type { EnemySkillDamageTarget, EnemySkillDetail } from '$lib/domain/types';
+  import * as m from '$lib/paraglide/messages.js';
+
+  export let detail: EnemySkillDetail | undefined;
+
+  const SLOT = '\uE000';
+  type Target = EnemySkillDamageTarget | 'primary-and-adjacent';
+  interface Reading {
+    value: string;
+    target?: Target;
+    qualifier?: string;
+    timing?: 'initial' | 'subsequent';
+    unitBefore?: string;
+    unitAfter?: string;
+  }
+  interface FactView {
+    label: string;
+    statusName?: string;
+    readings: Reading[];
+    trailingUnit?: string;
+  }
+
+  const targetLabels = {
+    primary: m.enemy_skill_target_primary,
+    adjacent: m.enemy_skill_target_adjacent,
+    all: m.enemy_skill_target_all,
+    'each-swept': m.enemy_skill_target_each_swept,
+    'enemy-side': m.enemy_skill_target_enemy_side,
+    marked: m.enemy_skill_target_marked,
+    'other-marked': m.enemy_skill_target_other_marked,
+    'primary-and-adjacent': m.enemy_skill_target_primary_and_adjacent
+  } satisfies Record<Target, () => string>;
+
+  function view(group: EnemySkillFactGroup): FactView {
+    switch (group.kind) {
+      case 'damage': {
+        const [unitBefore, unitAfter] = m.enemy_skill_attack_ratio({ percent: SLOT }).split(SLOT);
+        return {
+          label: m.enemy_skill_damage_multiplier(),
+          trailingUnit: unitAfter,
+          readings: group.facts.map(({ target, values }, index) => ({
+            target,
+            qualifier: target && targetLabels[target](),
+            value: formatEnemySkillMultipliers(values),
+            unitBefore: index === 0 ? unitBefore : undefined
+          }))
+        };
+      }
+      case 'hit-energy': {
+        const first = group.facts[0];
+        const label =
+          first.granularity === 'cast'
+            ? m.enemy_skill_hit_energy()
+            : m.enemy_skill_energy_per_hit();
+        if (group.compact)
+          return {
+            label,
+            readings: [
+              {
+                value: formatExactDecimal(first.value),
+                target:
+                  first.granularity === 'cast'
+                    ? group.facts.length === 2
+                      ? 'primary-and-adjacent'
+                      : first.target
+                    : undefined
+              }
+            ]
+          };
+        return {
+          label,
+          readings: group.facts.map((fact) => {
+            const value = formatExactDecimal(fact.value);
+            if (fact.granularity === 'cast')
+              return {
+                value,
+                target: fact.target,
+                qualifier: targetLabels[fact.target]()
+              };
+            const qualifier =
+              fact.timing === 'initial'
+                ? m.enemy_skill_energy_initial_hit()
+                : fact.timing === 'subsequent'
+                  ? m.enemy_skill_energy_subsequent_hit()
+                  : undefined;
+            return { value, timing: fact.timing, qualifier };
+          })
+        };
+      }
+      case 'base-chance': {
+        const first = group.facts[0];
+        const target = group.facts.length === 2 ? 'primary-and-adjacent' : first.target;
+        return {
+          label: first.statusName
+            ? m.enemy_skill_named_chance({ status: SLOT })
+            : m.enemy_skill_base_chance(),
+          statusName: first.statusName,
+          readings: [
+            {
+              target,
+              qualifier: target && targetLabels[target](),
+              value: formatEnemySkillPercent(first.value)
+            }
+          ]
+        };
+      }
+      case 'energy-change': {
+        const ratio = group.unit === 'max-energy-ratio';
+        const [unitBefore, unitAfter] = ratio
+          ? m.enemy_skill_energy_max_ratio({ percent: SLOT }).split(SLOT)
+          : [];
+        return {
+          label:
+            group.operation === 'recovery'
+              ? m.enemy_skill_energy_recovery()
+              : m.enemy_skill_energy_reduction(),
+          readings: [
+            {
+              target: group.target,
+              qualifier: targetLabels[group.target](),
+              value: ratio ? formatEnemySkillPercent(group.value) : formatExactDecimal(group.value),
+              unitBefore,
+              unitAfter
+            }
+          ]
+        };
+      }
+      case 'action-shift':
+        return {
+          label:
+            group.direction === 'advance'
+              ? m.enemy_skill_action_advance()
+              : m.enemy_skill_action_delay(),
+          readings: [{ value: formatEnemySkillPercent(group.value) }]
+        };
+    }
+  }
+
+  $: groups = groupEnemySkillFacts(buildEnemySkillFacts(detail));
+</script>
+
+{#if groups.length}
+  <div class="skill-facts" data-enemy-skill-facts>
+    <h4>{m.enemy_skill_numeric_information()}</h4>
+    <ul class="skill-facts__flow" role="list" data-enemy-fact-flow>
+      {#each groups as group}
+        {@const presentation = view(group)}
+        <li
+          class="skill-facts__group"
+          data-enemy-fact={group.kind}
+          data-enemy-skill-damage={group.kind === 'damage' ? '' : undefined}
+          data-enemy-skill-hit-energy={group.kind === 'hit-energy'
+            ? group.facts[0].granularity
+            : undefined}
+          data-enemy-skill-energy-change={group.kind === 'energy-change'
+            ? group.operation
+            : undefined}
+          data-status-id={group.kind === 'base-chance' ? group.facts[0].statusId : undefined}
+          data-base-chance={group.kind === 'base-chance' ? '' : undefined}
+          data-action-shift={group.kind === 'action-shift' ? group.direction : undefined}
+        >
+          {#each presentation.readings as reading, index}
+            {@const [before, after] = reading.qualifier
+              ? m
+                  .enemy_skill_qualified_fact({ value: SLOT, qualifier: reading.qualifier })
+                  .split(SLOT)
+              : []}
+            <span
+              class="skill-facts__part"
+              data-fact-part
+              data-damage-target={group.kind === 'damage' ? reading.target : undefined}
+              data-hit-energy-target={group.kind === 'hit-energy'
+                ? (reading.target ?? reading.timing)
+                : undefined}
+              data-energy-target={group.kind === 'energy-change' ? reading.target : undefined}
+              data-energy-unit={group.kind === 'energy-change' ? group.unit : undefined}
+              data-chance-target={group.kind === 'base-chance' ? reading.target : undefined}
+            >
+              {#if index === 0}
+                <span class="skill-facts__label" data-fact-label>
+                  {#if presentation.statusName}
+                    {@const [prefix, suffix] = presentation.label.split(SLOT)}
+                    {prefix}<GameText text={presentation.statusName} />{suffix}
+                  {:else}
+                    {presentation.label}
+                  {/if}
+                </span>
+              {:else}
+                <span class="skill-facts__separator" aria-hidden="true"
+                  >{m.enemy_skill_fact_separator()}</span
+                >
+              {/if}
+              <span class="skill-facts__reading" data-fact-reading>
+                {#if before}<span data-fact-qualifier>{before}</span
+                  >{/if}{reading.unitBefore}<strong>{reading.value}</strong
+                >{reading.unitAfter}{#if after}<span data-fact-qualifier>{after}</span
+                  >{/if}{index === presentation.readings.length - 1
+                  ? presentation.trailingUnit
+                  : ''}
+              </span>
+            </span>
+          {/each}
+        </li>
+      {/each}
+    </ul>
+  </div>
+{/if}
+
+<style>
+  .skill-facts {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+  h4 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: var(--font-meta-value);
+    font-weight: 600;
+  }
+  .skill-facts__flow,
+  .skill-facts__group,
+  .skill-facts__part {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .skill-facts__flow {
+    gap: var(--space-2) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text-secondary);
+    font-size: var(--font-body);
+    line-height: 1.55;
+  }
+  .skill-facts__group,
+  .skill-facts__part {
+    gap: var(--space-1);
+  }
+  .skill-facts__label,
+  .skill-facts__reading {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .skill-facts__label {
+    color: var(--text-body);
+  }
+  strong {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
