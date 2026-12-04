@@ -142,6 +142,11 @@ type Metric = {
   ratioAndSplit: Counts;
   fields: Counts;
   resourceTasks: Counts;
+  ordinaryEnergyFieldSets: Counts;
+  ordinaryEnergyOperands: Counts;
+  ordinaryEnergyAliases: Counts;
+  splitDynamic: Counts;
+  hitTypes: Counts;
   callbackFields: Counts;
   specialDamage: Counts;
   evidence: Record<string, string[]>;
@@ -160,6 +165,11 @@ function metric(): Metric {
     ratioAndSplit: counts(),
     fields: counts(),
     resourceTasks: counts(),
+    ordinaryEnergyFieldSets: counts(),
+    ordinaryEnergyOperands: counts(),
+    ordinaryEnergyAliases: counts(),
+    splitDynamic: counts(),
+    hitTypes: counts(),
     callbackFields: counts(),
     specialDamage: counts(),
     evidence: Object.create(null)
@@ -301,6 +311,14 @@ export function inventory(root: string, configFiles: readonly string[]) {
         continue;
       const ratio = ratioKind(row);
       const split = ratioKind(row, 'HitSplitRatio');
+      const dynamicSplit =
+        split.kind === 'dynamic'
+          ? dynamicSource(
+              row.HitSplitRatio,
+              ancestors.map((a) => a.DynamicValues?.Floats).reverse()
+            )
+          : '';
+      const ordinaryEnergy = task === 'ModifySP' || task === 'ModifySPNew';
       const context =
         ratio.kind === 'dynamic'
           ? dynamicSource(row.SPHitRatio, ancestors.map((a) => a.DynamicValues?.Floats).reverse())
@@ -312,6 +330,11 @@ export function inventory(root: string, configFiles: readonly string[]) {
         };
         if (attackData) {
           metric.attackData++;
+          if (dynamicSplit) {
+            bump(metric.splitDynamic, dynamicSplit);
+            sample('split:' + dynamicSplit);
+          }
+          bump(metric.hitTypes, (row.AttackType ?? 'absent') + (row.IsNotHit ? ':IsNotHit' : ''));
           bump(metric.ratioKind, ratio.kind);
           bump(metric.splitKind, split.kind);
           if (ratio.fixed !== undefined) bump(metric.ratioFixed, ratio.fixed);
@@ -341,6 +364,31 @@ export function inventory(root: string, configFiles: readonly string[]) {
             metric.damageRatioKind,
             object(row.AttackProperty) ? ratioKind(row.AttackProperty).kind : 'invalid-property'
           );
+        }
+        if (ordinaryEnergy) {
+          const fields = Object.keys(row)
+            .filter((key) => key !== 'TargetType' && key !== '$type')
+            .sort();
+          bump(metric.ordinaryEnergyFieldSets, task + ':' + fields.join(','));
+          bump(metric.ordinaryEnergyAliases, task + ':' + (alias(row.TargetType) || 'implicit'));
+          for (const field of fields) {
+            const value = row[field];
+            if (!object(value)) continue;
+            const fixed = value.IsDynamic === false ? decimal(value.FixedValue) : undefined;
+            const operand =
+              value.IsDynamic === true
+                ? 'dynamic:' + (value.PostfixExpr?.OpCodes ?? 'missing')
+                : fixed === undefined
+                  ? 'other'
+                  : fixed.startsWith('-')
+                    ? 'negative'
+                    : fixed === '0'
+                      ? 'zero'
+                      : 'positive';
+            const key = task + ':' + field + ':' + operand;
+            bump(metric.ordinaryEnergyOperands, key);
+            sample('ordinary-energy:' + key);
+          }
         }
         if (resource) {
           bump(metric.resourceTasks, task || 'resource-property');

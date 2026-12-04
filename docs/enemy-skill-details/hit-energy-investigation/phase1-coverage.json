@@ -1,0 +1,511 @@
+{
+  "auditCommit": "2bb6ea305f474044d4d4aa51beff39ffd6903308",
+  "metadata": {
+    "upstreamCommit": "957e082a26122ad5a9f41d7b7746a363c7fcef25",
+    "upstreamVersion": "OSPRODWin4.7.0_D17377843_A17211182_L17175930",
+    "repositoryCommit": "695f164c9a9655a07b73276715dd61be09aba799"
+  },
+  "scenarios": {
+    "explicit": {},
+    "ratio0": {
+      "missingRatio": "0"
+    },
+    "ratio1": {
+      "missingRatio": "1"
+    },
+    "base0Explicit": {
+      "missingBase": "0"
+    },
+    "base0Ratio0": {
+      "missingBase": "0",
+      "missingRatio": "0"
+    },
+    "base0Ratio1": {
+      "missingBase": "0",
+      "missingRatio": "1"
+    }
+  },
+  "coverage": {
+    "rawRows": {
+      "MonsterSkillConfig": {
+        "denominator": 3744,
+        "anyCandidate": {
+          "explicit": 1387,
+          "ratio0": 1477,
+          "ratio1": 1477,
+          "base0Explicit": 1428,
+          "base0Ratio0": 1533,
+          "base0Ratio1": 1533
+        },
+        "fixedComplete": {
+          "explicit": 601,
+          "ratio0": 601,
+          "ratio1": 601,
+          "base0Explicit": 627,
+          "base0Ratio0": 627,
+          "base0Ratio1": 627
+        },
+        "candidateGranularity": {
+          "explicit": {
+            "single": 389,
+            "by-target": 64,
+            "conditional-only": 277,
+            "per-impact-only": 509,
+            "sequential-by-target": 148
+          },
+          "ratio0": {
+            "single": 389,
+            "by-target": 64,
+            "conditional-only": 301,
+            "per-impact-only": 575,
+            "sequential-by-target": 148
+          },
+          "ratio1": {
+            "single": 389,
+            "by-target": 64,
+            "conditional-only": 301,
+            "per-impact-only": 575,
+            "sequential-by-target": 148
+          },
+          "base0Explicit": {
+            "single": 414,
+            "by-target": 64,
+            "conditional-only": 277,
+            "per-impact-only": 524,
+            "sequential-by-target": 149
+          },
+          "base0Ratio0": {
+            "single": 414,
+            "by-target": 64,
+            "conditional-only": 302,
+            "per-impact-only": 604,
+            "sequential-by-target": 149
+          },
+          "base0Ratio1": {
+            "single": 414,
+            "by-target": 64,
+            "conditional-only": 302,
+            "per-impact-only": 604,
+            "sequential-by-target": 149
+          }
+        },
+        "noVerifiedNumericDisplay": 3744,
+        "semanticReliableNumeric": 0
+      },
+      "MonsterSkillUniqueConfig": {
+        "denominator": 103,
+        "anyCandidate": {
+          "explicit": 0,
+          "ratio0": 0,
+          "ratio1": 0,
+          "base0Explicit": 0,
+          "base0Ratio0": 0,
+          "base0Ratio1": 0
+        },
+        "fixedComplete": {
+          "explicit": 0,
+          "ratio0": 0,
+          "ratio1": 0,
+          "base0Explicit": 0,
+          "base0Ratio0": 0,
+          "base0Ratio1": 0
+        },
+        "candidateGranularity": {},
+        "noVerifiedNumericDisplay": 103,
+        "semanticReliableNumeric": 0
+      }
+    },
+    "bindings": {
+      "denominator": 13571,
+      "anyCandidate": {
+        "explicit": 5474,
+        "ratio0": 5694,
+        "ratio1": 5694,
+        "base0Explicit": 5581,
+        "base0Ratio0": 5848,
+        "base0Ratio1": 5848
+      },
+      "fixedComplete": {
+        "explicit": 2576,
+        "ratio0": 2576,
+        "ratio1": 2576,
+        "base0Explicit": 2649,
+        "base0Ratio0": 2649,
+        "base0Ratio1": 2649
+      },
+      "candidateGranularity": {
+        "explicit": {
+          "single": 1685,
+          "by-target": 278,
+          "conditional-only": 1066,
+          "per-impact-only": 1832,
+          "sequential-by-target": 613
+        },
+        "ratio0": {
+          "single": 1685,
+          "by-target": 278,
+          "conditional-only": 1124,
+          "per-impact-only": 1994,
+          "sequential-by-target": 613
+        },
+        "ratio1": {
+          "single": 1685,
+          "by-target": 278,
+          "conditional-only": 1124,
+          "per-impact-only": 1994,
+          "sequential-by-target": 613
+        },
+        "base0Explicit": {
+          "single": 1756,
+          "by-target": 278,
+          "conditional-only": 1066,
+          "per-impact-only": 1866,
+          "sequential-by-target": 615
+        },
+        "base0Ratio0": {
+          "single": 1756,
+          "by-target": 278,
+          "conditional-only": 1142,
+          "per-impact-only": 2057,
+          "sequential-by-target": 615
+        },
+        "base0Ratio1": {
+          "single": 1756,
+          "by-target": 278,
+          "conditional-only": 1142,
+          "per-impact-only": 2057,
+          "sequential-by-target": 615
+        }
+      },
+      "noVerifiedNumericDisplay": 13571,
+      "semanticReliableNumeric": 0
+    },
+    "normalDirectory": {
+      "denominator": 13437,
+      "anyCandidate": {
+        "explicit": 5430,
+        "ratio0": 5637,
+        "ratio1": 5637,
+        "base0Explicit": 5535,
+        "base0Ratio0": 5789,
+        "base0Ratio1": 5789
+      },
+      "fixedComplete": {
+        "explicit": 2554,
+        "ratio0": 2554,
+        "ratio1": 2554,
+        "base0Explicit": 2625,
+        "base0Ratio0": 2625,
+        "base0Ratio1": 2625
+      },
+      "candidateGranularity": {
+        "explicit": {
+          "single": 1670,
+          "by-target": 277,
+          "conditional-only": 1060,
+          "per-impact-only": 1816,
+          "sequential-by-target": 607
+        },
+        "ratio0": {
+          "single": 1670,
+          "by-target": 277,
+          "conditional-only": 1117,
+          "per-impact-only": 1966,
+          "sequential-by-target": 607
+        },
+        "ratio1": {
+          "single": 1670,
+          "by-target": 277,
+          "conditional-only": 1117,
+          "per-impact-only": 1966,
+          "sequential-by-target": 607
+        },
+        "base0Explicit": {
+          "single": 1739,
+          "by-target": 277,
+          "conditional-only": 1060,
+          "per-impact-only": 1850,
+          "sequential-by-target": 609
+        },
+        "base0Ratio0": {
+          "single": 1739,
+          "by-target": 277,
+          "conditional-only": 1135,
+          "per-impact-only": 2029,
+          "sequential-by-target": 609
+        },
+        "base0Ratio1": {
+          "single": 1739,
+          "by-target": 277,
+          "conditional-only": 1135,
+          "per-impact-only": 2029,
+          "sequential-by-target": 609
+        }
+      },
+      "noVerifiedNumericDisplay": 13437,
+      "semanticReliableNumeric": 0
+    },
+    "productUnion": {
+      "denominator": 11975,
+      "anyCandidate": {
+        "explicit": 5385,
+        "ratio0": 5599,
+        "ratio1": 5599,
+        "base0Explicit": 5490,
+        "base0Ratio0": 5747,
+        "base0Ratio1": 5747
+      },
+      "fixedComplete": {
+        "explicit": 2544,
+        "ratio0": 2544,
+        "ratio1": 2544,
+        "base0Explicit": 2617,
+        "base0Ratio0": 2617,
+        "base0Ratio1": 2617
+      },
+      "candidateGranularity": {
+        "explicit": {
+          "single": 1656,
+          "by-target": 278,
+          "conditional-only": 1061,
+          "per-impact-only": 1780,
+          "sequential-by-target": 610
+        },
+        "ratio0": {
+          "single": 1656,
+          "by-target": 278,
+          "conditional-only": 1119,
+          "per-impact-only": 1936,
+          "sequential-by-target": 610
+        },
+        "ratio1": {
+          "single": 1656,
+          "by-target": 278,
+          "conditional-only": 1119,
+          "per-impact-only": 1936,
+          "sequential-by-target": 610
+        },
+        "base0Explicit": {
+          "single": 1727,
+          "by-target": 278,
+          "conditional-only": 1061,
+          "per-impact-only": 1812,
+          "sequential-by-target": 612
+        },
+        "base0Ratio0": {
+          "single": 1727,
+          "by-target": 278,
+          "conditional-only": 1137,
+          "per-impact-only": 1993,
+          "sequential-by-target": 612
+        },
+        "base0Ratio1": {
+          "single": 1727,
+          "by-target": 278,
+          "conditional-only": 1137,
+          "per-impact-only": 1993,
+          "sequential-by-target": 612
+        }
+      },
+      "noVerifiedNumericDisplay": 11975,
+      "semanticReliableNumeric": 0
+    },
+    "productBoth": {
+      "denominator": 11975,
+      "anyCandidate": {
+        "explicit": 5385,
+        "ratio0": 5599,
+        "ratio1": 5599,
+        "base0Explicit": 5490,
+        "base0Ratio0": 5747,
+        "base0Ratio1": 5747
+      },
+      "fixedComplete": {
+        "explicit": 2544,
+        "ratio0": 2544,
+        "ratio1": 2544,
+        "base0Explicit": 2617,
+        "base0Ratio0": 2617,
+        "base0Ratio1": 2617
+      },
+      "candidateGranularity": {
+        "explicit": {
+          "single": 1656,
+          "by-target": 278,
+          "conditional-only": 1061,
+          "per-impact-only": 1780,
+          "sequential-by-target": 610
+        },
+        "ratio0": {
+          "single": 1656,
+          "by-target": 278,
+          "conditional-only": 1119,
+          "per-impact-only": 1936,
+          "sequential-by-target": 610
+        },
+        "ratio1": {
+          "single": 1656,
+          "by-target": 278,
+          "conditional-only": 1119,
+          "per-impact-only": 1936,
+          "sequential-by-target": 610
+        },
+        "base0Explicit": {
+          "single": 1727,
+          "by-target": 278,
+          "conditional-only": 1061,
+          "per-impact-only": 1812,
+          "sequential-by-target": 612
+        },
+        "base0Ratio0": {
+          "single": 1727,
+          "by-target": 278,
+          "conditional-only": 1137,
+          "per-impact-only": 1993,
+          "sequential-by-target": 612
+        },
+        "base0Ratio1": {
+          "single": 1727,
+          "by-target": 278,
+          "conditional-only": 1137,
+          "per-impact-only": 1993,
+          "sequential-by-target": 612
+        }
+      },
+      "noVerifiedNumericDisplay": 11975,
+      "semanticReliableNumeric": 0
+    },
+    "locales": {
+      "zh-CN": {
+        "denominator": 11975,
+        "anyCandidate": {
+          "explicit": 5385,
+          "ratio0": 5599,
+          "ratio1": 5599,
+          "base0Explicit": 5490,
+          "base0Ratio0": 5747,
+          "base0Ratio1": 5747
+        },
+        "fixedComplete": {
+          "explicit": 2544,
+          "ratio0": 2544,
+          "ratio1": 2544,
+          "base0Explicit": 2617,
+          "base0Ratio0": 2617,
+          "base0Ratio1": 2617
+        },
+        "candidateGranularity": {
+          "explicit": {
+            "single": 1656,
+            "by-target": 278,
+            "conditional-only": 1061,
+            "per-impact-only": 1780,
+            "sequential-by-target": 610
+          },
+          "ratio0": {
+            "single": 1656,
+            "by-target": 278,
+            "conditional-only": 1119,
+            "per-impact-only": 1936,
+            "sequential-by-target": 610
+          },
+          "ratio1": {
+            "single": 1656,
+            "by-target": 278,
+            "conditional-only": 1119,
+            "per-impact-only": 1936,
+            "sequential-by-target": 610
+          },
+          "base0Explicit": {
+            "single": 1727,
+            "by-target": 278,
+            "conditional-only": 1061,
+            "per-impact-only": 1812,
+            "sequential-by-target": 612
+          },
+          "base0Ratio0": {
+            "single": 1727,
+            "by-target": 278,
+            "conditional-only": 1137,
+            "per-impact-only": 1993,
+            "sequential-by-target": 612
+          },
+          "base0Ratio1": {
+            "single": 1727,
+            "by-target": 278,
+            "conditional-only": 1137,
+            "per-impact-only": 1993,
+            "sequential-by-target": 612
+          }
+        },
+        "noVerifiedNumericDisplay": 11975,
+        "semanticReliableNumeric": 0
+      },
+      "en": {
+        "denominator": 11975,
+        "anyCandidate": {
+          "explicit": 5385,
+          "ratio0": 5599,
+          "ratio1": 5599,
+          "base0Explicit": 5490,
+          "base0Ratio0": 5747,
+          "base0Ratio1": 5747
+        },
+        "fixedComplete": {
+          "explicit": 2544,
+          "ratio0": 2544,
+          "ratio1": 2544,
+          "base0Explicit": 2617,
+          "base0Ratio0": 2617,
+          "base0Ratio1": 2617
+        },
+        "candidateGranularity": {
+          "explicit": {
+            "single": 1656,
+            "by-target": 278,
+            "conditional-only": 1061,
+            "per-impact-only": 1780,
+            "sequential-by-target": 610
+          },
+          "ratio0": {
+            "single": 1656,
+            "by-target": 278,
+            "conditional-only": 1119,
+            "per-impact-only": 1936,
+            "sequential-by-target": 610
+          },
+          "ratio1": {
+            "single": 1656,
+            "by-target": 278,
+            "conditional-only": 1119,
+            "per-impact-only": 1936,
+            "sequential-by-target": 610
+          },
+          "base0Explicit": {
+            "single": 1727,
+            "by-target": 278,
+            "conditional-only": 1061,
+            "per-impact-only": 1812,
+            "sequential-by-target": 612
+          },
+          "base0Ratio0": {
+            "single": 1727,
+            "by-target": 278,
+            "conditional-only": 1137,
+            "per-impact-only": 1993,
+            "sequential-by-target": 612
+          },
+          "base0Ratio1": {
+            "single": 1727,
+            "by-target": 278,
+            "conditional-only": 1137,
+            "per-impact-only": 1993,
+            "sequential-by-target": 612
+          }
+        },
+        "noVerifiedNumericDisplay": 11975,
+        "semanticReliableNumeric": 0
+      }
+    }
+  }
+}

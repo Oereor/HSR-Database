@@ -44,6 +44,9 @@ import {
 import type { Counts, Raw } from './source.js';
 import { trace, triggerParams } from './traversal.js';
 import type { Task, Trace } from './traversal.js';
+import { auditHits, energyEffects, revisedScenarios } from './semantics.js';
+import type { HitAudit, EnergyEffect } from './semantics.js';
+import { energyTotals, revisedCoverage } from './phase2-coverage.js';
 
 const auditDir = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(auditDir, '../../..');
@@ -396,6 +399,8 @@ type Binding = {
   notes: string[];
   tasks: Task[];
   results: Partial<Record<Scenario, Candidate>>;
+  revised: HitAudit;
+  energyEffects: EnergyEffect[];
   locales: string;
   status: string;
 };
@@ -534,6 +539,17 @@ for (const monster of tables.MonsterConfig) {
         )
       ) ??
       '';
+    const normal =
+      mode === 'monster-directory' &&
+      !traced.tasks.some(
+        (task) =>
+          task.context === 'entry-path' &&
+          /^(?:AetherDivide|GridFight|FinalityBattle|ElationBattle|activity)$/.test(
+            modeOf(task.file)
+          )
+      );
+    const revised = auditHits(key, base, baseMissing, traced, normal);
+    const independent = energyEffects(key, traced, normal);
     const overrides = Object.fromEntries(
       rows(monster.CustomValues).map((row) => [String(row.BFLIFKBEOPJ), row.MNDFOPKBHKP])
     );
@@ -564,6 +580,8 @@ for (const monster of tables.MonsterConfig) {
       notes: sorted(traced.notes),
       tasks: traced.tasks,
       results,
+      revised,
+      energyEffects: independent,
       locales: members.join(','),
       status
     });
@@ -661,7 +679,14 @@ saveTsv(
     'issues',
     'notes',
     ...Object.keys(scenarios),
-    'evidence'
+    'phase2a_status',
+    'phase2a_zero',
+    'phase2a_scope',
+    'phase2a_values',
+    'phase2a_estimates',
+    'phase2a_models',
+    'phase2a_reasons',
+    'ordinary_energy_operations'
   ],
   bindings.map((binding) => {
     const hits = binding.tasks.filter(ordinary);
@@ -693,7 +718,14 @@ saveTsv(
       binding.issues,
       binding.notes,
       ...Object.keys(scenarios).map((key) => binding.results[key as Scenario]),
-      'Observed configuration; Inferred candidate; Unknown runtime energy'
+      binding.revised.status,
+      binding.revised.zero,
+      binding.revised.scope,
+      binding.revised.values,
+      binding.revised.estimates,
+      binding.revised.models,
+      binding.revised.reasons,
+      binding.energyEffects.length
     ];
   })
 );
@@ -726,6 +758,9 @@ function* taskRows() {
         task.ratioRaw,
         task.dynamic,
         task.split,
+        task.splitKind,
+        task.splitDynamic,
+        task.multiplicity,
         task.splitRaw,
         task.details
       ];
@@ -751,10 +786,95 @@ saveTsv(
     'raw_ratio',
     'dynamic_source',
     'split_value',
+    'split_kind',
+    'split_dynamic_source',
+    'fixed_execution_count',
     'raw_split',
     'details'
   ],
   taskRows()
+);
+
+function* energyRows() {
+  for (const binding of bindings) {
+    for (const effect of binding.energyEffects) {
+      const task = effect.task;
+      yield [
+        binding.key,
+        binding.template,
+        binding.monster,
+        binding.enemy,
+        binding.skill,
+        binding.name,
+        binding.phase,
+        binding.mode,
+        binding.stageTypes,
+        binding.character,
+        task.file,
+        task.ability,
+        task.pointer,
+        effect.occurrence,
+        callPathId(task.chain),
+        task.context,
+        task.flags.join(','),
+        task.kind,
+        effect.field,
+        effect.raw,
+        task.details,
+        task.target,
+        task.effectiveTarget,
+        effect.target,
+        effect.reads,
+        effect.operand,
+        effect.function,
+        effect.unit,
+        effect.value,
+        effect.operation,
+        effect.evidence,
+        binding.locales,
+        effect.reasons
+      ];
+    }
+  }
+}
+saveTsv(
+  'energy-effect-bindings.tsv',
+  [
+    'binding',
+    'template_id',
+    'monster_id',
+    'enemy_zh',
+    'skill_id',
+    'skill_zh',
+    'phase',
+    'mode',
+    'stage_types',
+    'character',
+    'file',
+    'ability',
+    'pointer',
+    'occurrence',
+    'call_path',
+    'context',
+    'flags',
+    'type',
+    'field',
+    'raw_operand',
+    'task_fields',
+    'target_alias',
+    'retarget',
+    'target_semantics',
+    'parameter_source',
+    'operand_before_negation',
+    'function',
+    'unit',
+    'signed_value',
+    'operation',
+    'evidence',
+    'locales',
+    'reasons'
+  ],
+  energyRows()
 );
 
 saveTsv(
@@ -798,6 +918,17 @@ const mainHits = (binding: Binding) =>
 const single = (binding: Binding) =>
   binding.results.explicit?.coverage === 'single' && mainHits(binding)[0]?.role === 'primary';
 const cases: Record<string, string | null> = {
+  dualNonUnit: pick('两种比例均非 1', (b) => b.key === '2023021:202302101:202302104', mainHits),
+  tvDrain: pick(
+    '圆幕先生独立比例扣能',
+    (b) => b.key === '3002010:3002010:300201002',
+    (b) => b.tasks.filter((task) => ordinary(task) || task.kind === 'ModifySPNew')
+  ),
+  tvFlatDrain: pick(
+    '同编码的点数扣能',
+    (b) => b.key === '3002012:3002012:300201202',
+    (b) => b.tasks.filter((task) => task.kind === 'ModifySPNew')
+  ),
   singleOne: pick('普通单体、比例 1', (b) => single(b) && mainHits(b)[0]?.ratio === '1', mainHits, [
     '102201001',
     '100402001'
@@ -1003,7 +1134,7 @@ function stageExamples(monsterId: string) {
 const caseDoc = [
   '# 候选案例索引',
   '',
-  '由脚本生成。候选数字为基础值乘任务比例，运行时回能仍为 Unknown。技能名来自上游简中投影或 TextMap。',
+  '由脚本生成。保留 Phase 1 两因子候选以供对照。Phase 2A 记录三因子候选、证据分类和独立能量操作。技能名来自上游简中投影或 TextMap。',
   '配置引用以 TurnBasedGameData 为根，井号后是零基 JSON Pointer。每例最多列 12 个节点，完整链见 binding-tasks.tsv 和 call-paths.tsv。',
   ''
 ];
@@ -1025,7 +1156,8 @@ for (const [label, binding, tasks] of selected) {
       md(binding.params) +
       '`',
     ...(binding.description ? ['- 技能描述 · ' + md(binding.description)] : []),
-    '- 候选 · `' + md(binding.results) + '`',
+    '- Phase 1 候选 · `' + md(binding.results) + '`',
+    '- Phase 2A · `' + md(binding.revised) + '`',
     '- 主要限制 · ' + md([binding.status, ...binding.issues.slice(0, 6)].join(' · ')),
     '',
     '| Ability / 任务 | 原始位置 | 目标 | 比例 / 分段 / 动态源 | 上下文 / 参数 |',
@@ -1040,8 +1172,10 @@ for (const [label, binding, tasks] of selected) {
           task.target + ' ' + task.effectiveTarget,
           JSON.stringify([
             task.ratioRaw ?? task.ratioKind,
-            task.splitRaw ?? 'missing',
+            task.splitRaw ?? task.splitKind,
             task.dynamic,
+            task.splitDynamic,
+            task.multiplicity,
             task.ratio
           ]),
           [
@@ -1065,11 +1199,53 @@ const steps = {
   complete:
     'Only single, by-target and sequential-by-target are complete within the recognized entry trace. Conditional/per-impact candidates include unresolved runtime context; they are never counted as fixed-complete.',
   runtime:
-    'No independent runtime evidence for formula or defaults, so verified numeric coverage is zero. Absence of a discovered effect is not confirmation of zero.',
+    'coverage records the original Phase 1 model; phase2a uses the maintainer observations and distinguishes full, per-impact and partial values. A missing effect or a zero does not count toward numeric display.',
   modes:
     'Mode groups Character Config directory and known file families. Stage types join only direct StageConfig.MonsterList occurrences by concrete MonsterID. Neither proves exclusive mode ownership or stage availability.',
   taskIdentity:
     'Repeated references have separate occurrence rows. Ratio categories for source nodes use the raw browser-independent inventory, not occurrence counts.'
+};
+const bySkill = new Map<string, Binding[]>();
+for (const binding of bindings) {
+  const group = bySkill.get(binding.skill) ?? [];
+  group.push(binding);
+  bySkill.set(binding.skill, group);
+}
+const bindingGroups = (predicate: (binding: Binding) => boolean) =>
+  revisedCoverage(bindings.filter(predicate).map((binding) => [binding]));
+const phase2a = {
+  scenarios: revisedScenarios,
+  evidenceSource: 'maintainer-evidence.md',
+  grouping:
+    'One concrete triple, or one raw skill row with any qualifying binding. Combined hit and resource effects must coexist in one binding.',
+  models:
+    'Within a same-source hit list and target: product, divide by the used split-weight sum, or avoid reapplying a nonunit split to an already nonunit hit ratio. Normalization is a sensitivity test for linear explicit split groups.',
+  disclosure:
+    'Totals omit zero effects and partial data. An unknown hit ratio is never published as 1. Evidence for zero-base applies to closed ownership only.',
+  rawRows: {
+    MonsterSkillConfig: revisedCoverage(
+      tables.MonsterSkillConfig.map((row) => bySkill.get(String(row.SkillID)) ?? [])
+    ),
+    MonsterSkillUniqueConfig: revisedCoverage(tables.MonsterSkillUniqueConfig.map(() => []))
+  },
+  bindings: bindingGroups(() => true),
+  normalDirectory: bindingGroups((binding) => binding.mode === 'monster-directory'),
+  productUnion: bindingGroups((binding) => union.has(binding.key)),
+  productBoth: bindingGroups((binding) => both.has(binding.key)),
+  locales: Object.fromEntries(
+    [...membership].map(([locale, keys]) => [
+      locale,
+      bindingGroups((binding) => keys.has(binding.key))
+    ])
+  ),
+  independentEnergy: {
+    all: energyTotals(bindings.flatMap((binding) => binding.energyEffects)),
+    productUnion: energyTotals(
+      bindings
+        .filter((binding) => union.has(binding.key))
+        .flatMap((binding) => binding.energyEffects)
+    )
+  }
 };
 const stats = {
   metadata,
@@ -1086,6 +1262,8 @@ const stats = {
   },
   source: raw.statistics,
   coverage,
+  phase1Baseline: JSON.parse(readFileSync(path.join(auditDir, 'phase1-coverage.json'), 'utf8')),
+  phase2a,
   bindings: {
     counts: bindingCounts,
     baseCross,

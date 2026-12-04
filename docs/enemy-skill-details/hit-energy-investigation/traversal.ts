@@ -4,6 +4,7 @@ import {
   effectiveSkillParams,
   resolveSkillValue
 } from '../../../scripts/data/enemy-skill-params.js';
+import { canonicalDecimal, multiplyDecimals, parseDecimal } from '../../../scripts/data/decimal.js';
 import type { DecimalString } from '../../../src/lib/domain/endgame.js';
 import {
   alias,
@@ -41,6 +42,9 @@ export type Task = {
   ratioRaw?: unknown;
   dynamic: string;
   split?: DecimalString;
+  splitKind: string;
+  splitDynamic: string;
+  multiplicity?: DecimalString;
   splitRaw?: unknown;
   details: Record<string, unknown>;
 };
@@ -52,6 +56,7 @@ type Scope = {
   target: string;
   callbackEvent: string;
   loopCount: string;
+  multiplicity?: DecimalString;
   environment: Raw[];
 };
 type Index = Inventory['index'];
@@ -330,6 +335,23 @@ export function trace(
     const loopCount = repeat.test(kind)
       ? (production(value.MaxLoopCount) ?? decimal(value.MaxLoopCount) ?? 'unknown')
       : current.loopCount;
+    // Establish an execution count only for a flat loop with a fixed bound and no task
+    // that can branch, retarget, exit, or schedule another hit.
+    const completeLoop =
+      kind === 'LoopExecuteTaskList' &&
+      !current.flags.includes('repeat') &&
+      value.MaxLoopCount?.IsDynamic === false &&
+      Object.keys(value).every((key) => ['$type', 'TaskList', 'MaxLoopCount'].includes(key)) &&
+      /^[1-9]\d*$/.test(loopCount) &&
+      rows(value.TaskList).every((child) =>
+        [damage, 'VCameraConfigChange', 'WaitSecond'].includes(type(child))
+      );
+    const multiplicity = repeat.test(kind)
+      ? completeLoop
+        ? parseDecimal(loopCount)
+        : undefined
+      : current.multiplicity;
+    const independent = kind === 'ModifySP' || kind === 'ModifySPNew';
     const resource = resourceTask.test(kind) || !!resourceProperty(value);
     if (kind === damage || specialDamage.test(kind) || resource || summon.test(kind)) {
       const attack = object(value.AttackProperty) ? value.AttackProperty : {};
@@ -342,26 +364,51 @@ export function trace(
       if (resource || specialDamage.test(kind) || summon.test(kind)) {
         for (const [key, entry] of Object.entries(value)) {
           if (
-            !/^(?:Modify|Add|Fixed|Set|Clear|Transfer|Damage|HP|Floor|Stance|SP|Percent|Ratio|SelfSplit|TargetSplit|Tag|Ignore|Summon|BattleEvent|Monster|AttackData_|.*Property)/.test(
-              key
-            ) ||
+            key === 'TargetType' ||
+            key === '$type' ||
+            (!independent &&
+              !/^(?:Modify|Add|Fixed|Set|Clear|Transfer|Damage|HP|Floor|Stance|SP|Percent|Ratio|SelfSplit|TargetSplit|Tag|Ignore|Summon|BattleEvent|Monster|AttackData_|.*Property)/.test(
+                key
+              )) ||
             /TaskList|Display|Effect|Animation/.test(key)
           )
             continue;
-          details[key] =
-            object(entry) && entry.IsDynamic === true
-              ? {
-                  expression: entry.PostfixExpr,
-                  reads: dynamic(entry),
-                  resolved: production(entry)
-                }
-              : entry;
+          if (!object(entry) || entry.IsDynamic !== true) {
+            details[key] = entry;
+            continue;
+          }
+          const expression = entry.PostfixExpr;
+          const unary =
+            independent &&
+            expression?.OpCodes === 'AQAOEQ==' &&
+            Array.isArray(expression.FixedValues) &&
+            expression.FixedValues.length === 0 &&
+            Array.isArray(expression.DynamicHashes) &&
+            expression.DynamicHashes.length === 1 &&
+            Number.isSafeInteger(expression.DynamicHashes[0]) &&
+            Object.keys(expression).length === 3;
+          const operand = unary
+            ? production({ ...entry, PostfixExpr: { ...expression, OpCodes: 'AQAR' } })
+            : undefined;
+          details[key] = {
+            expression,
+            reads: dynamic(entry),
+            resolved:
+              operand !== undefined
+                ? canonicalDecimal(multiplyDecimals([operand, parseDecimal('-1')]))
+                : production(entry),
+            ...(independent ? { raw: entry } : {}),
+            ...(operand !== undefined ? { operand, operation: 'negate-skill-param' } : {})
+          };
         }
         if (resourceProperty(value)) details.resourceProperty = resourceProperty(value);
       }
       if (callbackEvent) details.event = callbackEvent;
       if (loopCount) details.loopCount = loopCount;
       if (kind === damage && attack.AttackType) details.attackType = attack.AttackType;
+      if (kind === damage && (attack.IsNotHit === true || value.IsNotHit === true))
+        details.isNotHit = true;
+      if (kind === damage && attack.IsIndirectDamage === true) details.isIndirect = true;
       if (kind === damage && attack.DamageValue)
         details.fixedOrIndependentDamage = attack.DamageValue;
       if (kind === damage && attack.DamagePercentage)
@@ -382,7 +429,11 @@ export function trace(
         ratio,
         ratioRaw: attack.SPHitRatio,
         dynamic: ratioSource,
-        split: split.fixed,
+        split:
+          split.fixed ?? (split.kind === 'dynamic' ? production(attack.HitSplitRatio) : undefined),
+        splitKind: kind === damage ? split.kind : 'n/a',
+        splitDynamic: split.kind === 'dynamic' ? dynamic(attack.HitSplitRatio) : '',
+        multiplicity,
         splitRaw: attack.HitSplitRatio,
         details
       });
@@ -503,7 +554,8 @@ export function trace(
           flags: childFlags,
           target: childTarget,
           callbackEvent,
-          loopCount
+          loopCount,
+          multiplicity
         }) || changed;
     }
     return changed;

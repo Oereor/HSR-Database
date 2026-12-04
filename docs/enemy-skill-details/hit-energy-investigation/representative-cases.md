@@ -1,5 +1,7 @@
 # 代表案例与反例
 
+以下固定数字保留 Phase 1 对照口径。卡芙卡、灰熊、呼雷等案例的结论已经更新。 [维护者实测](maintainer-evidence.md) · [三因子复算与新增案例](case-index.md)
+
 下列键按 `MonsterTemplateID:MonsterID:SkillID` 排列。观察到的是配置与引用关系。数字是候选模型的结果，除明确说明的静态操作数外，运行时均为 **Unknown**。表中的链接进入包含敌名、技能名、阶段、触发键、Character Config、Ability 及 JSON Pointer 的记录。
 
 | 案例 | 三元组、证据和边界 |

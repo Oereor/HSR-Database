@@ -20,6 +20,7 @@ ARTIFACTS = (
     "binding-tasks.tsv",
     "call-paths.tsv",
     "case-index.md",
+    "energy-effect-bindings.tsv",
 )
 csv.field_size_limit(2_000_000)
 
@@ -80,6 +81,9 @@ def percent_categories(stats, emitted):
 
 statistics = json.loads((OUTPUT / ARTIFACTS[0]).read_bytes())
 coverage = statistics["coverage"]
+assert statistics["phase1Baseline"] == json.loads((HERE / "phase1-coverage.json").read_bytes())
+assert statistics["phase1Baseline"]["coverage"] == coverage
+phase2 = statistics["phase2a"]
 bindings = list(read_tsv(ARTIFACTS[1]))
 by_binding = {row["binding"]: row for row in bindings}
 assert len(by_binding) == len(bindings)
@@ -122,6 +126,7 @@ for row in read_tsv(ARTIFACTS[3]):
         location(destination)
 
 hits = defaultdict(list)
+task_rows = {}
 next_occurrence = Counter()
 for row in read_tsv(ARTIFACTS[2]):
     binding = row["binding"]
@@ -129,11 +134,21 @@ for row in read_tsv(ARTIFACTS[2]):
     next_occurrence[binding] += 1
     assert not row["call_path"] or row["call_path"] in paths
     node = pointer(row["file"], row["pointer"])
+    task_rows[(binding, row["occurrence"])] = row
     assert node.get("$type", "").split(".")[-1] == row["type"]
     if row["type"] == "DamageByAttackProperty":
         raw_ratio = node["AttackProperty"].get("SPHitRatio")
         emitted = json.loads(row["raw_ratio"], parse_float=Decimal) if row["raw_ratio"] else None
         assert lossless_values(raw_ratio) == lossless_values(emitted), row
+        raw_split = node["AttackProperty"].get("HitSplitRatio")
+        split = json.loads(row["raw_split"], parse_float=Decimal) if row["raw_split"] else None
+        assert lossless_values(split) == lossless_values(raw_split)
+        if row["fixed_execution_count"]:
+            steps = row["pointer"].split("/")
+            loop_index = max(i for i, part in enumerate(steps) if part == "TaskList")
+            loop_node = pointer(row["file"], "/".join(steps[:loop_index]))
+            assert loop_node["$type"] == "RPG.GameCore.LoopExecuteTaskList"
+            assert str(loop_node["MaxLoopCount"]["FixedValue"]["Value"]) == row["fixed_execution_count"]
         hits[binding].append(row)
 
 for binding in bindings:
@@ -163,13 +178,151 @@ for binding in bindings:
                   (entry.rsplit("=", 1) for entry in candidate["values"])}
         assert actual == totals, (binding["binding"], actual, totals)
 
+def parse_values(encoded):
+    return {role: Decimal(value) for role, value in
+            (entry.rsplit("=", 1) for entry in encoded)}
+
+
+effects_by_binding = defaultdict(list)
+canonical_effects = {}
+for row in read_tsv(ARTIFACTS[5]):
+    trace_row = task_rows[(row["binding"], row["occurrence"])]
+    assert all(row[key] == trace_row[key] for key in ("file", "pointer", "call_path", "type"))
+    binding = by_binding[row["binding"]]
+    assert row["skill_id"] == binding["skill_id"] and row["monster_id"] == binding["monster_id"]
+    node = pointer(row["file"], row["pointer"])
+    raw = json.loads(row["raw_operand"], parse_float=Decimal) if row["raw_operand"] else None
+    assert lossless_values(raw) == lossless_values(node.get(row["field"]))
+    if row["operand_before_negation"]:
+        expr = node[row["field"]]["PostfixExpr"]
+        assert expr["OpCodes"] == "AQAOEQ==" and expr["FixedValues"] == []
+        assert len(expr["DynamicHashes"]) == 1
+        cc = source(row["character"])
+        key = str(expr["DynamicHashes"][0])
+        read = cc["DynamicValues"]["Floats"][key]["ReadInfo"]
+        assert read["Type"] == "SkillParam"
+        assert row["parameter_source"].endswith(f'({read["TriggerKey"]}:{read["Index"]})')
+        if read["TriggerKey"] == binding["trigger"]:
+            assert Decimal(json.loads(binding["params"])["skill"][read["Index"]]) == Decimal(row["operand_before_negation"])
+        assert Decimal(row["signed_value"]) == -Decimal(row["operand_before_negation"])
+    if row["operation"] in ("clear", "refill"):
+        assert row["function"] == "Set"
+        assert Decimal(row["signed_value"]) == (0 if row["operation"] == "clear" else 1)
+    effects_by_binding[row["binding"]].append(row)
+    canonical_effects[(row["binding"], row["field"])] = row
+
+for binding in bindings:
+    key = binding["binding"]
+    estimates = json.loads(binding["phase2a_estimates"])
+    assert len(effects_by_binding[key]) == int(binding["ordinary_energy_operations"])
+    if binding["phase2a_scope"] == "complete":
+        assert binding["phase2a_status"] in ("derived-complete", "maintainer-confirmed")
+        assert estimates["three_factor_split1"]["values"] == json.loads(binding["phase2a_values"])
+    if binding["phase2a_scope"] == "per-impact":
+        assert binding["phase2a_status"] == "derived-per-impact"
+        assert "complete" not in {item["scope"] for item in estimates.values()}
+    if binding["phase2a_zero"]:
+        assert not binding["phase2a_values"]
+    for scenario, estimate in estimates.items():
+        if estimate["scope"] != "complete":
+            continue
+        options = phase2["scenarios"][scenario]
+        base = Decimal(binding["sp_hit_base"] or options["base"])
+        actual = parse_values(estimate["values"])
+        expected = defaultdict(Decimal)
+        for row in hits[key]:
+            role = row["target_role"]
+            if role in {"self", "enemy-side"}:
+                continue
+            assert row["context"] == "entry-path" and role in {"primary", "adjacent", "all"}
+            assert set(row["flags"].split(",")) <= {"", "repeat"}
+            assert "repeat" not in row["flags"] or row["fixed_execution_count"]
+            detail = json.loads(row["details"])
+            assert not detail.get("isNotHit") and detail.get("attackType") in (None, "Normal")
+            ratio = row["ratio_value"] or (options["ratio"] if row["ratio_kind"] == "missing" else "")
+            split = row["split_value"] or (options["split"] if row["split_kind"] == "missing" else "")
+            assert ratio and split
+            expected[role] += base * Decimal(ratio) * Decimal(split) * Decimal(row["fixed_execution_count"] or "1")
+        assert actual == expected, (key, scenario, actual, expected)
+
+
+def check_phase2(bucket, subset):
+    assert len(subset) == bucket["denominator"]
+    assert Counter(row["phase2a_status"] for row in subset) == bucket["status"]
+    assert Counter(row["phase2a_zero"] for row in subset if row["phase2a_zero"]) == bucket["zero"]
+    assert sum(row["phase2a_scope"] == "complete" for row in subset) == bucket["numeric"]["complete"]
+    assert sum(row["phase2a_scope"] == "per-impact" for row in subset) == bucket["numeric"]["perImpactOnly"]
+    assert sum(bool(effects_by_binding[row["binding"]]) for row in subset) == bucket["energy"]["configured"]
+    def reliable(row):
+        return any(e["evidence"] in ("maintainer-confirmed", "derived") and
+                   e["operation"] not in ("zero-delta", "unknown") for e in effects_by_binding[row["binding"]])
+    assert sum(reliable(row) for row in subset) == bucket["energy"]["resolvedPlayer"]
+    assert sum(bool(row["phase2a_scope"]) and reliable(row) for row in subset) == bucket["energy"]["resolvedAndHit"]
+    for scenario, stats in bucket["revised"].items():
+        estimates = [value for row in subset if (value := json.loads(row["phase2a_estimates"]).get(scenario))]
+        assert len(estimates) == stats["any"]
+        assert sum(v["scope"] == "complete" for v in estimates) == stats["complete"]
+
+
+check_phase2(phase2["bindings"], bindings)
+check_phase2(phase2["productUnion"], [b for b in bindings if b["locales"]])
+check_phase2(phase2["normalDirectory"], [b for b in bindings if b["mode"] == "monster-directory"])
+for locale, bucket in phase2["locales"].items():
+    check_phase2(bucket, [b for b in bindings if locale in b["locales"].split(",")])
+by_skill = defaultdict(list)
+for binding in bindings:
+    by_skill[binding["skill_id"]].append(binding)
+for table, bucket in phase2["rawRows"].items():
+    raw_rows = source(f"ExcelOutput/{table}.json")
+    groups = [by_skill[str(row["SkillID"])] if table == "MonsterSkillConfig" else [] for row in raw_rows]
+    assert len(groups) == bucket["denominator"]
+    for scenario, tally in bucket["revised"].items():
+        estimates = [[json.loads(b["phase2a_estimates"]).get(scenario) for b in group] for group in groups]
+        assert sum(any(group) for group in estimates) == tally["any"]
+        assert sum(any(i and i["scope"] == "complete" for i in group) for group in estimates) == tally["complete"]
+
+kafka = by_binding["2004010:2004010:200401006"]
+assert kafka["phase2a_status"] == "maintainer-confirmed"
+assert parse_values(json.loads(kafka["phase2a_values"])) == {"primary": 10}
+[kafka_model] = json.loads(kafka["phase2a_models"])
+assert (kafka_model["tasks"], kafka_model["product"], kafka_model["unweighted"]) == (6, "10", "60")
+grizzly = by_binding["1013010:1013010:101301009"]
+assert grizzly["phase2a_status"] == "maintainer-confirmed" and json.loads(grizzly["phase2a_values"]) == ["primary=10"]
+assert any(row["fixed_execution_count"] == "5" for row in hits[grizzly["binding"]])
+fire = by_binding["1023011:1023011:102301106"]
+assert fire["phase2a_status"] == "partial" and not fire["phase2a_scope"]
+assert json.loads(fire["phase2a_estimates"])["three_factor_split1"] == {"scope": "partial", "values": ["all=10"]}
+assert by_binding["2034010:2034010:203401003"]["phase2a_zero"] == "maintainer-confirmed"
+for skill in ("401401207", "401401208"):
+    bounce = by_binding["4014012:4014012:" + skill]
+    assert bounce["phase2a_scope"] == "per-impact"
+    assert json.loads(bounce["phase2a_values"]) == ["impact=5"]
+    assert any("conditional" in row["flags"] for row in hits[bounce["binding"]])
+ape = by_binding["2023021:202302101:202302104"]
+assert not ape["phase2a_scope"]
+[ape_model] = json.loads(ape["phase2a_models"])
+assert (ape_model["product"], ape_model["embedded"], ape_model["normalized"]) == ("4.4", "10", "4.4")
+for binding, field, evidence, operation, unit, value in (
+    ("3002010:3002010:300201001", "AddMaxSPRatio", "maintainer-confirmed", "restore", "max-ratio", "0.5"),
+    ("3002010:3002010:300201002", "FixedAddMaxSPRatio", "derived", "drain", "max-ratio", "-0.2"),
+    ("3002012:3002012:300201202", "FixedAddValue", "derived", "drain", "points", "-5"),
+):
+    row = canonical_effects[(binding, field)]
+    assert tuple(row[k] for k in ("evidence", "operation", "unit", "signed_value")) == (evidence, operation, unit, value)
+print(f"Verified Phase 2A arithmetic and {sum(map(len, effects_by_binding.values()))} ordinary energy operand rows")
+
 source_group = statistics["source"]["groups"]["Config/ConfigAbility/Monster"]
 raw_damage = Counter()
+raw_energy = Counter()
 
 
 def walk(value):
     if isinstance(value, dict):
-        if value.get("$type") == "RPG.GameCore.DamageByAttackProperty":
+        task = value.get("$type", "").split(".")[-1]
+        if task in ("ModifySP", "ModifySPNew"):
+            fields = ",".join(sorted(set(value) - {"$type", "TargetType"}))
+            raw_energy[f"{task}:{fields}"] += 1
+        if task == "DamageByAttackProperty":
             prop = value["AttackProperty"]
             raw_damage["total"] += 1
             raw_damage["missing"] += "SPHitRatio" not in prop
@@ -184,6 +337,7 @@ def walk(value):
 for file in (UPSTREAM / "Config/ConfigAbility/Monster").rglob("*.json"):
     if not file.name.endswith(".layout.json"):
         walk(source(file.relative_to(UPSTREAM).as_posix()))
+assert raw_energy == source_group["ordinaryEnergyFieldSets"]
 assert raw_damage["total"] == source_group["damageTasks"]
 assert raw_damage["missing"] == source_group["damageRatioKind"].get("missing", 0)
 assert raw_damage["zero"] == source_group["damageRatioKind"].get("zero", 0)
@@ -191,10 +345,11 @@ assert raw_damage["zero"] == source_group["damageRatioKind"].get("zero", 0)
 for case in statistics["cases"].values():
     assert case is None or case in by_binding
 case_text = (OUTPUT / ARTIFACTS[4]).read_text(encoding="utf-8")
-authored_cases = HERE / "representative-cases.md"
-if authored_cases.exists():
-    case_text += "\n" + authored_cases.read_text(encoding="utf-8")
-case_refs = set(re.findall(r"((?:Config|ExcelOutput)/[^\s|`]+\.json#/[^\s|`]+)", case_text))
+for name in ("representative-cases.md", "independent-energy-effects.md"):
+    authored_cases = HERE / name
+    if authored_cases.exists():
+        case_text += "\n" + authored_cases.read_text(encoding="utf-8")
+case_refs = set(re.findall(r'((?:Config|ExcelOutput)/[^\s|`"]+\.json#/[^\s|`"]+)', case_text))
 for ref in case_refs:
     location(ref)
 assert case_refs
