@@ -1,6 +1,6 @@
 # 敌方受击回能调查
 
-[Phase 2A 语义报告](phase2a-semantics-resolution.md)给出现行调查结论。[维护者实机证据](maintainer-evidence.md)按实测精度记录六组观察，[独立能量修改](independent-energy-effects.md)覆盖与命中分开结算的恢复、扣除和设置任务。 [Phase 2B 接入评估](integration-assessment.md)
+[Phase 2B 接入评估](integration-assessment.md)记录现行规则、生产覆盖率和省略边界。[Phase 2A 语义报告](phase2a-semantics-resolution.md)保留当时的模型比较。[维护者实机证据](maintainer-evidence.md)按实测精度记录六组观察。[独立能量修改](independent-energy-effects.md)覆盖恢复、扣除和设置任务。
 
 Phase 1 审计已提交于 `2bb6ea305f474044d4d4aa51beff39ffd6903308`。两个阶段均使用锁定的 TurnBasedGameData `957e082a26122ad5a9f41d7b7746a363c7fcef25`（`OSPRODWin4.7.0_D17377843_A17211182_L17175930`）。生成统计记录当前调查脚本运行时的项目 Git revision。Phase 1 报告保留历史观点及证据等级，其原覆盖率另存为冻结基线。 [Phase 1 报告](report.md) · [历史实机计划](manual-verification.md) · [冻结覆盖率](phase1-coverage.json)
 

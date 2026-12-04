@@ -6,6 +6,8 @@
 技能由 locale-neutral 配置确定身份，各语言按自身描述决定可展示性；具体 `(MonsterID, SkillID)` binding 承载数值详情。
 伤害倍率是可解析 ATK 候选，不是最终战斗伤害，也不承诺完整执行总倍率、触发概率或分支与目标的配对。
 
+受击回能按原始命中任务的三因子乘积计算。独立能量恢复和扣除在同一技能数值区分别展示。[现行能量契约](../architecture/localization-and-data-generation.md#enemy-skill-energy) · [Phase 2B 生产覆盖率](hit-energy-investigation/integration-assessment.md)
+
 维护时先阅读权威架构，再定位当前 parser、projection 和 Skill Browser 的消费者。
 官方描述解释机制；浏览器不解释 raw Ability、Predicate 或构建诊断。通用环境和验证策略见[开发指南](../development.md)。
 
