@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { parseDecimal } from '../../scripts/data/decimal';
+import { buildEnemySkillFacts, groupEnemySkillFacts } from '../../src/lib/domain/enemy-skill-facts';
+import type { EnemySkillDetail } from '../../src/lib/domain/types';
+
+const n = (value: string) => parseDecimal(value);
+const groups = (detail?: EnemySkillDetail) => groupEnemySkillFacts(buildEnemySkillFacts(detail));
+
+describe('enemy skill fact presentation', () => {
+  it('keeps fact order, targets, and candidate values without joining unknown damage targets', () => {
+    const detail: EnemySkillDetail = {
+      damage: [
+        { target: 'primary', multipliers: [n('1.3'), n('3.123456789')], scaling: 'attack' },
+        { target: 'adjacent', multipliers: [n('1')], scaling: 'attack' },
+        { multipliers: [n('2'), n('8')], scaling: 'attack' },
+        { target: 'all', multipliers: [n('1')], scaling: 'attack' }
+      ],
+      hitEnergy: { kind: 'cast', rows: [{ target: 'all', value: n('4.4') }] },
+      energyChanges: [
+        { kind: 'recovery', target: 'primary', unit: 'points', value: n('10') },
+        { kind: 'reduction', target: 'all', unit: 'max-energy-ratio', value: n('0.2') },
+        { kind: 'reduction', target: 'all', unit: 'points', value: n('15') }
+      ],
+      applications: [{ baseChance: n('0.8') }],
+      actionShifts: [
+        { kind: 'delay', ratio: n('0.5') },
+        { kind: 'advance', ratio: n('1') },
+        { kind: 'delay', ratio: n('0.25') }
+      ]
+    };
+    for (const row of detail.damage!) {
+      Object.freeze(row.multipliers);
+      Object.freeze(row);
+    }
+    Object.freeze(detail.damage);
+    Object.freeze(detail);
+    const before = JSON.stringify(detail);
+    const facts = buildEnemySkillFacts(detail);
+    const flow = groups(detail);
+    expect(flow.map(({ kind }) => kind)).toEqual([
+      'damage',
+      'damage',
+      'damage',
+      'hit-energy',
+      'energy-change',
+      'energy-change',
+      'energy-change',
+      'base-chance',
+      'action-shift',
+      'action-shift',
+      'action-shift'
+    ]);
+    expect(
+      flow
+        .filter((group) => group.kind === 'damage')
+        .map(({ facts }) => facts.map(({ target, values }) => [target, values]))
+    ).toEqual([
+      [
+        ['primary', ['1.3', '3.123456789']],
+        ['adjacent', ['1']]
+      ],
+      [[undefined, ['2', '8']]],
+      [['all', ['1']]]
+    ]);
+    expect(facts.filter((fact) => fact.kind === 'energy-change')).toMatchObject([
+      { operation: 'recovery', value: '10', unit: 'points', target: 'primary' },
+      { operation: 'reduction', value: '0.2', unit: 'max-energy-ratio', target: 'all' },
+      { operation: 'reduction', value: '15', unit: 'points', target: 'all' }
+    ]);
+    expect(
+      facts
+        .filter((fact) => fact.kind === 'action-shift')
+        .map(({ direction, value }) => [direction, value])
+    ).toEqual([
+      ['delay', '0.5'],
+      ['advance', '1'],
+      ['delay', '0.25']
+    ]);
+    expect(JSON.stringify(detail)).toBe(before);
+    expect(groups(detail)).toEqual(flow);
+  });
+
+  it('compacts hit energy only for known matching roles or matching per-hit phases', () => {
+    const blast = (value: string) =>
+      groups({
+        hitEnergy: {
+          kind: 'cast',
+          rows: [
+            { target: 'primary', value: n('4.40') },
+            { target: 'adjacent', value: n(value) }
+          ]
+        }
+      })[0];
+    expect(blast('4.4')).toMatchObject({
+      compact: true,
+      facts: [
+        { target: 'primary', value: '4.40' },
+        { target: 'adjacent', value: '4.4' }
+      ]
+    });
+    expect(blast('4.40000000000000001')).toMatchObject({ compact: false });
+    expect(
+      groups({ hitEnergy: { kind: 'cast', rows: [{ target: 'each-swept', value: n('5') }] } })[0]
+    ).toMatchObject({ compact: false });
+    const bounce = (value: string) =>
+      groups({ hitEnergy: { kind: 'per-hit', initial: n('5'), subsequent: n(value) } })[0];
+    expect(bounce('5.0')).toMatchObject({ compact: true });
+    expect(bounce('10')).toMatchObject({
+      compact: false,
+      facts: [
+        { granularity: 'per-hit', timing: 'initial', value: '5' },
+        { granularity: 'per-hit', timing: 'subsequent', value: '10' }
+      ]
+    });
+    expect(groups({ hitEnergy: { kind: 'per-hit', value: n('5') } })[0]).toMatchObject({
+      compact: true,
+      facts: [{ granularity: 'per-hit', value: '5' }]
+    });
+  });
+
+  it('keeps state identity and exact chance when shrinking a repeated main and adjacent chance', () => {
+    const input: EnemySkillDetail = {
+      applications: [
+        { statusId: 'a', name: 'Synthetic A', target: 'primary', baseChance: n('1') },
+        { statusId: 'a', name: 'Synthetic A', target: 'primary', baseChance: n('1.0') },
+        { statusId: 'a', name: 'Synthetic A', target: 'adjacent', baseChance: n('1.0') },
+        { statusId: 'b', name: 'Synthetic B', target: 'primary', baseChance: n('1') },
+        { statusId: 'c', name: 'Synthetic A', target: 'primary', baseChance: n('0.8') },
+        { statusId: 'c', name: 'Synthetic A', target: 'adjacent', baseChance: n('0.9') }
+      ]
+    };
+    expect(
+      groups(input).map(
+        (group) =>
+          group.kind === 'base-chance' &&
+          group.facts.map(({ statusId, target, value }) => [statusId, target, value])
+      )
+    ).toEqual([
+      [
+        ['a', 'primary', '1'],
+        ['a', 'adjacent', '1.0']
+      ],
+      [['b', 'primary', '1']],
+      [['c', 'primary', '0.8']],
+      [['c', 'adjacent', '0.9']]
+    ]);
+  });
+
+  it('keeps associateable anonymous probabilities and omits ambiguous ones', () => {
+    const anonymous = (target: 'primary' | 'adjacent' | undefined, value: string) => ({
+      target,
+      baseChance: n(value)
+    });
+    expect(
+      buildEnemySkillFacts({
+        applications: [
+          anonymous('primary', '1'),
+          anonymous('adjacent', '1.0'),
+          anonymous(undefined, '1')
+        ]
+      })
+    ).toMatchObject([{ target: 'primary' }, { target: 'adjacent' }, { target: undefined }]);
+    expect(
+      buildEnemySkillFacts({
+        applications: [
+          anonymous(undefined, '0.5'),
+          anonymous('primary', '0.6'),
+          anonymous('primary', '0.8'),
+          { ...anonymous('adjacent', '0.7'), statusId: 'a' }
+        ]
+      })
+    ).toMatchObject([{ statusId: 'a', target: 'adjacent', value: '0.7' }]);
+    expect(
+      groups({ applications: [anonymous(undefined, '0.2'), anonymous(undefined, '0.3')] })
+    ).toEqual([]);
+    expect(groups()).toEqual([]);
+    expect(groups({ damage: [], applications: [], actionShifts: [], energyChanges: [] })).toEqual(
+      []
+    );
+  });
+});

@@ -14,6 +14,24 @@ export function formatExactDecimal(value: DecimalString): string {
 
 export const INTERNAL_STANCE_PER_TOUGHNESS = 3;
 
+export function decimalParts(value: DecimalString): { coefficient: bigint; scale: number } {
+  const match = DECIMAL_PATTERN.exec(value);
+  if (!match) throw new Error(`无效的十进制字符串：${value}`);
+  const fraction = match[3] ?? '';
+  const sign = match[1] === '-' ? -1n : 1n;
+  return { coefficient: sign * BigInt(`${match[2]}${fraction}`), scale: fraction.length };
+}
+
+export function decimalEquals(left: DecimalString, right: DecimalString): boolean {
+  const a = decimalParts(left);
+  const b = decimalParts(right);
+  const scale = Math.max(a.scale, b.scale);
+  return (
+    a.coefficient * 10n ** BigInt(scale - a.scale) ===
+    b.coefficient * 10n ** BigInt(scale - b.scale)
+  );
+}
+
 export function divideDecimalByIntegerExact(
   value: DecimalString,
   divisor: number
@@ -21,21 +39,16 @@ export function divideDecimalByIntegerExact(
   if (!Number.isSafeInteger(divisor) || divisor <= 0)
     throw new Error(`十进制除数必须是正安全整数，实际为 ${divisor}`);
 
-  const match = DECIMAL_PATTERN.exec(value);
-  if (!match) throw new Error(`无效的十进制字符串：${value}`);
-
-  const fraction = match[3] ?? '';
-  const sign = match[1] === '-' ? -1n : 1n;
-  const coefficient = sign * BigInt(`${match[2]}${fraction}`);
+  const { coefficient, scale } = decimalParts(value);
   const integerDivisor = BigInt(divisor);
   if (coefficient % integerDivisor !== 0n) return undefined;
 
   const negative = coefficient < 0n;
   const digits = (negative ? -coefficient : coefficient) / integerDivisor;
   let rendered = digits.toString();
-  if (fraction.length > 0) {
-    rendered = rendered.padStart(fraction.length + 1, '0');
-    rendered = `${rendered.slice(0, -fraction.length)}.${rendered.slice(-fraction.length)}`;
+  if (scale > 0) {
+    rendered = rendered.padStart(scale + 1, '0');
+    rendered = `${rendered.slice(0, -scale)}.${rendered.slice(-scale)}`;
   }
   return `${negative ? '-' : ''}${rendered}` as DecimalString;
 }

@@ -1,0 +1,185 @@
+import { decimalEquals } from './decimal';
+import type { DecimalString } from './endgame';
+import type {
+  EnemySkillDamageTarget,
+  EnemySkillDetail,
+  EnemySkillEnergyChange,
+  EnemySkillEnergyTarget,
+  EnemySkillHitEnergy
+} from './types';
+
+type DamageFact = Readonly<{
+  kind: 'damage';
+  target?: EnemySkillDamageTarget;
+  values: readonly DecimalString[];
+  scaling: 'attack';
+}>;
+
+type HitFact = Readonly<{ kind: 'hit-energy'; value: DecimalString }> &
+  (
+    | Readonly<{ granularity: 'cast'; target: EnemySkillEnergyTarget }>
+    | Readonly<{ granularity: 'per-hit'; timing?: 'initial' | 'subsequent' }>
+  );
+
+type ChanceFact = Readonly<{
+  kind: 'base-chance';
+  statusId?: string;
+  statusName?: string;
+  target?: EnemySkillDamageTarget;
+  value: DecimalString;
+}>;
+
+type EnergyFact = Readonly<
+  Omit<EnemySkillEnergyChange, 'kind'> & {
+    kind: 'energy-change';
+    operation: EnemySkillEnergyChange['kind'];
+  }
+>;
+
+type ActionFact = Readonly<{
+  kind: 'action-shift';
+  direction: 'advance' | 'delay';
+  value: DecimalString;
+}>;
+
+export type EnemySkillFact = DamageFact | HitFact | ChanceFact | EnergyFact | ActionFact;
+
+export type EnemySkillFactGroup =
+  | { kind: 'damage'; facts: readonly DamageFact[] }
+  | { kind: 'hit-energy'; facts: readonly HitFact[]; compact: boolean }
+  | { kind: 'base-chance'; facts: readonly ChanceFact[] }
+  | EnergyFact
+  | ActionFact;
+
+function hitFacts(energy: EnemySkillHitEnergy | undefined): HitFact[] {
+  if (!energy) return [];
+  if (energy.kind === 'cast')
+    return energy.rows.map((row) => ({ ...row, kind: 'hit-energy', granularity: 'cast' }));
+  if ('value' in energy)
+    return [{ kind: 'hit-energy', granularity: 'per-hit', value: energy.value }];
+  return [
+    { kind: 'hit-energy', granularity: 'per-hit', timing: 'initial', value: energy.initial },
+    { kind: 'hit-energy', granularity: 'per-hit', timing: 'subsequent', value: energy.subsequent }
+  ];
+}
+
+function chanceFacts(applications: NonNullable<EnemySkillDetail['applications']>): ChanceFact[] {
+  const distinct: ChanceFact[] = [];
+  for (const { name, baseChance, statusId, target } of applications) {
+    const position = distinct.findIndex(
+      (fact) =>
+        fact.statusId === statusId &&
+        fact.target === target &&
+        (statusId !== undefined || (!fact.statusName && !name)) &&
+        decimalEquals(fact.value, baseChance)
+    );
+    const fact: ChanceFact = {
+      kind: 'base-chance',
+      statusId,
+      statusName: name,
+      target,
+      value: baseChance
+    };
+    if (position < 0) distinct.push(fact);
+    else if (name && !distinct[position].statusName) distinct[position] = fact;
+  }
+  if (distinct.every(({ value }) => decimalEquals(value, distinct[0].value))) return distinct;
+  return distinct.filter(
+    (fact) =>
+      !!fact.statusName ||
+      (!!fact.target && distinct.filter(({ target }) => target === fact.target).length === 1)
+  );
+}
+
+export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemySkillFact[] {
+  if (!detail) return [];
+  return [
+    ...(detail.damage ?? [])
+      .filter(({ multipliers }) => multipliers.length)
+      .map(({ target, multipliers, scaling }): DamageFact => ({
+        kind: 'damage',
+        target,
+        values: [...multipliers],
+        scaling
+      })),
+    ...hitFacts(detail.hitEnergy),
+    ...(detail.energyChanges ?? []).map(({ kind, ...rest }): EnergyFact => ({
+      ...rest,
+      kind: 'energy-change',
+      operation: kind
+    })),
+    ...chanceFacts(detail.applications ?? []),
+    ...(detail.actionShifts ?? []).map(({ kind, ratio }): ActionFact => ({
+      kind: 'action-shift',
+      direction: kind,
+      value: ratio
+    }))
+  ];
+}
+
+function isBlastPair(left?: EnemySkillDamageTarget, right?: EnemySkillDamageTarget): boolean {
+  return (
+    (left === 'primary' && right === 'adjacent') || (left === 'adjacent' && right === 'primary')
+  );
+}
+
+function compactHit(facts: readonly HitFact[]): boolean {
+  const [first, second] = facts;
+  if (facts.length === 1)
+    return first.granularity === 'per-hit'
+      ? first.timing === undefined
+      : first.target === 'primary' || first.target === 'all';
+  if (facts.length !== 2 || !decimalEquals(first.value, second.value)) return false;
+  if (first.granularity === 'cast' && second.granularity === 'cast')
+    return isBlastPair(first.target, second.target);
+  return (
+    first.granularity === 'per-hit' &&
+    second.granularity === 'per-hit' &&
+    first.timing === 'initial' &&
+    second.timing === 'subsequent'
+  );
+}
+
+export function groupEnemySkillFacts(
+  facts: readonly EnemySkillFact[]
+): readonly EnemySkillFactGroup[] {
+  const groups: EnemySkillFactGroup[] = [];
+  for (const fact of facts) {
+    const previous = groups.at(-1);
+    switch (fact.kind) {
+      case 'damage':
+        if (previous?.kind === 'damage' && previous.facts[0].target && fact.target)
+          previous.facts = [...previous.facts, fact];
+        else groups.push({ kind: 'damage', facts: [fact] });
+        break;
+      case 'hit-energy': {
+        if (previous?.kind === 'hit-energy' && previous.facts[0].granularity === fact.granularity) {
+          previous.facts = [...previous.facts, fact];
+          previous.compact = compactHit(previous.facts);
+        } else groups.push({ kind: 'hit-energy', facts: [fact], compact: compactHit([fact]) });
+        break;
+      }
+      case 'base-chance': {
+        const first =
+          previous?.kind === 'base-chance' && previous.facts.length === 1
+            ? previous.facts[0]
+            : undefined;
+        if (
+          previous?.kind === 'base-chance' &&
+          first?.statusId &&
+          first.statusName &&
+          fact.statusId === first.statusId &&
+          fact.statusName &&
+          isBlastPair(first.target, fact.target) &&
+          decimalEquals(first.value, fact.value)
+        )
+          previous.facts = [first, fact];
+        else groups.push({ kind: 'base-chance', facts: [fact] });
+        break;
+      }
+      default:
+        groups.push(fact);
+    }
+  }
+  return groups;
+}
