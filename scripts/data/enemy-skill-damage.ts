@@ -4,8 +4,14 @@ import type {
 } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import { addDecimals, canonicalDecimal, compareDecimals, decimalEquals } from './decimal.js';
+import {
+  childTask,
+  DAMAGE_TASK,
+  targetAlias,
+  type EnemyTaskNode,
+  type EnemyTaskRaw as Raw
+} from './enemy-skill-tasks.js';
 
-type Raw = Record<string, any>;
 type Role = EnemySkillDamageTarget | 'sweep-left' | 'sweep-right';
 type Marker = 'marked' | 'other-marked';
 type DamageRows = NonNullable<EnemySkillDetailDomain['damage']>;
@@ -23,7 +29,6 @@ interface Hit {
   product: boolean;
 }
 
-const DAMAGE_TASK = 'RPG.GameCore.DamageByAttackProperty';
 const LINEAR_LISTS = new Set([
   'OnStart',
   'OnHit',
@@ -33,16 +38,8 @@ const LINEAR_LISTS = new Set([
   'TaskList'
 ]);
 
-function raw(value: unknown): Raw | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Raw) : undefined;
-}
-
-function alias(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : raw(value)?.Alias;
-}
-
 function damageTarget(value: unknown): Role | undefined {
-  switch (alias(value)) {
+  switch (targetAlias(value)) {
     case 'AbilityTargetEntity':
       return 'primary';
     case 'AbilityTargetAdjoinEntity':
@@ -71,16 +68,6 @@ function reviewedMarker(skillId: string, row: Raw): Marker | undefined {
     default:
       return undefined;
   }
-}
-
-function contains(value: unknown, test: (row: Raw) => boolean): boolean {
-  if (Array.isArray(value)) return value.some((child) => contains(child, test));
-  const row = raw(value);
-  return (
-    !!row &&
-    (test(row) ||
-      Object.entries(row).some(([key, child]) => key !== 'Predicate' && contains(child, test)))
-  );
 }
 
 export function normalizeEnemySkillMultipliers(values: readonly DecimalString[]): DecimalString[] {
@@ -160,7 +147,7 @@ function localCandidates(
 
 /** Each ability/list boundary produces candidates independently, without runtime path expansion. */
 export function collectEnemySkillDamage(
-  abilities: readonly Raw[],
+  abilities: readonly EnemyTaskNode[],
   skillId: string,
   resolve: (value: unknown) => DecimalString | undefined,
   onDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void
@@ -170,10 +157,11 @@ export function collectEnemySkillDamage(
   const diagnostic = (reason: EnemySkillDamageDiagnostic) => reasons.add(reason);
   const publish = (role: EnemySkillDamageTarget | undefined, value: DecimalString) =>
     candidates.set(role, [...(candidates.get(role) ?? []), value]);
-  const walk = (value: unknown, degraded: boolean, marker?: Marker, linear = false): void => {
-    if (Array.isArray(value)) {
+  const walk = (node: EnemyTaskNode, degraded: boolean, marker?: Marker, linear = false): void => {
+    const { row, children } = node;
+    if (!row) {
       if (!linear) {
-        for (const child of value) walk(child, degraded, marker);
+        for (const [, child] of children) walk(child, degraded, marker);
         return;
       }
       let hits: Hit[] = [];
@@ -182,8 +170,8 @@ export function collectEnemySkillDamage(
         localCandidates(hits, publish);
         hits = [];
       };
-      for (const child of value) {
-        const row = raw(child);
+      for (const [, child] of children) {
+        const row = child.row;
         if (row?.$type === DAMAGE_TASK) {
           const hit = extractHit(row, resolve, targetDegraded, marker, diagnostic);
           // An unmapped target must not bridge two trusted hits into one sum.
@@ -193,36 +181,22 @@ export function collectEnemySkillDamage(
           } else hits.push(hit);
           continue;
         }
-        const boundary = contains(
-          child,
-          (item) =>
-            item.$type === DAMAGE_TASK ||
-            /(?:Retarget|Loop|Bounce|SkillPerformFinish|StopTimeline|ForceKill)/.test(
-              item.$type ?? ''
-            )
-        );
-        if (boundary) flush();
+        if (child.hasDamageBoundary) flush();
         walk(child, targetDegraded, marker);
-        if (contains(child, (item) => item.$type === 'RPG.GameCore.Retarget'))
-          targetDegraded = true;
+        if (child.hasRetarget) targetDegraded = true;
       }
       flush();
       return;
     }
-    const row = raw(value);
-    if (!row) return;
     if (row.$type === DAMAGE_TASK) {
       localCandidates([extractHit(row, resolve, degraded, marker, diagnostic)], publish);
       return;
     }
     const nextMarker = reviewedMarker(skillId, row) ?? marker;
     const nextDegraded = degraded || row.$type === 'RPG.GameCore.Retarget';
-    for (const [key, child] of Object.entries(row)) {
-      if (key === '$type' || key === 'Predicate') continue;
+    for (const [key, child] of children) {
       const callbackDegraded =
-        !!row.Name &&
-        key !== 'OnStart' &&
-        contains(row.OnStart, (item) => item.$type === 'RPG.GameCore.Retarget');
+        !!row.Name && key !== 'OnStart' && !!childTask(node, 'OnStart')?.hasRetarget;
       walk(child, nextDegraded || callbackDegraded, nextMarker, LINEAR_LISTS.has(key));
     }
   };

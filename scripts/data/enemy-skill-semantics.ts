@@ -6,9 +6,13 @@ import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import { decimalEquals } from './decimal.js';
 import { normalizedActionShift, resolveSkillValue } from './enemy-skill-params.js';
 import { collectEnemySkillDamage, type EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
+import {
+  abilityTaskTree,
+  targetAlias,
+  visitTasks,
+  type EnemyTaskRaw as Raw
+} from './enemy-skill-tasks.js';
 export type { EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
-
-type Raw = Record<string, any>;
 
 export type EnemySkillChanceDiagnostic =
   'chance-unresolved' | 'chance-unsupported-target' | 'chance-ambiguous-application';
@@ -29,17 +33,8 @@ interface SkillSemanticSource {
   onChanceDiagnostic?: (reason: EnemySkillChanceDiagnostic) => void;
 }
 
-function asRaw(value: unknown): Raw | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Raw) : undefined;
-}
-
-function alias(value: unknown): string | undefined {
-  if (typeof value === 'string') return value;
-  return asRaw(value)?.Alias;
-}
-
 function target(value: unknown): EnemySkillDamageTarget | 'self' | undefined {
-  switch (alias(value)) {
+  switch (targetAlias(value)) {
     case 'AbilityTargetEntity':
       return 'primary';
     case 'AbilityTargetAdjoinEntity':
@@ -68,37 +63,16 @@ function linkedAbilityNames(character: Raw, triggerKey: string): Set<string> {
   return names;
 }
 
-/** Preserve the existing Chance/action-shift traversal independently of damage candidates. */
-function tasksFor(abilities: readonly Raw[]): Task[] {
-  const result: Task[] = [];
-  const walk = (value: unknown, conditional: boolean): void => {
-    if (Array.isArray(value)) {
-      for (const child of value) walk(child, conditional);
-      return;
-    }
-    const row = asRaw(value);
-    if (!row) return;
-    if (typeof row.$type === 'string') result.push({ raw: row, conditional });
-    for (const [key, child] of Object.entries(row)) {
-      if (key === '$type' || key === 'Predicate') continue;
-      walk(
-        child,
-        conditional || key === 'SuccessTaskList' || key === 'FailedTaskList' || key === 'TaskList'
-      );
-    }
-  };
-  for (const row of abilities) walk(row, false);
-  return result;
-}
-
 export function parseEnemySkillDetail(
   source: SkillSemanticSource
 ): EnemySkillDetailDomain | undefined {
   const names = linkedAbilityNames(source.character, source.triggerKey);
-  const abilities: Raw[] = (
-    Array.isArray(source.ability.AbilityList) ? source.ability.AbilityList : []
-  ).filter((row: Raw) => names.has(row.Name));
-  const tasks = tasksFor(abilities);
+  const abilities = (Array.isArray(source.ability.AbilityList) ? source.ability.AbilityList : [])
+    .filter((row: Raw) => names.has(row.Name))
+    .map(abilityTaskTree);
+  const tasks: Task[] = [];
+  for (const ability of abilities)
+    visitTasks(ability, (raw, conditional) => tasks.push({ raw, conditional }));
   if (!tasks.length) return undefined;
   const floats = source.character.DynamicValues?.Floats ?? {};
   const resolve = (value: unknown) => resolveSkillValue(value, source.params, floats);
