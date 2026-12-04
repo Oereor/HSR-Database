@@ -2,6 +2,16 @@ import type { DecimalString } from './endgame';
 
 const DECIMAL_PATTERN = /^([+-]?)(\d+)(?:\.(\d+))?$/;
 
+export function formatExactDecimal(value: DecimalString): string {
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(value);
+  if (!match) throw new Error(`无效的正十进制字符串：${value}`);
+  const integer = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(
+    BigInt(match[1])
+  );
+  const fraction = (match[2] ?? '').replace(/0+$/, '');
+  return fraction ? `${integer}.${fraction}` : integer;
+}
+
 export const INTERNAL_STANCE_PER_TOUGHNESS = 3;
 
 export function divideDecimalByIntegerExact(

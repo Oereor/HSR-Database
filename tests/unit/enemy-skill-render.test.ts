@@ -33,6 +33,70 @@ describe('enemy skill presentation', () => {
   const useLocale = () => overwriteGetLocale(() => 'zh-CN');
 
   it.each(['zh-CN', 'en'] as const)(
+    'renders independent values and max-energy units in %s',
+    (locale) => {
+      overwriteGetLocale(() => locale);
+      const body = renderSkill({
+        ...skill,
+        detail: {
+          energyChanges: [
+            { kind: 'recovery', target: 'primary', unit: 'points', value: parseDecimal('5') },
+            {
+              kind: 'reduction',
+              target: 'all',
+              unit: 'max-energy-ratio',
+              value: parseDecimal('0.2')
+            }
+          ]
+        }
+      });
+      expect(headings(body, 4)).toEqual([m.enemy_skill_numeric_information()]);
+      expect(headings(body, 5)).toEqual([
+        m.enemy_skill_energy_recovery(),
+        m.enemy_skill_energy_reduction()
+      ]);
+      expect(rows(body)[0][0]).toContain('data-energy-unit="points"');
+      expect(rows(body)[1][1]).toContain(m.enemy_skill_energy_max_ratio({ percent: '20%' }));
+      expect(body).not.toContain('data-enemy-skill-hit-energy');
+      expect(body).not.toContain('-20%');
+    }
+  );
+
+  it('merges equal blast rows and retains unequal targets and bounce phases', () => {
+    useLocale();
+    const cast = (adjacent: string) =>
+      renderSkill({
+        ...skill,
+        detail: {
+          hitEnergy: {
+            kind: 'cast',
+            rows: [
+              { target: 'primary', value: parseDecimal('4.4') },
+              { target: 'adjacent', value: parseDecimal(adjacent) }
+            ]
+          }
+        }
+      });
+    expect(rows(cast('4.4'))).toHaveLength(1);
+    expect(rows(cast('4.4'))[0][0]).toContain('data-hit-energy-target="primary-and-adjacent"');
+    expect(rows(cast('2.2'))).toHaveLength(2);
+    expect(rows(cast('2.2'))[1][1]).toContain(m.enemy_skill_target_adjacent());
+    const bounce = renderSkill({
+      ...skill,
+      detail: {
+        hitEnergy: {
+          kind: 'per-hit',
+          initial: parseDecimal('4.4'),
+          subsequent: parseDecimal('2.2')
+        }
+      }
+    });
+    expect(headings(bounce, 5)).toEqual([m.enemy_skill_energy_per_hit()]);
+    expect(rows(bounce)[0][1]).toContain(m.enemy_skill_energy_initial_hit());
+    expect(rows(bounce)[1][1]).toContain(m.enemy_skill_energy_subsequent_hit());
+  });
+
+  it.each(['zh-CN', 'en'] as const)(
     'groups multiple targets and unlabelled candidates (%s)',
     (locale) => {
       overwriteGetLocale(() => locale);

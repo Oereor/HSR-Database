@@ -3,13 +3,15 @@
   import SemanticIconLabel from '$lib/components/shared/SemanticIconLabel.svelte';
   import SkillEffectTag from '$lib/components/shared/SkillEffectTag.svelte';
   import SkillExtraEffects from '$lib/components/shared/SkillExtraEffects.svelte';
+  import { formatExactDecimal } from '$lib/domain/decimal';
   import { getElementColor } from '$lib/domain/elements';
+  import type { DecimalString } from '$lib/domain/endgame';
   import {
     formatEnemySkillPercent,
     formatEnemySkillMultipliers,
     visibleEnemySkillApplications
   } from '$lib/domain/enemy-skill-format';
-  import type { EnemySkillDamageTarget } from '$lib/domain/types';
+  import type { EnemySkillDamageTarget, EnemySkillHitEnergy } from '$lib/domain/types';
   import type { EnemySkillView } from '$lib/domain/enemy-view';
   import * as m from '$lib/paraglide/messages.js';
 
@@ -37,13 +39,48 @@
   const attackRatio = (multipliers: readonly string[]): string =>
     m.enemy_skill_attack_ratio({ percent: formatEnemySkillMultipliers(multipliers) });
 
+  function hitEnergyRows(
+    energy: EnemySkillHitEnergy
+  ): Array<{ key: string; label?: string; value: DecimalString }> {
+    if (energy.kind === 'per-hit') {
+      if ('value' in energy) return [{ key: 'per-hit', value: energy.value }];
+      return [
+        { key: 'initial', label: m.enemy_skill_energy_initial_hit(), value: energy.initial },
+        {
+          key: 'subsequent',
+          label: m.enemy_skill_energy_subsequent_hit(),
+          value: energy.subsequent
+        }
+      ];
+    }
+    const { rows } = energy;
+    if (
+      rows.length === 2 &&
+      rows.some(({ target }) => target === 'primary') &&
+      rows.some(({ target }) => target === 'adjacent') &&
+      rows[0].value === rows[1].value
+    )
+      return [{ key: 'primary-and-adjacent', value: rows[0].value }];
+    return rows.map(({ target, value }) => ({
+      key: target,
+      label:
+        rows.length === 1 && (target === 'primary' || target === 'all')
+          ? undefined
+          : targetLabel(target),
+      value
+    }));
+  }
+
   $: facts = skill.detail;
   $: displayedApplications = visibleEnemySkillApplications(facts?.applications ?? []);
   $: shiftKinds = [...new Set(facts?.actionShifts?.map((shift) => shift.kind) ?? [])];
+  $: energyChangeKinds = [...new Set(facts?.energyChanges?.map(({ kind }) => kind) ?? [])];
   $: hasFacts = !!(
     facts?.damage?.length ||
     displayedApplications.length ||
-    facts?.actionShifts?.length
+    facts?.actionShifts?.length ||
+    facts?.hitEnergy ||
+    energyChangeKinds.length
   );
 </script>
 
@@ -81,6 +118,57 @@
             {/each}
           </div>
         </section>{/if}
+
+      {#if facts?.hitEnergy}
+        <section
+          class="enemy-skill-fact-section"
+          data-enemy-skill-hit-energy={facts.hitEnergy.kind}
+        >
+          <h5>
+            {facts.hitEnergy.kind === 'cast'
+              ? m.enemy_skill_hit_energy()
+              : m.enemy_skill_energy_per_hit()}
+          </h5>
+          <div class="enemy-skill-fact-grid">
+            {#each hitEnergyRows(facts.hitEnergy) as row (row.key)}
+              <div class="enemy-skill-fact-row" data-hit-energy-target={row.key}>
+                {#if row.label}<span>{row.label}</span>{/if}
+                <strong class:enemy-skill-fact-value--unlabelled={!row.label}
+                  >{formatExactDecimal(row.value)}</strong
+                >
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#each energyChangeKinds as kind (kind)}
+        <section class="enemy-skill-fact-section" data-enemy-skill-energy-change={kind}>
+          <h5>
+            {kind === 'recovery'
+              ? m.enemy_skill_energy_recovery()
+              : m.enemy_skill_energy_reduction()}
+          </h5>
+          <div class="enemy-skill-fact-grid">
+            {#each facts?.energyChanges?.filter((change) => change.kind === kind) ?? [] as change, index (index)}
+              <div
+                class="enemy-skill-fact-row"
+                data-energy-target={change.target}
+                data-energy-unit={change.unit}
+              >
+                <span>{targetLabel(change.target)}</span>
+                <strong>
+                  {change.unit === 'points'
+                    ? formatExactDecimal(change.value)
+                    : m.enemy_skill_energy_max_ratio({
+                        percent: formatEnemySkillPercent(change.value)
+                      })}
+                </strong>
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/each}
 
       {#if displayedApplications.length}<section
           class="enemy-skill-fact-section"

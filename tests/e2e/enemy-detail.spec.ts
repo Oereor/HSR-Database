@@ -527,6 +527,29 @@ test('Skill Browser 显示已有的数值伤害、概率和行动变化', async 
   await expect(page.locator('[data-enemy-skill-facts]')).toHaveCount(0);
 });
 
+test('Skill Browser 随技能与变体切换更新能量数值', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(`${prefix}/enemies/3002010/`);
+  await page.locator('[data-enemy-skill-option="300201001"]').click();
+  const recovery = page.locator('[data-enemy-skill-energy-change="recovery"]');
+  await expect(recovery.locator('[data-energy-target="primary"]')).toContainText('50%');
+  await page.locator('[data-enemy-skill-option="300201002"]').click();
+  await expect(recovery).toHaveCount(0);
+  const reduction = page.locator('[data-enemy-skill-energy-change="reduction"]');
+  await expect(reduction.locator('[data-energy-unit="max-energy-ratio"]')).toContainText('20%');
+  await expect(page.locator('[data-enemy-skill-hit-energy]')).toHaveCount(0);
+
+  await page.goto(`${prefix}/enemies/1002030/`);
+  const browser = page.locator('[data-enemy-skill-browser]');
+  const skill = browser.locator('[data-enemy-skill-detail="100203001"]');
+  const energy = skill.locator('[data-enemy-skill-hit-energy="cast"] strong');
+  await expect(energy).toHaveText('10');
+  await selectMonster(page, '100203026');
+  await expect(browser).toHaveAttribute('data-monster-id', '100203026');
+  await expect(energy).toHaveText('10');
+  await expect(skill.locator('[data-damage-target="primary"]')).toContainText('100%');
+});
+
 test('Skill Browser 展示独立候选并省略无标签组的目标说明', async ({ page }) => {
   for (const prefix of ['', '/en']) {
     await page.goto(`${prefix}/enemies/4014018/`);
