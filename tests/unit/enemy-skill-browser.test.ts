@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { parseDecimal } from '../../scripts/data/decimal';
 import type { EnemySkillView } from '../../src/lib/domain/enemy-view';
 import type { EnemySkillPhase } from '../../src/lib/domain/types';
 import {

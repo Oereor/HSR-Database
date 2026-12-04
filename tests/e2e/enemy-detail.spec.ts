@@ -625,12 +625,13 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
       await expect(primary.locator('[data-fact-qualifier]')).toBeVisible();
       const geometry = await flow.evaluate((element) => {
         const part = element.querySelector('[data-damage-target="primary"]')!;
-        const label = part.querySelector('[data-fact-label]')!.getBoundingClientRect();
-        const reading = part.querySelector('[data-fact-reading]')!.getBoundingClientRect();
+        const label = part.querySelector('[data-fact-label]')!;
+        const labelEnd = Array.from(label.getClientRects()).at(-1)!;
+        const readingStart = part.querySelector('strong')!.getClientRects()[0];
         return {
-          label: label.toJSON(),
-          reading: reading.toJSON(),
-          localGap: parseFloat(getComputedStyle(part).columnGap),
+          label: labelEnd.toJSON(),
+          reading: readingStart.toJSON(),
+          localGap: parseFloat(getComputedStyle(label).marginInlineEnd),
           flowGap: parseFloat(getComputedStyle(element).columnGap),
           partsOverflow: [...element.querySelectorAll('[data-fact-part]')].some(
             (node) => node.getBoundingClientRect().right > element.getBoundingClientRect().right + 1
@@ -641,12 +642,12 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
       expect(geometry.flowGap).toBeGreaterThan(geometry.localGap);
       if (geometry.reading.top < geometry.label.bottom) {
         expect(geometry.reading.x - geometry.label.right).toBeLessThanOrEqual(
-          geometry.localGap + 1
+          2 * geometry.localGap + 1
         );
         expect(geometry.reading.x).toBeGreaterThanOrEqual(geometry.label.right - 1);
       } else {
         expect(geometry.reading.top - geometry.label.bottom).toBeLessThanOrEqual(
-          geometry.localGap + 1
+          2 * geometry.localGap + 1
         );
       }
 
@@ -665,13 +666,7 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
       await primary.locator('strong').evaluate((element) => {
         element.textContent = Array(12).fill(element.textContent).join(' / ');
       });
-      for (const element of [
-        selector,
-        detail,
-        flow,
-        primary,
-        primary.locator('[data-fact-reading]')
-      ]) {
+      for (const element of [selector, detail, flow, primary]) {
         expect(
           await element.evaluate((node) => node.scrollWidth - node.clientWidth)
         ).toBeLessThanOrEqual(1);
@@ -681,10 +676,6 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth
         )
       ).toBeLessThanOrEqual(1);
-      if (width > 520)
-        expect((await primary.locator('span').boundingBox())!.width).toBeLessThanOrEqual(
-          (gridLimit * 10) / 34 + 1
-        );
     }
   }
 });

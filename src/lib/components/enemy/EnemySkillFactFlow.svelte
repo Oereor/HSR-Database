@@ -233,8 +233,7 @@
     font-weight: 600;
   }
   .skill-facts__flow,
-  .skill-facts__group,
-  .skill-facts__part {
+  .skill-facts__group {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -250,18 +249,23 @@
     font-size: var(--font-body);
     line-height: 1.55;
   }
-  .skill-facts__group,
-  .skill-facts__part {
+  .skill-facts__group {
     gap: var(--space-1);
   }
-  .skill-facts__label,
-  .skill-facts__reading {
+  .skill-facts__part {
     min-width: 0;
     max-width: 100%;
     overflow-wrap: anywhere;
   }
   .skill-facts__label {
     color: var(--text-body);
+    margin-inline-end: var(--space-1);
+  }
+  [data-fact-qualifier] {
+    display: inline-block;
+    max-width: 100%;
+    font-size: var(--font-meta-value);
+    white-space: break-spaces;
   }
   strong {
     color: var(--text-primary);
