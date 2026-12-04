@@ -5,6 +5,9 @@ import type { Enemy } from '../../src/lib/domain/types';
 import { getEnemySkillsForMonster } from '../../src/lib/domain/enemy-view';
 import { getEnemyDetail } from '../../src/lib/server/enemies';
 import { generatedRoot } from '../../scripts/data/paths';
+import { assertEnemyArtifact } from '../../scripts/data/validation/enemies';
+import { assertEnemySkillEnergyParity } from '../../scripts/data/enemy-skill-energy-audit';
+import { parseDecimal } from '../../scripts/data/decimal';
 
 async function page(locale: 'zh-CN' | 'en', id: string) {
   return JSON.parse(
@@ -22,6 +25,45 @@ async function skill(locale: 'zh-CN' | 'en', enemyId: string, monsterId: string,
 }
 
 describe('enemy skill page projection', () => {
+  it('validates energy on each concrete binding and compares it between locales', async () => {
+    const chinese = await page('zh-CN', '2023021');
+    const english = await page('en', '2023021');
+    assertEnemyArtifact(chinese, '2023021');
+    assertEnemyArtifact(english, '2023021');
+    const entry = english.monsters
+      .find(({ monsterId }) => monsterId === '2023021')!
+      .skills.find(({ id }) => id === '202302104')!;
+    expect(entry.detail?.hitEnergy).toEqual({
+      kind: 'cast',
+      rows: [{ target: 'all', value: '4.4' }]
+    });
+    assertEnemySkillEnergyParity([chinese], [english]);
+    entry.detail!.hitEnergy = {
+      kind: 'cast',
+      rows: [{ target: 'all', value: parseDecimal('4.5') }]
+    };
+    expect(() => assertEnemySkillEnergyParity([chinese], [english])).toThrow(
+      '2023021:2023021:202302104'
+    );
+    entry.detail!.hitEnergy.rows[0].value = parseDecimal('0');
+    expect(() => assertEnemyArtifact(english, '2023021')).toThrow('invalid numeric details');
+    entry.detail!.hitEnergy.rows[0].value = parseDecimal('4.4');
+    Object.assign(entry.detail!.hitEnergy.rows[0], { SPHitRatio: { PostfixExpr: {} } });
+    expect(() => assertEnemyArtifact(english, '2023021')).toThrow('invalid skill binding');
+  });
+
+  it('projects independent effects with consistent units and without task fields', async () => {
+    for (const locale of ['zh-CN', 'en'] as const) {
+      const detail = (await skill(locale, '3002010', '3002010', '300201001'))?.detail;
+      expect(detail?.energyChanges).toEqual([
+        { kind: 'recovery', target: 'primary', unit: 'max-energy-ratio', value: '0.5' }
+      ]);
+      expect(JSON.stringify(detail)).not.toMatch(
+        /SPHitBase|SPHitRatio|HitSplitRatio|ModifySP|PostfixExpr/
+      );
+    }
+  });
+
   it('keeps concrete Monster damage overrides under a shared definition', async () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       const base = await page(locale, '1002030');

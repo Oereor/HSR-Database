@@ -479,8 +479,31 @@ export interface EnemySkillPhase {
 export type EnemySkillDamageTarget =
   'primary' | 'adjacent' | 'all' | 'each-swept' | 'enemy-side' | 'marked' | 'other-marked';
 
+export type EnemySkillEnergyTarget = 'primary' | 'adjacent' | 'all' | 'each-swept';
+
+export type EnemySkillHitEnergy =
+  | {
+      kind: 'cast';
+      rows: Array<{ target: EnemySkillEnergyTarget; value: import('./endgame.js').DecimalString }>;
+    }
+  | { kind: 'per-hit'; value: import('./endgame.js').DecimalString }
+  | {
+      kind: 'per-hit';
+      initial: import('./endgame.js').DecimalString;
+      subsequent: import('./endgame.js').DecimalString;
+    };
+
+export interface EnemySkillEnergyChange {
+  kind: 'recovery' | 'reduction';
+  unit: 'points' | 'max-energy-ratio';
+  target: EnemySkillEnergyTarget;
+  value: import('./endgame.js').DecimalString;
+}
+
 /** Localized identity and semantic facts for one concrete Monster's skill. */
 export interface EnemySkillDetail {
+  hitEnergy?: EnemySkillHitEnergy;
+  energyChanges?: EnemySkillEnergyChange[];
   damage?: Array<{
     target?: EnemySkillDamageTarget;
     multipliers: import('./endgame.js').DecimalString[];

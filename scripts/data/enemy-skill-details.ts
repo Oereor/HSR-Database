@@ -2,6 +2,7 @@ import { access } from 'node:fs/promises';
 import path from 'node:path';
 import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
+import type { EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import { readRaw } from './raw.js';
 import { effectiveSkillParams } from './enemy-skill-params.js';
 import {
@@ -42,7 +43,8 @@ export async function buildEnemySkillDetails(
     monsterId: string,
     skillId: string,
     reason: EnemySkillChanceDiagnostic
-  ) => void
+  ) => void,
+  onEnergyAudit?: (monsterId: string, skillId: string, audit: EnemySkillEnergyAudit) => void
 ): Promise<Map<string, Map<string, EnemySkillDetailDomain>>> {
   const templates = tables.MonsterTemplateConfig ?? [];
   const monsters = tables.MonsterConfig ?? [];
@@ -93,12 +95,28 @@ export async function buildEnemySkillDetails(
     }
     if (!abilityFiles.length) continue;
     const abilitiesByName = new Map<string, Raw>();
-    for (const file of abilityFiles)
+    const modifiers = new Map<string, Raw>();
+    for (const file of abilityFiles) {
       for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : [])
         if (!abilitiesByName.has(row.Name)) abilitiesByName.set(row.Name, row);
+      for (const [name, modifier] of Object.entries<Raw>(file.GlobalModifiers ?? {}))
+        if (!modifiers.has(name)) modifiers.set(name, modifier);
+    }
     const ability: Raw = {
       AbilityList: [...abilitiesByName.values()]
     };
+    const executionAbilities = new Map(abilitiesByName);
+    // Camera definitions are in the same sparse source directory. Their actual
+    // task bodies let the execution reader distinguish them from missing calls.
+    for (const candidate of abilityPaths(configPath)) {
+      const camera = candidate
+        .replace('Config/ConfigAbility/Monster/', 'Config/ConfigAbility/Monster/Camera/')
+        .replace('_Ability', '_Camera');
+      if (!(await exists(root, camera))) continue;
+      const file = await load(camera);
+      for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : [])
+        if (!executionAbilities.has(row.Name)) executionAbilities.set(row.Name, row);
+    }
     for (const monster of monstersByTemplate.get(String(template.MonsterTemplateID)) ?? []) {
       const monsterId = String(monster.MonsterID);
       const skillRows = (Array.isArray(monster.SkillList) ? monster.SkillList : [])
@@ -128,6 +146,12 @@ export async function buildEnemySkillDetails(
           params,
           character,
           ability,
+          executionAbilities,
+          modifiers,
+          hitEnergyBase: row.SPHitBase,
+          onEnergyAudit: onEnergyAudit
+            ? (audit) => onEnergyAudit(monsterId, skillId, audit)
+            : undefined,
           statusesByModifier,
           ...(onDamageDiagnostic
             ? {

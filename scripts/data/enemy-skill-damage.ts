@@ -89,7 +89,7 @@ function extractHit(
   if (!resolved) {
     const opcode = percentage?.PostfixExpr?.OpCodes;
     diagnostic(
-      opcode && !['AQAR', 'AQAAAAQR'].includes(opcode)
+      opcode && !['AQAR', 'AQAAAAQR', 'AQAOEQ=='].includes(opcode)
         ? 'damage-unsupported-expression'
         : 'damage-unresolved-value'
     );

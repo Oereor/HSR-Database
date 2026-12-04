@@ -268,6 +268,8 @@ export interface EnemySkillDomain {
 export type EnemySkillDamageTarget = import('./types.js').EnemySkillDamageTarget;
 
 export interface EnemySkillDetailDomain {
+  hitEnergy?: import('./types.js').EnemySkillHitEnergy;
+  energyChanges?: import('./types.js').EnemySkillEnergyChange[];
   damage?: Array<{
     target?: EnemySkillDamageTarget;
     multipliers: DecimalString[];

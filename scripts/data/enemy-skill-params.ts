@@ -3,7 +3,7 @@ import { multiplyDecimals, parseDecimal } from './decimal.js';
 
 type Raw = Record<string, any>;
 
-function decimal(value: unknown): DecimalString | undefined {
+export function skillDecimal(value: unknown): DecimalString | undefined {
   const source = value && typeof value === 'object' && 'Value' in value ? value.Value : value;
   try {
     return parseDecimal(String(source));
@@ -15,18 +15,18 @@ function decimal(value: unknown): DecimalString | undefined {
 /** The supplied override positions replace base positions; absent positions retain their base value. */
 export function effectiveSkillParams(skill: Raw, monster: Raw): Array<DecimalString | undefined> {
   const skillId = String(skill.SkillID);
-  const base = (Array.isArray(skill.ParamList) ? skill.ParamList : []).map(decimal);
+  const base = (Array.isArray(skill.ParamList) ? skill.ParamList : []).map(skillDecimal);
   const matches = (
     Array.isArray(monster.OverrideSkillParams) ? monster.OverrideSkillParams : []
   ).filter((row: Raw) => String(row.BOKJJKFCFME) === skillId);
   if (matches.length > 1) return [];
   const override = matches[0]?.PBLPLDJKPEI;
   if (matches.length && !Array.isArray(override)) return [];
-  for (const [index, value] of (override ?? []).entries()) base[index] = decimal(value);
+  for (const [index, value] of (override ?? []).entries()) base[index] = skillDecimal(value);
   return base;
 }
 
-/** Only direct SkillParam reads and the verified hash-times-fixed shape are supported. */
+/** Resolve the supported single-parameter PostfixExpr shapes. */
 export function resolveSkillValue(
   value: unknown,
   params: ReadonlyMap<string, readonly (DecimalString | undefined)[]>,
@@ -34,22 +34,23 @@ export function resolveSkillValue(
 ): DecimalString | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const source = value as Raw;
-  if (source.IsDynamic === false) return decimal(source.FixedValue);
+  if (source.IsDynamic === false) return skillDecimal(source.FixedValue);
   if (source.IsDynamic !== true) return undefined;
   const expression = source.PostfixExpr;
+  const opcode = expression?.OpCodes;
   if (
-    (expression?.OpCodes !== 'AQAR' && expression?.OpCodes !== 'AQAAAAQR') ||
+    !['AQAR', 'AQAAAAQR', 'AQAOEQ=='].includes(opcode) ||
     !Array.isArray(expression.DynamicHashes) ||
     expression.DynamicHashes.length !== 1
   )
     return undefined;
-  if (expression.OpCodes === 'AQAR') {
+  if (opcode === 'AQAR') {
     if ((expression.FixedValues?.length ?? 0) !== 0) return undefined;
   } else if (
     Object.keys(expression).length !== 3 ||
     !Number.isSafeInteger(expression.DynamicHashes[0]) ||
     !Array.isArray(expression.FixedValues) ||
-    expression.FixedValues.length !== 1
+    expression.FixedValues.length !== (opcode === 'AQAOEQ==' ? 0 : 1)
   )
     return undefined;
   const read = dynamicFloats[String(expression.DynamicHashes[0])]?.ReadInfo;
@@ -58,7 +59,8 @@ export function resolveSkillValue(
   const values = params.get(read.TriggerKey);
   if (!values || !Number.isSafeInteger(read.Index) || read.Index < 0) return undefined;
   const param = values[read.Index];
-  if (!param || expression.OpCodes === 'AQAR') return param;
+  if (!param || opcode === 'AQAR') return param;
+  if (opcode === 'AQAOEQ==') return multiplyDecimals([param, parseDecimal('-1')]);
   const fixed = expression.FixedValues[0];
   if (
     !fixed ||
@@ -68,7 +70,7 @@ export function resolveSkillValue(
     !('Value' in fixed)
   )
     return undefined;
-  const factor = decimal(fixed);
+  const factor = skillDecimal(fixed);
   return factor ? multiplyDecimals([param, factor]) : undefined;
 }
 

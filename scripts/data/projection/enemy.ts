@@ -258,6 +258,8 @@ function projectSkillDetail(
   context: EnemyProjectionContext
 ): EnemySkillDetail {
   return {
+    ...(detail.hitEnergy ? { hitEnergy: detail.hitEnergy } : {}),
+    ...(detail.energyChanges ? { energyChanges: detail.energyChanges } : {}),
     ...(detail.damage ? { damage: detail.damage } : {}),
     ...(detail.applications
       ? {

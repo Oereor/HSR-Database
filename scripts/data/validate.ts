@@ -87,6 +87,7 @@ import type { EndgameAudit } from './endgame.js';
 import { resolvePureFictionFinalHp, resolvePureFictionHpModifier } from './pure-fiction-hp.js';
 import type { Locale } from './locale-registry.js';
 import { assertCrossLocaleStructuralParity } from './structural-parity.js';
+import { buildEnemySkillDetails } from './enemy-skill-details.js';
 import { assertEnglishCjkReport, auditEnglishCjk } from './english-cjk.js';
 import {
   assertHomepageVersionData,
@@ -454,6 +455,11 @@ const [rawTemplates, rawCamps, rawConfigs, rawHardLevels, rawElites, rawEnemySki
   ]);
 const rawCampIndex = indexEnemyCamps(rawCamps);
 const rawSkillById = new Map(rawEnemySkills.map((row) => [String(row.SkillID), row]));
+const expectedEnemySkillDetails = await buildEnemySkillDetails(rawRoot, {
+  MonsterTemplateConfig: rawTemplates,
+  MonsterConfig: rawConfigs,
+  MonsterSkillConfig: rawEnemySkills
+});
 await validatePhaseHpSemantics(rawRoot, endgame, rawTemplates, rawConfigs, rawEnemySkills);
 await validateSummonSemantics(rawRoot, endgame, {
   templates: rawTemplates,
@@ -1170,6 +1176,14 @@ for (const { locale, projection } of [
           (rawMonster.SkillList ?? []).map(String).filter((id: string) => visibleById.get(id))
         )
       ];
+      for (const binding of monster.skills) {
+        const expected = expectedEnemySkillDetails.get(id)?.get(binding.id);
+        if (
+          !isDeepStrictEqual(binding.detail?.hitEnergy, expected?.hitEnergy) ||
+          !isDeepStrictEqual(binding.detail?.energyChanges, expected?.energyChanges)
+        )
+          throw new Error(`Monster ${id} skill ${binding.id} energy differs from its raw binding`);
+      }
       if (
         !isDeepStrictEqual(
           monster.skills.map(({ id }) => id),

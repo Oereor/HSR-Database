@@ -6,6 +6,7 @@ import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import { decimalEquals } from './decimal.js';
 import { normalizedActionShift, resolveSkillValue } from './enemy-skill-params.js';
 import { collectEnemySkillDamage, type EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
+import { resolveEnemySkillEnergy, type EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import {
   abilityTaskTree,
   targetAlias,
@@ -28,6 +29,10 @@ interface SkillSemanticSource {
   params: ReadonlyMap<string, readonly (DecimalString | undefined)[]>;
   character: Raw;
   ability: Raw;
+  hitEnergyBase?: unknown;
+  executionAbilities?: ReadonlyMap<string, Raw>;
+  modifiers?: ReadonlyMap<string, Raw>;
+  onEnergyAudit?: (audit: EnemySkillEnergyAudit) => void;
   statusesByModifier: ReadonlyMap<string, string>;
   onDamageDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void;
   onChanceDiagnostic?: (reason: EnemySkillChanceDiagnostic) => void;
@@ -50,15 +55,12 @@ function target(value: unknown): EnemySkillDamageTarget | 'self' | undefined {
   }
 }
 
-function linkedAbilityNames(character: Raw, triggerKey: string): Set<string> {
+function linkedAbilityNames(character: Raw, triggerKey: string, entry: unknown): Set<string> {
   const names = new Set<string>();
   for (const row of Array.isArray(character.SkillAbilityList) ? character.SkillAbilityList : [])
     if (row.Skill === triggerKey)
       for (const name of Array.isArray(row.AbilityList) ? row.AbilityList : [])
         if (typeof name === 'string') names.add(name);
-  const entry = (Array.isArray(character.SkillList) ? character.SkillList : []).find(
-    (row: Raw) => row.Name === triggerKey
-  )?.EntryAbility;
   if (typeof entry === 'string') names.add(entry);
   return names;
 }
@@ -66,16 +68,33 @@ function linkedAbilityNames(character: Raw, triggerKey: string): Set<string> {
 export function parseEnemySkillDetail(
   source: SkillSemanticSource
 ): EnemySkillDetailDomain | undefined {
-  const names = linkedAbilityNames(source.character, source.triggerKey);
-  const abilities = (Array.isArray(source.ability.AbilityList) ? source.ability.AbilityList : [])
-    .filter((row: Raw) => names.has(row.Name))
+  const skill = (Array.isArray(source.character.SkillList) ? source.character.SkillList : []).find(
+    (row: Raw) => row.Name === source.triggerKey
+  );
+  const names = linkedAbilityNames(source.character, source.triggerKey, skill?.EntryAbility);
+  const abilitiesByName = new Map<string, Raw>(
+    (Array.isArray(source.ability.AbilityList) ? source.ability.AbilityList : []).map(
+      (row: Raw) => [row.Name, row]
+    )
+  );
+  const abilities = [...abilitiesByName.values()]
+    .filter((row) => names.has(row.Name))
     .map(abilityTaskTree);
   const tasks: Task[] = [];
   for (const ability of abilities)
     visitTasks(ability, (raw, conditional) => tasks.push({ raw, conditional }));
-  if (!tasks.length) return undefined;
   const floats = source.character.DynamicValues?.Floats ?? {};
   const resolve = (value: unknown) => resolveSkillValue(value, source.params, floats);
+  const { audit, hitEnergy, energyChanges } = resolveEnemySkillEnergy({
+    entry: typeof skill?.EntryAbility === 'string' ? skill.EntryAbility : undefined,
+    declared: names,
+    target: skill?.TargetInfo?.TargetType,
+    base: source.hitEnergyBase,
+    abilities: source.executionAbilities ?? abilitiesByName,
+    modifiers: source.modifiers,
+    resolve
+  });
+  source.onEnergyAudit?.(audit);
   const damage = collectEnemySkillDamage(
     abilities,
     source.skillId,
@@ -173,8 +192,17 @@ export function parseEnemySkillDetail(
   const uniqueShifts = [
     ...new Map(actionShifts.map((shift) => [`${shift.kind}:${shift.ratio}`, shift])).values()
   ];
-  if (!damage.length && !uniqueApplications.length && uniqueShifts.length !== 1) return undefined;
+  if (
+    !hitEnergy &&
+    !energyChanges &&
+    !damage.length &&
+    !uniqueApplications.length &&
+    uniqueShifts.length !== 1
+  )
+    return undefined;
   return {
+    ...(hitEnergy ? { hitEnergy } : {}),
+    ...(energyChanges ? { energyChanges } : {}),
     ...(damage.length ? { damage } : {}),
     ...(uniqueApplications.length ? { applications: uniqueApplications } : {}),
     ...(uniqueShifts.length === 1 ? { actionShifts: uniqueShifts } : {})

@@ -501,12 +501,19 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '1003010',
       '1004010',
       '1013010',
+      '1023011',
       '1022010',
       '1002040',
       '1002030',
       '2004010',
+      '2023021',
       '3024010',
       '3003013',
+      '3002010',
+      '3002011',
+      '3002012',
+      '3002014',
+      '3002015',
       '1004020',
       '2012010',
       '3003051',
@@ -515,6 +522,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '4014018',
       '2034010',
       '8003050',
+      '8003011',
       '4064012',
       '4035010',
       '8012010'
@@ -659,7 +667,50 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
   });
 
   it('omits bounce values whose numeric source is unresolved', () => {
-    expect(get('4014012', '401401207')).toBeUndefined();
-    expect(get('4014012', '401401208')).toBeUndefined();
+    expect(get('4014012', '401401207')?.damage).toBeUndefined();
+    expect(get('4014012', '401401208')?.damage).toBeUndefined();
+    expect(get('4014012', '401401207')?.hitEnergy).toEqual({ kind: 'per-hit', value: '5' });
+    expect(get('4014012', '401401208')?.hitEnergy).toEqual({ kind: 'per-hit', value: '5' });
   });
+
+  it.each([
+    ['1013010', '101301009', [{ target: 'primary', value: '10' }]],
+    ['2004010', '200401006', [{ target: 'primary', value: '10' }]],
+    ['2023021', '202302104', [{ target: 'all', value: '4.4' }]],
+    [
+      '8003011',
+      '800301106',
+      [
+        { target: 'primary', value: '15' },
+        { target: 'adjacent', value: '7.5' }
+      ]
+    ]
+  ])('resolves complete hit energy from %s/%s', (monsterId, skillId, rows) => {
+    expect(get(monsterId, skillId)?.hitEnergy).toEqual({ kind: 'cast', rows });
+  });
+
+  it('omits Hoolay’s zero and the incomplete Searing Prowler cast', () => {
+    for (const [monsterId, skillId] of [
+      ['2034010', '203401003'],
+      ['1023011', '102301106']
+    ]) {
+      expect(get(monsterId, skillId)?.damage?.length).toBeGreaterThan(0);
+      expect(get(monsterId, skillId)?.hitEnergy).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ['3002010', '300201001', 'recovery', 'primary', 'max-energy-ratio', '0.5'],
+    ['3002010', '300201002', 'reduction', 'all', 'max-energy-ratio', '0.2'],
+    ['3002012', '300201201', 'recovery', 'primary', 'max-energy-ratio', '0.2'],
+    ['3002012', '300201202', 'reduction', 'all', 'points', '5'],
+    ['3002011', '300201102', 'reduction', 'all', 'points', '15'],
+    ['3002014', '300201402', 'reduction', 'all', 'max-energy-ratio', '0.2'],
+    ['3002015', '300201502', 'reduction', 'all', 'points', '15']
+  ])(
+    'reads the independent energy effect on %s/%s',
+    (monsterId, skillId, kind, target, unit, value) => {
+      expect(get(monsterId, skillId)?.energyChanges).toEqual([{ kind, target, unit, value }]);
+    }
+  );
 });

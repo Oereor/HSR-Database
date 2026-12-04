@@ -11,6 +11,92 @@ const isDecimal = (value: unknown): value is string =>
 const isName = (value: unknown): boolean => typeof value === 'string' && !!value.trim();
 const unique = <T>(values: T[]): boolean => new Set(values).size === values.length;
 
+const skillRawKeys = new Set([
+  'SPHitBase',
+  'SPHitRatio',
+  'HitSplitRatio',
+  'PostfixExpr',
+  'OpCodes',
+  'DynamicHashes',
+  'AttackProperty',
+  'AbilityList',
+  'OnStart',
+  'TaskList',
+  'Predicate',
+  'TargetType',
+  '$type',
+  'ModifierName',
+  'SkillTriggerKey',
+  'OverrideSkillParams',
+  'ParamList',
+  'diagnostics'
+]);
+const energyTargets = new Set(['primary', 'adjacent', 'all', 'each-swept']);
+
+function containsRawSkillField(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsRawSkillField);
+  return (
+    isRecord(value) &&
+    Object.entries(value).some(
+      ([key, child]) => skillRawKeys.has(key) || containsRawSkillField(child)
+    )
+  );
+}
+
+function exactFields(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return (
+    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key))
+  );
+}
+
+function positiveDecimal(value: unknown): boolean {
+  return typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value) && /[1-9]/.test(value);
+}
+
+function isEnergyValue(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  return (
+    isRecord(value) &&
+    exactFields(value, keys) &&
+    typeof value.target === 'string' &&
+    energyTargets.has(value.target) &&
+    positiveDecimal(value.value)
+  );
+}
+
+function isHitEnergy(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.kind === 'per-hit')
+    return (
+      (exactFields(value, ['kind', 'value']) && positiveDecimal(value.value)) ||
+      (exactFields(value, ['kind', 'initial', 'subsequent']) &&
+        positiveDecimal(value.initial) &&
+        positiveDecimal(value.subsequent) &&
+        value.initial !== value.subsequent)
+    );
+  return (
+    value.kind === 'cast' &&
+    exactFields(value, ['kind', 'rows']) &&
+    Array.isArray(value.rows) &&
+    !!value.rows.length &&
+    value.rows.every((row) => isEnergyValue(row, ['target', 'value'])) &&
+    unique(value.rows.map(({ target }) => target))
+  );
+}
+
+function isEnergyChanges(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    !!value.length &&
+    value.every(
+      (change) =>
+        isEnergyValue(change, ['kind', 'target', 'unit', 'value']) &&
+        (change.kind === 'recovery' || change.kind === 'reduction') &&
+        (change.unit === 'points' || change.unit === 'max-energy-ratio') &&
+        change.target !== 'each-swept'
+    )
+  );
+}
+
 function isEnemyCamp(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -93,7 +179,10 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       !isName(skill.description) ||
       !Array.isArray(skill.phases) ||
       !Array.isArray(skill.extraEffects) ||
-      'detail' in skill
+      'detail' in skill ||
+      'hitEnergy' in skill ||
+      'energyChanges' in skill ||
+      containsRawSkillField(skill)
     )
       throw new Error(`Enemy ${id} has an invalid shared skill definition`);
     return skill.id;
@@ -155,9 +244,22 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
         !isRecord(binding) ||
         !isId(binding.id) ||
         !definitions.has(binding.id) ||
-        bindings.has(binding.id)
+        bindings.has(binding.id) ||
+        'hitEnergy' in binding ||
+        'energyChanges' in binding ||
+        containsRawSkillField(binding)
       )
         throw new Error(`Monster ${monster.monsterId} has an invalid skill binding`);
+      const { detail } = binding;
+      if (
+        detail !== undefined &&
+        (!isRecord(detail) ||
+          (detail.hitEnergy !== undefined && !isHitEnergy(detail.hitEnergy)) ||
+          (detail.energyChanges !== undefined && !isEnergyChanges(detail.energyChanges)))
+      )
+        throw new Error(
+          `Monster ${monster.monsterId} skill ${binding.id} has invalid numeric details`
+        );
       bindings.add(binding.id);
       referencedSkills.add(binding.id);
     }
