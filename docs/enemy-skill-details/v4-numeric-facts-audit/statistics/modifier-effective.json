@@ -1,0 +1,1292 @@
+{
+  "scope": "AddModifier task sites in the shared effective task evidence; distinct binding/file/pointer; lexical candidates only",
+  "warning": "Property callback counts are applications times property sites; callback execution and displayed status identity remain separate",
+  "identityTable": {
+    "rows": 754,
+    "namedKeys": 754,
+    "uniqueKeys": 754,
+    "duplicateKeys": 0
+  },
+  "metrics": {
+    "arguments:apply-field": {
+      "sites": 17540,
+      "bindings": 5029,
+      "pageBindings": 4713
+    },
+    "chance:apply-field": {
+      "sites": 3656,
+      "bindings": 2096,
+      "pageBindings": 1989
+    },
+    "context:binding-context": {
+      "sites": 61446,
+      "bindings": 9381,
+      "pageBindings": 8403
+    },
+    "context:candidate-context": {
+      "sites": 5626,
+      "bindings": 1008,
+      "pageBindings": 845
+    },
+    "identity:none": {
+      "sites": 50304,
+      "bindings": 8029,
+      "pageBindings": 7057
+    },
+    "identity:unique": {
+      "sites": 16768,
+      "bindings": 5165,
+      "pageBindings": 4870
+    },
+    "life-clock:(unspecified)": {
+      "sites": 51864,
+      "bindings": 8091,
+      "pageBindings": 7142
+    },
+    "life-clock:ActionPhaseEnd": {
+      "sites": 1580,
+      "bindings": 1347,
+      "pageBindings": 1172
+    },
+    "life-clock:ModifierPhase1End": {
+      "sites": 5255,
+      "bindings": 3219,
+      "pageBindings": 2915
+    },
+    "life:apply-field": {
+      "sites": 5814,
+      "bindings": 3113,
+      "pageBindings": 2930
+    },
+    "life:apply-positive-integer-static": {
+      "sites": 4453,
+      "bindings": 2538,
+      "pageBindings": 2437
+    },
+    "life:definition-field": {
+      "sites": 3482,
+      "bindings": 2128,
+      "pageBindings": 1915
+    },
+    "life:definition-positive-integer": {
+      "sites": 3482,
+      "bindings": 2128,
+      "pageBindings": 1915
+    },
+    "life:different-apply-and-definition": {
+      "sites": 341,
+      "bindings": 221,
+      "pageBindings": 219
+    },
+    "life:eligible-candidate": {
+      "sites": 7987,
+      "bindings": 4012,
+      "pageBindings": 3707
+    },
+    "operation:AddModifier": {
+      "sites": 67072,
+      "bindings": 9642,
+      "pageBindings": 8588
+    },
+    "operation:InfectModifier": {
+      "sites": 2,
+      "bindings": 2,
+      "pageBindings": 2
+    },
+    "operation:SetModifierDynamicValue": {
+      "sites": 827,
+      "bindings": 331,
+      "pageBindings": 324
+    },
+    "operation:SetModifierValue": {
+      "sites": 898,
+      "bindings": 393,
+      "pageBindings": 380
+    },
+    "property-direct-static-enum:AllDamageReduce": {
+      "sites": 592,
+      "bindings": 591,
+      "pageBindings": 469
+    },
+    "property-direct-static-enum:AllDamageTypeAddedRatio": {
+      "sites": 142,
+      "bindings": 142,
+      "pageBindings": 142
+    },
+    "property-direct-static-enum:AllDamageTypeResistance": {
+      "sites": 12,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "property-direct-static-enum:AllDamageTypeTakenRatio": {
+      "sites": 119,
+      "bindings": 100,
+      "pageBindings": 100
+    },
+    "property-direct-static-enum:AttackAddedRatio": {
+      "sites": 124,
+      "bindings": 111,
+      "pageBindings": 111
+    },
+    "property-direct-static-enum:CriticalChanceBase": {
+      "sites": 11,
+      "bindings": 11,
+      "pageBindings": 11
+    },
+    "property-direct-static-enum:CriticalDamageBase": {
+      "sites": 2,
+      "bindings": 2,
+      "pageBindings": 2
+    },
+    "property-direct-static-enum:DefenceAddedRatio": {
+      "sites": 296,
+      "bindings": 220,
+      "pageBindings": 217
+    },
+    "property-direct-static-enum:DirtyHPRatio": {
+      "sites": 31,
+      "bindings": 31,
+      "pageBindings": 31
+    },
+    "property-direct-static-enum:FatigueRatio": {
+      "sites": 66,
+      "bindings": 66,
+      "pageBindings": 66
+    },
+    "property-direct-static-enum:FireResistanceDelta": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "property-direct-static-enum:HPAddedRatio": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "property-direct-static-enum:ImaginaryResistanceDelta": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "property-direct-static-enum:MaxStance": {
+      "sites": 72,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "property-direct-static-enum:PhysicalResistanceDelta": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "property-direct-static-enum:QuantumResistanceDelta": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "property-direct-static-enum:SpeedAddedRatio": {
+      "sites": 254,
+      "bindings": 201,
+      "pageBindings": 201
+    },
+    "property-direct-static-enum:SpeedDelta": {
+      "sites": 80,
+      "bindings": 78,
+      "pageBindings": 78
+    },
+    "property-direct-static-enum:SpeedOverride": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "property-direct-static-enum:StanceBreakAddedRatio": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "property-direct-static-enum:StanceBreakTakenRatio": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "property-direct-static-enum:StatusResistanceBase": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "property-enum:AggroAddedRatio": {
+      "sites": 6,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "property-enum:AllDamageReduce": {
+      "sites": 2771,
+      "bindings": 956,
+      "pageBindings": 803
+    },
+    "property-enum:AllDamageTypeAddedRatio": {
+      "sites": 1525,
+      "bindings": 688,
+      "pageBindings": 651
+    },
+    "property-enum:AllDamageTypePenetrate": {
+      "sites": 24,
+      "bindings": 24,
+      "pageBindings": 24
+    },
+    "property-enum:AllDamageTypeResistance": {
+      "sites": 20,
+      "bindings": 16,
+      "pageBindings": 16
+    },
+    "property-enum:AllDamageTypeTakenRatio": {
+      "sites": 900,
+      "bindings": 435,
+      "pageBindings": 399
+    },
+    "property-enum:AttackAddedRatio": {
+      "sites": 433,
+      "bindings": 284,
+      "pageBindings": 270
+    },
+    "property-enum:AttackConvert": {
+      "sites": 24,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "property-enum:AttackDelta": {
+      "sites": 7,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "property-enum:BaseDamageMultiRatio": {
+      "sites": 12,
+      "bindings": 9,
+      "pageBindings": 9
+    },
+    "property-enum:BaseSpeed": {
+      "sites": 10,
+      "bindings": 10,
+      "pageBindings": 10
+    },
+    "property-enum:BreakDamageAddedRatioBase": {
+      "sites": 15,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "property-enum:CriticalChanceBase": {
+      "sites": 25,
+      "bindings": 18,
+      "pageBindings": 18
+    },
+    "property-enum:CriticalDamageBase": {
+      "sites": 150,
+      "bindings": 41,
+      "pageBindings": 41
+    },
+    "property-enum:DefenceAddedRatio": {
+      "sites": 446,
+      "bindings": 301,
+      "pageBindings": 298
+    },
+    "property-enum:DirtyHPDelta": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "property-enum:DirtyHPRatio": {
+      "sites": 168,
+      "bindings": 103,
+      "pageBindings": 103
+    },
+    "property-enum:ElationDamageAddedRatioConvert": {
+      "sites": 12,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "property-enum:FatigueRatio": {
+      "sites": 81,
+      "bindings": 81,
+      "pageBindings": 81
+    },
+    "property-enum:FireResistanceDelta": {
+      "sites": 33,
+      "bindings": 29,
+      "pageBindings": 29
+    },
+    "property-enum:HPAddedRatio": {
+      "sites": 96,
+      "bindings": 74,
+      "pageBindings": 64
+    },
+    "property-enum:HPDelta": {
+      "sites": 11,
+      "bindings": 11,
+      "pageBindings": 11
+    },
+    "property-enum:HealTakenRatio": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "property-enum:IceResistanceDelta": {
+      "sites": 28,
+      "bindings": 28,
+      "pageBindings": 28
+    },
+    "property-enum:ImaginaryResistanceDelta": {
+      "sites": 33,
+      "bindings": 29,
+      "pageBindings": 29
+    },
+    "property-enum:Level_FinalDamageAddedRatio": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "property-enum:MaxStance": {
+      "sites": 92,
+      "bindings": 27,
+      "pageBindings": 22
+    },
+    "property-enum:Monster_DamageTakenRatio": {
+      "sites": 2,
+      "bindings": 2,
+      "pageBindings": 2
+    },
+    "property-enum:NegativeHP": {
+      "sites": 12,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "property-enum:PhysicalResistanceDelta": {
+      "sites": 33,
+      "bindings": 29,
+      "pageBindings": 29
+    },
+    "property-enum:QuantumResistanceDelta": {
+      "sites": 33,
+      "bindings": 29,
+      "pageBindings": 29
+    },
+    "property-enum:RallyHP": {
+      "sites": 443,
+      "bindings": 197,
+      "pageBindings": 197
+    },
+    "property-enum:SPRatioBase": {
+      "sites": 198,
+      "bindings": 18,
+      "pageBindings": 18
+    },
+    "property-enum:SpeedAddedRatio": {
+      "sites": 1376,
+      "bindings": 678,
+      "pageBindings": 673
+    },
+    "property-enum:SpeedDelta": {
+      "sites": 257,
+      "bindings": 246,
+      "pageBindings": 209
+    },
+    "property-enum:SpeedOverride": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 3
+    },
+    "property-enum:StanceBreakAddedRatio": {
+      "sites": 13,
+      "bindings": 13,
+      "pageBindings": 13
+    },
+    "property-enum:StanceBreakResistance": {
+      "sites": 18,
+      "bindings": 3,
+      "pageBindings": 0
+    },
+    "property-enum:StanceBreakTakenRatio": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "property-enum:StatusResistanceBase": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "property-static-enum:AggroAddedRatio": {
+      "sites": 6,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "property-static-enum:AllDamageReduce": {
+      "sites": 1129,
+      "bindings": 597,
+      "pageBindings": 475
+    },
+    "property-static-enum:AllDamageTypeAddedRatio": {
+      "sites": 142,
+      "bindings": 142,
+      "pageBindings": 142
+    },
+    "property-static-enum:AllDamageTypeResistance": {
+      "sites": 12,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "property-static-enum:AllDamageTypeTakenRatio": {
+      "sites": 124,
+      "bindings": 105,
+      "pageBindings": 104
+    },
+    "property-static-enum:AttackAddedRatio": {
+      "sites": 124,
+      "bindings": 111,
+      "pageBindings": 111
+    },
+    "property-static-enum:BaseSpeed": {
+      "sites": 10,
+      "bindings": 10,
+      "pageBindings": 10
+    },
+    "property-static-enum:CriticalChanceBase": {
+      "sites": 25,
+      "bindings": 18,
+      "pageBindings": 18
+    },
+    "property-static-enum:CriticalDamageBase": {
+      "sites": 16,
+      "bindings": 9,
+      "pageBindings": 9
+    },
+    "property-static-enum:DefenceAddedRatio": {
+      "sites": 296,
+      "bindings": 220,
+      "pageBindings": 217
+    },
+    "property-static-enum:DirtyHPRatio": {
+      "sites": 49,
+      "bindings": 49,
+      "pageBindings": 49
+    },
+    "property-static-enum:FatigueRatio": {
+      "sites": 66,
+      "bindings": 66,
+      "pageBindings": 66
+    },
+    "property-static-enum:FireResistanceDelta": {
+      "sites": 20,
+      "bindings": 20,
+      "pageBindings": 20
+    },
+    "property-static-enum:HPAddedRatio": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "property-static-enum:ImaginaryResistanceDelta": {
+      "sites": 20,
+      "bindings": 20,
+      "pageBindings": 20
+    },
+    "property-static-enum:MaxStance": {
+      "sites": 72,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "property-static-enum:NegativeHP": {
+      "sites": 12,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "property-static-enum:PhysicalResistanceDelta": {
+      "sites": 20,
+      "bindings": 20,
+      "pageBindings": 20
+    },
+    "property-static-enum:QuantumResistanceDelta": {
+      "sites": 20,
+      "bindings": 20,
+      "pageBindings": 20
+    },
+    "property-static-enum:RallyHP": {
+      "sites": 13,
+      "bindings": 13,
+      "pageBindings": 13
+    },
+    "property-static-enum:SpeedAddedRatio": {
+      "sites": 254,
+      "bindings": 201,
+      "pageBindings": 201
+    },
+    "property-static-enum:SpeedDelta": {
+      "sites": 176,
+      "bindings": 174,
+      "pageBindings": 149
+    },
+    "property-static-enum:SpeedOverride": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "property-static-enum:StanceBreakAddedRatio": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "property-static-enum:StanceBreakResistance": {
+      "sites": 18,
+      "bindings": 3,
+      "pageBindings": 0
+    },
+    "property-static-enum:StanceBreakTakenRatio": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "property-static-enum:StatusResistanceBase": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "property-target:Caster": {
+      "sites": 116,
+      "bindings": 84,
+      "pageBindings": 77
+    },
+    "property-target:ModifierOwnerEntity": {
+      "sites": 9230,
+      "bindings": 3117,
+      "pageBindings": 2883
+    },
+    "property-unresolved:no-matching-local-input-declaration": {
+      "sites": 166,
+      "bindings": 110,
+      "pageBindings": 95
+    },
+    "property-unresolved:no-unique-static-argument": {
+      "sites": 2169,
+      "bindings": 872,
+      "pageBindings": 867
+    },
+    "property-unresolved:unbound-hash": {
+      "sites": 4359,
+      "bindings": 1264,
+      "pageBindings": 1168
+    },
+    "property:any": {
+      "sites": 8652,
+      "bindings": 3196,
+      "pageBindings": 2960
+    },
+    "property:any-static-node": {
+      "sites": 2652,
+      "bindings": 1586,
+      "pageBindings": 1432
+    },
+    "property:direct-owner-static-node": {
+      "sites": 1845,
+      "bindings": 1429,
+      "pageBindings": 1304
+    },
+    "property:direct-owner-static-without-status": {
+      "sites": 987,
+      "bindings": 866,
+      "pageBindings": 744
+    },
+    "scope:ability-local": {
+      "sites": 5792,
+      "bindings": 2509,
+      "pageBindings": 2073
+    },
+    "scope:outside-local-and-public": {
+      "sites": 8366,
+      "bindings": 3077,
+      "pageBindings": 2723
+    },
+    "scope:public-candidate": {
+      "sites": 10063,
+      "bindings": 4498,
+      "pageBindings": 4037
+    },
+    "scope:resource-global": {
+      "sites": 39203,
+      "bindings": 6637,
+      "pageBindings": 6004
+    },
+    "scope:resource-modifier-map": {
+      "sites": 3641,
+      "bindings": 1781,
+      "pageBindings": 1531
+    },
+    "scope:unnamed-or-dynamic": {
+      "sites": 7,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "setter:LifeTime": {
+      "sites": 34,
+      "bindings": 17,
+      "pageBindings": 17
+    },
+    "setter:unspecified": {
+      "sites": 864,
+      "bindings": 376,
+      "pageBindings": 363
+    },
+    "target:(unmapped)": {
+      "sites": 331,
+      "bindings": 111,
+      "pageBindings": 90
+    },
+    "target:AbilityTargetAdjoinEntity": {
+      "sites": 162,
+      "bindings": 148,
+      "pageBindings": 148
+    },
+    "target:AbilityTargetAndAdjoinEntity": {
+      "sites": 11,
+      "bindings": 11,
+      "pageBindings": 11
+    },
+    "target:AbilityTargetEntity": {
+      "sites": 3402,
+      "bindings": 2218,
+      "pageBindings": 2184
+    },
+    "target:AbilityTargetEntity.GetSummoner": {
+      "sites": 12,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "target:AbilityTargetLeftEntity": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:AbilityTargetRightEntity": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:AllDarkTeam": {
+      "sites": 417,
+      "bindings": 266,
+      "pageBindings": 207
+    },
+    "target:AllDarkTeamUnselectable": {
+      "sites": 91,
+      "bindings": 91,
+      "pageBindings": 66
+    },
+    "target:AllDarkTeamWithAllDarkTeamUnselectable": {
+      "sites": 19,
+      "bindings": 14,
+      "pageBindings": 14
+    },
+    "target:AllEnemy": {
+      "sites": 871,
+      "bindings": 628,
+      "pageBindings": 580
+    },
+    "target:AllEnemy.RemoveServant.Shuffle": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:AllEnemyWithUnSelectable": {
+      "sites": 40,
+      "bindings": 40,
+      "pageBindings": 40
+    },
+    "target:AllLightTeam": {
+      "sites": 252,
+      "bindings": 190,
+      "pageBindings": 190
+    },
+    "target:AllLightTeam.RemoveServant": {
+      "sites": 118,
+      "bindings": 111,
+      "pageBindings": 111
+    },
+    "target:AllLightTeamIgnoreServant": {
+      "sites": 28,
+      "bindings": 23,
+      "pageBindings": 23
+    },
+    "target:AllLightTeamOnlyAddSPOnceForServant": {
+      "sites": 44,
+      "bindings": 44,
+      "pageBindings": 29
+    },
+    "target:AllLightTeamWithAllLightTeamUnselectable": {
+      "sites": 86,
+      "bindings": 80,
+      "pageBindings": 80
+    },
+    "target:AllLightTeamWithAllLightTeamUnselectable.RemoveBattleEvent": {
+      "sites": 125,
+      "bindings": 64,
+      "pageBindings": 59
+    },
+    "target:AllLightTeamWithAllLightTeamUnselectable.RemoveBattleEvent.RemoveServant": {
+      "sites": 32,
+      "bindings": 32,
+      "pageBindings": 32
+    },
+    "target:AllLightTeamWithAllUnselectableLightTeam": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 1
+    },
+    "target:AllLightTeamWithAllUnselectableLightTeam + AllDarkTeam": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:AllLightTeamWithAllUnselectableLightTeam + BattleEvent_60030": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 5
+    },
+    "target:AllLightTeamWithAllUnselectableLightTeam + Monster_W4_IronTombCorePart_00 + Monster_W4_IronTombCorePart_01": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:AllLightTeamWithAllUnselectableLightTeam.RemoveBattleEvent": {
+      "sites": 36,
+      "bindings": 31,
+      "pageBindings": 31
+    },
+    "target:AllLightTeamWithUnselectableWithoutCastoriceServant.RemoveBattleEvent": {
+      "sites": 8,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "target:AllLightTeamWithoutCastoriceServant": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "target:AllTeamMember": {
+      "sites": 160,
+      "bindings": 62,
+      "pageBindings": 62
+    },
+    "target:AllTeammate": {
+      "sites": 207,
+      "bindings": 151,
+      "pageBindings": 133
+    },
+    "target:AllTeammate - MMonster_W4_Manta_00_LocalLegend": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 1
+    },
+    "target:AttackTargetList": {
+      "sites": 8,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "target:AvatarChange_W2_Mecha02_02": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:BattleEventEntityList": {
+      "sites": 16,
+      "bindings": 15,
+      "pageBindings": 15
+    },
+    "target:Caster": {
+      "sites": 23771,
+      "bindings": 6463,
+      "pageBindings": 5613
+    },
+    "target:Caster + CasterSummonedMinions": {
+      "sites": 28,
+      "bindings": 28,
+      "pageBindings": 28
+    },
+    "target:Caster + MMonster_W4_Claymore_00_LocalLegend03": {
+      "sites": 12,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:Caster + Monster_W4_Griffin_00_LocalLegend_Partner": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Caster + Monster_W4_IronTombCorePart_00 + Monster_W4_IronTombCorePart_01": {
+      "sites": 6,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Caster + Monster_W5_VtuberPart01_00 + Monster_W5_VtuberPart02_00": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "target:CasterAdjoinEntity": {
+      "sites": 72,
+      "bindings": 36,
+      "pageBindings": 36
+    },
+    "target:CasterSummonedMinions": {
+      "sites": 1925,
+      "bindings": 1003,
+      "pageBindings": 913
+    },
+    "target:CasterSummoner": {
+      "sites": 263,
+      "bindings": 154,
+      "pageBindings": 152
+    },
+    "target:DanHengPT_00_BattleEventOwner": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 0
+    },
+    "target:DarkTeamEntity": {
+      "sites": 29,
+      "bindings": 18,
+      "pageBindings": 18
+    },
+    "target:Elation_BE": {
+      "sites": 357,
+      "bindings": 119,
+      "pageBindings": 94
+    },
+    "target:GridFight_AllBackEnd": {
+      "sites": 18,
+      "bindings": 18,
+      "pageBindings": 18
+    },
+    "target:LastSummonMonsters": {
+      "sites": 634,
+      "bindings": 164,
+      "pageBindings": 156
+    },
+    "target:LevelEntity": {
+      "sites": 680,
+      "bindings": 404,
+      "pageBindings": 395
+    },
+    "target:LightTeamEntity": {
+      "sites": 27,
+      "bindings": 11,
+      "pageBindings": 11
+    },
+    "target:MGridFight_Origin_200302_Soul_IncludeUnselectable": {
+      "sites": 4,
+      "bindings": 1,
+      "pageBindings": 1
+    },
+    "target:MMonster_W4_Claymore_00_LocalLegend03": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:MMonster_W4_Claymore_01_LocalLegend_Black": {
+      "sites": 9,
+      "bindings": 9,
+      "pageBindings": 9
+    },
+    "target:MMonster_W4_Claymore_01_LocalLegend_BlackCurse_Target": {
+      "sites": 9,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:MMonster_W4_Claymore_01_LocalLegend_BlackSummon": {
+      "sites": 15,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "target:MMonster_W4_Claymore_01_LocalLegend_White": {
+      "sites": 9,
+      "bindings": 9,
+      "pageBindings": 9
+    },
+    "target:MMonster_W4_Claymore_01_LocalLegend_WhiteCurse_Target": {
+      "sites": 2,
+      "bindings": 2,
+      "pageBindings": 2
+    },
+    "target:MMonster_W4_Claymore_01_LocalLegend_WhiteSummon": {
+      "sites": 9,
+      "bindings": 9,
+      "pageBindings": 9
+    },
+    "target:MMonster_W4_IronTombCorePart_00_Skill02_Target": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:MMonster_W4_Manta_00_LocalLegend": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 1
+    },
+    "target:ModifierOwnerEntity": {
+      "sites": 16726,
+      "bindings": 3516,
+      "pageBindings": 3172
+    },
+    "target:ModifierOwnerEntity + Monster_W4_Pollux_00_PolluxPartL": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:ModifierOwnerEntity + Monster_W4_Pollux_00_PolluxPartR": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:ModifierOwnerEntity + Monster_W4_Xuanlu_00_IF_ServantLV3_01": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:ModifierOwnerEntity + Monster_W4_Xuanlu_00_IF_ServantLV3_02": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:ModifierOwnerEntity + Monster_W5_VtuberPart01_00 + Monster_W5_VtuberPart02_00": {
+      "sites": 24,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "target:ModifierOwnerEntity.GetBattleEvent": {
+      "sites": 123,
+      "bindings": 63,
+      "pageBindings": 63
+    },
+    "target:ModifierOwnerEntity.GetServant": {
+      "sites": 256,
+      "bindings": 87,
+      "pageBindings": 87
+    },
+    "target:ModifierOwnerEntity.GetSnapshot": {
+      "sites": 7,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:ModifierOwnerEntity.GetSummoner": {
+      "sites": 42,
+      "bindings": 42,
+      "pageBindings": 42
+    },
+    "target:ModifierOwnerEntityAdjoinEntity": {
+      "sites": 2,
+      "bindings": 2,
+      "pageBindings": 0
+    },
+    "target:ModifierOwnerEntityAllTeammate": {
+      "sites": 126,
+      "bindings": 116,
+      "pageBindings": 86
+    },
+    "target:ModifierOwnerEntityAndAdjoinEntity": {
+      "sites": 150,
+      "bindings": 50,
+      "pageBindings": 50
+    },
+    "target:ModifierOwnerSkillTargetEntityList": {
+      "sites": 12,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:ModifierOwnerSummonedMinions": {
+      "sites": 16,
+      "bindings": 13,
+      "pageBindings": 13
+    },
+    "target:ModifierOwnerSummoner": {
+      "sites": 20,
+      "bindings": 10,
+      "pageBindings": 10
+    },
+    "target:Monster_Svarog_00_RL_Unselectable": {
+      "sites": 4,
+      "bindings": 4,
+      "pageBindings": 4
+    },
+    "target:Monster_Svarog_00_Unselectable": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 1
+    },
+    "target:Monster_W2_FeixiaoPart_00_Self": {
+      "sites": 144,
+      "bindings": 42,
+      "pageBindings": 42
+    },
+    "target:Monster_W2_Huanlong_00_Skill07_Target": {
+      "sites": 4,
+      "bindings": 2,
+      "pageBindings": 2
+    },
+    "target:Monster_W2_Kafka_00_RL_Skill04_OtherTarget": {
+      "sites": 11,
+      "bindings": 11,
+      "pageBindings": 10
+    },
+    "target:Monster_W3_Aventurine_00_IF_ScoreLowest_Servant": {
+      "sites": 10,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:Monster_W4_Griffin_00_LocalLegend_Skill02_GriffinTarget_01.WithServant.RemoveUnselectable": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_Griffin_00_LocalLegend_Skill02_GriffinTarget_02.WithServant.RemoveUnselectable": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_Griffin_00_LocalLegend_Skill02_GriffinTarget_03.WithServant.RemoveUnselectable": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_Griffin_01_Skill01_GriffinTarget_01.WithServant.RemoveUnselectable": {
+      "sites": 28,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:Monster_W4_Griffin_01_Skill01_GriffinTarget_02.WithServant.RemoveUnselectable": {
+      "sites": 21,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:Monster_W4_Griffin_01_Skill01_GriffinTarget_03.WithServant.RemoveUnselectable": {
+      "sites": 14,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:Monster_W4_Griffin_01_Skill01_GriffinTarget_04.WithServant.RemoveUnselectable": {
+      "sites": 7,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:Monster_W4_Hearse_00_Self": {
+      "sites": 35,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "target:Monster_W4_Hearse_00_Skill03_Target": {
+      "sites": 7,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:Monster_W4_IronTombCorePart_00": {
+      "sites": 11,
+      "bindings": 11,
+      "pageBindings": 11
+    },
+    "target:Monster_W4_IronTombCorePart_00 + Monster_W4_IronTombCorePart_01": {
+      "sites": 23,
+      "bindings": 9,
+      "pageBindings": 7
+    },
+    "target:Monster_W4_IronTombCorePart_00 + Monster_W4_IronTombCorePart_01 + Monster_W4_IronTombCore_00": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_IronTombCorePart_01": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_IronTombCore_00": {
+      "sites": 14,
+      "bindings": 14,
+      "pageBindings": 14
+    },
+    "target:Monster_W4_IronTombCore_00_Main_ServantCyrene_00": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 0
+    },
+    "target:Monster_W4_IronTombCore_00_Skill06_Target": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_IronTombPhantom_00": {
+      "sites": 1,
+      "bindings": 1,
+      "pageBindings": 0
+    },
+    "target:Monster_W4_Mascot_00_LocalLegend": {
+      "sites": 3,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W4_Nikadory_00_Self": {
+      "sites": 65,
+      "bindings": 31,
+      "pageBindings": 31
+    },
+    "target:Monster_W4_Theoroi_00_Self": {
+      "sites": 12,
+      "bindings": 12,
+      "pageBindings": 12
+    },
+    "target:Monster_W4_Theoroi_00_Skill13_Target": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:Monster_W4_Xuanlu_00_IF_ServantLV3_01": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:Monster_W4_Xuanlu_00_IF_ServantLV3_02": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:Monster_W5_Gluttony_00_Part1_Game_Cup": {
+      "sites": 6,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:Monster_W5_Painter_00_Skill03_Target": {
+      "sites": 6,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:Monster_W5_Ripper_00_Self": {
+      "sites": 32,
+      "bindings": 16,
+      "pageBindings": 16
+    },
+    "target:Monster_W5_VtuberPart01_00": {
+      "sites": 22,
+      "bindings": 22,
+      "pageBindings": 22
+    },
+    "target:Monster_W5_VtuberPart02_00": {
+      "sites": 22,
+      "bindings": 22,
+      "pageBindings": 22
+    },
+    "target:ParamEntity": {
+      "sites": 12254,
+      "bindings": 2893,
+      "pageBindings": 2675
+    },
+    "target:ParamEntity + ParamEntity.GetServant + ParamEntity.GetSummoner": {
+      "sites": 25,
+      "bindings": 10,
+      "pageBindings": 10
+    },
+    "target:ParamEntity.GetCreator": {
+      "sites": 8,
+      "bindings": 6,
+      "pageBindings": 6
+    },
+    "target:ParamEntity.GetServant + ParamEntity.GetBattleEvent": {
+      "sites": 9,
+      "bindings": 3,
+      "pageBindings": 3
+    },
+    "target:ParamEntity.WithSummoner": {
+      "sites": 16,
+      "bindings": 16,
+      "pageBindings": 16
+    },
+    "target:ParamEntity2": {
+      "sites": 36,
+      "bindings": 36,
+      "pageBindings": 36
+    },
+    "target:ParamEntityActualOwner": {
+      "sites": 684,
+      "bindings": 113,
+      "pageBindings": 81
+    },
+    "target:ParamEntityAdjoinEntity": {
+      "sites": 5,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:ParamEntityList": {
+      "sites": 330,
+      "bindings": 218,
+      "pageBindings": 203
+    },
+    "target:ParamEntityList.Shuffle": {
+      "sites": 8,
+      "bindings": 8,
+      "pageBindings": 8
+    },
+    "target:PartEntity0": {
+      "sites": 10,
+      "bindings": 5,
+      "pageBindings": 5
+    },
+    "target:PartEntity1": {
+      "sites": 140,
+      "bindings": 23,
+      "pageBindings": 23
+    },
+    "target:PartEntity2": {
+      "sites": 82,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:PartEntity3": {
+      "sites": 140,
+      "bindings": 23,
+      "pageBindings": 23
+    },
+    "target:ProjectileHitEntity": {
+      "sites": 616,
+      "bindings": 102,
+      "pageBindings": 100
+    },
+    "target:SkillTargetEntityList": {
+      "sites": 15,
+      "bindings": 15,
+      "pageBindings": 15
+    },
+    "target:TauntOrRandomEnemy": {
+      "sites": 13,
+      "bindings": 7,
+      "pageBindings": 7
+    },
+    "target:TemplateParamEntityList": {
+      "sites": 125,
+      "bindings": 58,
+      "pageBindings": 56
+    },
+    "target:TurnActionEntitySkillTarget": {
+      "sites": 50,
+      "bindings": 50,
+      "pageBindings": 50
+    },
+    "target:UniqueNameEntity_MainMonster": {
+      "sites": 2,
+      "bindings": 2,
+      "pageBindings": 2
+    },
+    "target:W5_AsatPramad_00": {
+      "sites": 16,
+      "bindings": 16,
+      "pageBindings": 16
+    },
+    "target:W5_AsatPramad_00 + W5_AsatPramad_01 + W5_AsatPramad_02": {
+      "sites": 11,
+      "bindings": 11,
+      "pageBindings": 11
+    }
+  }
+}

@@ -1,0 +1,231 @@
+{
+  "examinedUnresolvedSingleHashReads": 806,
+  "adjacentStaticWrites": 1235,
+  "newOperandCalls": {
+    "inferred": 62,
+    "inferred-page": 62
+  },
+  "newBindings": {
+    "inferred": 62
+  },
+  "newPageBindings": {
+    "inferred": 62
+  },
+  "byTaskField": {
+    "inferred|LoopExecuteTaskList|/MaxLoopCount": 46,
+    "inferred|SetMonsterEnergyBarState|/CurrentCount": 10,
+    "inferred|SummonMonster|/DelayRatio": 6
+  },
+  "examples": [
+    {
+      "scope": "inferred",
+      "binding": "3024030:3024030:302403004",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W3_Sam_01_Config.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W3_Sam_01_Ability.json#/AbilityList/11/OnStart/9",
+      "read": "Config/ConfigAbility/Monster/Monster_W3_Sam_01_Ability.json#/AbilityList/11/OnStart/10",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [-303526026]
+        }
+      },
+      "hash": 1561188547,
+      "field": "/DelayRatio",
+      "value": "0.75"
+    },
+    {
+      "scope": "inferred",
+      "binding": "3024034:3024034:302403404",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W3_Sam_01_RS_Config.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W3_Sam_01_RS_Ability.json#/AbilityList/3/OnStart/21",
+      "read": "Config/ConfigAbility/Monster/Monster_W3_Sam_01_RS_Ability.json#/AbilityList/3/OnStart/22",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [-303526026]
+        }
+      },
+      "hash": 1561188547,
+      "field": "/DelayRatio",
+      "value": "0.75"
+    },
+    {
+      "scope": "inferred",
+      "binding": "4014010:4014010:401401007",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/9/OnStart/15",
+      "read": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/9/OnStart/16",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAMR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [-1323260212]
+        }
+      },
+      "hash": 987327062,
+      "field": "/MaxLoopCount",
+      "value": "4"
+    },
+    {
+      "scope": "inferred",
+      "binding": "4014010:4014010:401401008",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/25/OnStart/16",
+      "read": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/25/OnStart/17",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAMR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [-598957427]
+        }
+      },
+      "hash": 987327062,
+      "field": "/MaxLoopCount",
+      "value": "9"
+    },
+    {
+      "scope": "inferred",
+      "binding": "4014012:4014012:401401207",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config_WithHearse.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/9/OnStart/15",
+      "read": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/9/OnStart/16",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAMR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [-1323260212]
+        }
+      },
+      "hash": 987327062,
+      "field": "/MaxLoopCount",
+      "value": "4"
+    },
+    {
+      "scope": "inferred",
+      "binding": "4014012:4014012:401401208",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config_WithHearse.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/25/OnStart/16",
+      "read": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json#/AbilityList/25/OnStart/17",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAMR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [-598957427]
+        }
+      },
+      "hash": 987327062,
+      "field": "/MaxLoopCount",
+      "value": "9"
+    },
+    {
+      "scope": "inferred",
+      "binding": "4014013:4014013:401401307",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config_IF.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability_IF.json#/AbilityList/16/OnStart/16",
+      "read": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability_IF.json#/AbilityList/16/OnStart/17",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAMR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [-1323260212]
+        }
+      },
+      "hash": 987327062,
+      "field": "/MaxLoopCount",
+      "value": "4"
+    },
+    {
+      "scope": "inferred",
+      "binding": "4014013:4014013:401401308",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config_IF.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability_IF.json#/AbilityList/28/OnStart/16",
+      "read": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability_IF.json#/AbilityList/28/OnStart/17",
+      "rawWrite": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAMR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [-764465651]
+        }
+      },
+      "hash": 987327062,
+      "field": "/MaxLoopCount",
+      "value": "9"
+    },
+    {
+      "scope": "inferred",
+      "binding": "8015022:8015022:801502206",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W2_Huanlong_00_Config_IF.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W2_Huanlong_00_Ability_IF.json#/AbilityList/7/OnStart/35",
+      "read": "Config/ConfigAbility/Monster/Monster_W2_Huanlong_00_Ability_IF.json#/AbilityList/7/OnStart/36",
+      "rawWrite": {
+        "IsDynamic": false,
+        "FixedValue": {
+          "Value": "3"
+        }
+      },
+      "hash": -2074600322,
+      "field": "/CurrentCount",
+      "value": "3"
+    },
+    {
+      "scope": "inferred",
+      "binding": "8015022:8015022:801502207",
+      "page": true,
+      "character": "Config/ConfigCharacter/Monster/Monster_W2_Huanlong_00_Config_IF.json",
+      "write": "Config/ConfigAbility/Monster/Monster_W2_Huanlong_00_Ability_IF.json#/AbilityList/9/OnStart/34",
+      "read": "Config/ConfigAbility/Monster/Monster_W2_Huanlong_00_Ability_IF.json#/AbilityList/9/OnStart/35",
+      "rawWrite": {
+        "IsDynamic": false,
+        "FixedValue": {
+          "Value": "3"
+        }
+      },
+      "hash": -2074600322,
+      "field": "/CurrentCount",
+      "value": "3"
+    }
+  ]
+}

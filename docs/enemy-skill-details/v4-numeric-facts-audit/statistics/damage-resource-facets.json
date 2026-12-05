@@ -1,0 +1,387 @@
+{
+  "units": {
+    "definedSites": "file + JSON pointer in shared bound task graph",
+    "pageSites": "page binding + file + JSON pointer",
+    "staticPageBindings": "at least one visit with all listed input values; semantic review still applies"
+  },
+  "facets": {
+    "attack/field/BreakDamagePercentage": {
+      "definedSites": 12,
+      "bindings": 546,
+      "pageSites": 2923,
+      "pageBindings": 424,
+      "staticPageBindings": 0
+    },
+    "attack/field/DamageValue": {
+      "definedSites": 233,
+      "bindings": 1132,
+      "pageSites": 2676,
+      "pageBindings": 1080,
+      "staticPageBindings": 31
+    },
+    "attack/field/ExtraDamagePercentage": {
+      "definedSites": 4,
+      "bindings": 142,
+      "pageSites": 256,
+      "pageBindings": 128,
+      "staticPageBindings": 0
+    },
+    "attack/field/HitSplitRatio": {
+      "definedSites": 687,
+      "bindings": 924,
+      "pageSites": 4861,
+      "pageBindings": 921,
+      "staticPageBindings": 883
+    },
+    "attack/formula/ByBreakDamage": {
+      "definedSites": 12,
+      "bindings": 546,
+      "pageSites": 2923,
+      "pageBindings": 424,
+      "staticPageBindings": 0
+    },
+    "attack/formula/ByDefenderMaxHP": {
+      "definedSites": 16,
+      "bindings": 5,
+      "pageSites": 80,
+      "pageBindings": 5,
+      "staticPageBindings": 3
+    },
+    "attack/formula/ByElationDamage": {
+      "definedSites": 2,
+      "bindings": 7,
+      "pageSites": 14,
+      "pageBindings": 7,
+      "staticPageBindings": 0
+    },
+    "attack/formula/ByMaxHP": {
+      "definedSites": 87,
+      "bindings": 422,
+      "pageSites": 1084,
+      "pageBindings": 405,
+      "staticPageBindings": 266
+    },
+    "attack/formula/implicit": {
+      "definedSites": 2249,
+      "bindings": 6576,
+      "pageSites": 22257,
+      "pageBindings": 6393,
+      "staticPageBindings": 5669
+    },
+    "attack/hit-split-without-flags": {
+      "definedSites": 294,
+      "bindings": 415,
+      "pageSites": 1514,
+      "pageBindings": 415,
+      "staticPageBindings": 406
+    },
+    "attack/non-attack-formula-and-published-damage": {
+      "definedSites": 6,
+      "bindings": 44,
+      "pageSites": 88,
+      "pageBindings": 44,
+      "staticPageBindings": 44
+    },
+    "attack/other-attacker": {
+      "definedSites": 11,
+      "bindings": 31,
+      "pageSites": 62,
+      "pageBindings": 31,
+      "staticPageBindings": 2
+    },
+    "attack/split-evidence-and-published-damage": {
+      "definedSites": 545,
+      "bindings": 628,
+      "pageSites": 3200,
+      "pageBindings": 628,
+      "staticPageBindings": 598
+    },
+    "attack/type/BPSkill": {
+      "definedSites": 2,
+      "bindings": 7,
+      "pageSites": 14,
+      "pageBindings": 7,
+      "staticPageBindings": 0
+    },
+    "attack/type/DOT": {
+      "definedSites": 76,
+      "bindings": 1172,
+      "pageSites": 2840,
+      "pageBindings": 1088,
+      "staticPageBindings": 0
+    },
+    "attack/type/ElationDamage": {
+      "definedSites": 4,
+      "bindings": 10,
+      "pageSites": 20,
+      "pageBindings": 10,
+      "staticPageBindings": 3
+    },
+    "attack/type/ElementDamage": {
+      "definedSites": 10,
+      "bindings": 546,
+      "pageSites": 2913,
+      "pageBindings": 424,
+      "staticPageBindings": 0
+    },
+    "attack/type/Level": {
+      "definedSites": 2,
+      "bindings": 5,
+      "pageSites": 10,
+      "pageBindings": 5,
+      "staticPageBindings": 0
+    },
+    "attack/type/Normal": {
+      "definedSites": 1441,
+      "bindings": 4524,
+      "pageSites": 12119,
+      "pageBindings": 4411,
+      "staticPageBindings": 4062
+    },
+    "attack/type/Pursued": {
+      "definedSites": 149,
+      "bindings": 652,
+      "pageSites": 1592,
+      "pageBindings": 595,
+      "staticPageBindings": 78
+    },
+    "attack/type/TrueDamage": {
+      "definedSites": 16,
+      "bindings": 70,
+      "pageSites": 110,
+      "pageBindings": 70,
+      "staticPageBindings": 14
+    },
+    "attack/type/Ultra": {
+      "definedSites": 10,
+      "bindings": 5,
+      "pageSites": 50,
+      "pageBindings": 5,
+      "staticPageBindings": 3
+    },
+    "attack/type/implicit": {
+      "definedSites": 656,
+      "bindings": 1968,
+      "pageSites": 6690,
+      "pageBindings": 1953,
+      "staticPageBindings": 1836
+    },
+    "damage-mechanism/HitDamageSplit": {
+      "definedSites": 1,
+      "bindings": 4,
+      "pageSites": 4,
+      "pageBindings": 4,
+      "staticPageBindings": 0
+    },
+    "damage-mechanism/TriggerModifierCustomEvent": {
+      "definedSites": 11,
+      "bindings": 446,
+      "pageSites": 655,
+      "pageBindings": 399,
+      "staticPageBindings": 0
+    },
+    "direct-heal-screen": {
+      "definedSites": 6,
+      "bindings": 79,
+      "pageSites": 56,
+      "pageBindings": 56,
+      "staticPageBindings": 56
+    },
+    "resource/DamageStance": {
+      "definedSites": 69,
+      "bindings": 243,
+      "pageSites": 423,
+      "pageBindings": 235,
+      "staticPageBindings": 49
+    },
+    "resource/HealHP": {
+      "definedSites": 64,
+      "bindings": 685,
+      "pageSites": 761,
+      "pageBindings": 610,
+      "staticPageBindings": 142
+    },
+    "resource/HealHP/HealByBaseValue": {
+      "definedSites": 2,
+      "bindings": 4,
+      "pageSites": 8,
+      "pageBindings": 4,
+      "staticPageBindings": 0
+    },
+    "resource/HealHP/HealByHealerMaxHP": {
+      "definedSites": 11,
+      "bindings": 106,
+      "pageSites": 109,
+      "pageBindings": 82,
+      "staticPageBindings": 71
+    },
+    "resource/HealHP/HealByTargetMaxHP": {
+      "definedSites": 48,
+      "bindings": 386,
+      "pageSites": 460,
+      "pageBindings": 340,
+      "staticPageBindings": 66
+    },
+    "resource/HealHP/implicit": {
+      "definedSites": 3,
+      "bindings": 189,
+      "pageSites": 184,
+      "pageBindings": 184,
+      "staticPageBindings": 5
+    },
+    "resource/InitShield": {
+      "definedSites": 8,
+      "bindings": 48,
+      "pageSites": 70,
+      "pageBindings": 48,
+      "staticPageBindings": 0
+    },
+    "resource/InitShield/ShieldByCasterMaxHP": {
+      "definedSites": 4,
+      "bindings": 18,
+      "pageSites": 40,
+      "pageBindings": 18,
+      "staticPageBindings": 0
+    },
+    "resource/InitShield/implicit": {
+      "definedSites": 4,
+      "bindings": 30,
+      "pageSites": 30,
+      "pageBindings": 30,
+      "staticPageBindings": 0
+    },
+    "resource/LockHP": {
+      "definedSites": 74,
+      "bindings": 238,
+      "pageSites": 294,
+      "pageBindings": 214,
+      "staticPageBindings": 136
+    },
+    "resource/LockStance": {
+      "definedSites": 5,
+      "bindings": 48,
+      "pageSites": 53,
+      "pageBindings": 48,
+      "staticPageBindings": 48
+    },
+    "resource/LoseHP": {
+      "definedSites": 16,
+      "bindings": 36,
+      "pageSites": 79,
+      "pageBindings": 36,
+      "staticPageBindings": 0
+    },
+    "resource/LoseHPByRatio": {
+      "definedSites": 84,
+      "bindings": 382,
+      "pageSites": 584,
+      "pageBindings": 370,
+      "staticPageBindings": 264
+    },
+    "resource/LoseHPByRatio/CurrentHP": {
+      "definedSites": 1,
+      "bindings": 1,
+      "pageSites": 1,
+      "pageBindings": 1,
+      "staticPageBindings": 1
+    },
+    "resource/LoseHPByRatio/MaxHP": {
+      "definedSites": 83,
+      "bindings": 381,
+      "pageSites": 583,
+      "pageBindings": 369,
+      "staticPageBindings": 263
+    },
+    "resource/ModifySPNew": {
+      "definedSites": 100,
+      "bindings": 560,
+      "pageSites": 810,
+      "pageBindings": 517,
+      "staticPageBindings": 254
+    },
+    "resource/ModifySPNew/AddMaxSPRatio": {
+      "definedSites": 12,
+      "bindings": 117,
+      "pageSites": 157,
+      "pageBindings": 117,
+      "staticPageBindings": 47
+    },
+    "resource/ModifySPNew/AddValue": {
+      "definedSites": 25,
+      "bindings": 138,
+      "pageSites": 256,
+      "pageBindings": 138,
+      "staticPageBindings": 73
+    },
+    "resource/ModifySPNew/FixedAddMaxSPRatio": {
+      "definedSites": 20,
+      "bindings": 80,
+      "pageSites": 129,
+      "pageBindings": 80,
+      "staticPageBindings": 80
+    },
+    "resource/ModifySPNew/FixedAddValue": {
+      "definedSites": 33,
+      "bindings": 224,
+      "pageSites": 223,
+      "pageBindings": 181,
+      "staticPageBindings": 53
+    },
+    "resource/ModifySPNew/SetMaxSPRatio": {
+      "definedSites": 3,
+      "bindings": 5,
+      "pageSites": 15,
+      "pageBindings": 5,
+      "staticPageBindings": 5
+    },
+    "resource/ModifySPNew/SetValue": {
+      "definedSites": 7,
+      "bindings": 24,
+      "pageSites": 30,
+      "pageBindings": 24,
+      "staticPageBindings": 11
+    },
+    "resource/ModifySPNew/settings": {
+      "definedSites": 10,
+      "bindings": 29,
+      "pageSites": 45,
+      "pageBindings": 29,
+      "staticPageBindings": 16
+    },
+    "resource/ModifyShield": {
+      "definedSites": 4,
+      "bindings": 13,
+      "pageSites": 15,
+      "pageBindings": 13,
+      "staticPageBindings": 0
+    },
+    "resource/ModifyShieldMax": {
+      "definedSites": 3,
+      "bindings": 13,
+      "pageSites": 13,
+      "pageBindings": 13,
+      "staticPageBindings": 0
+    },
+    "resource/ResetStance": {
+      "definedSites": 164,
+      "bindings": 1105,
+      "pageSites": 1384,
+      "pageBindings": 935,
+      "staticPageBindings": 0
+    },
+    "resource/SetHP": {
+      "definedSites": 47,
+      "bindings": 356,
+      "pageSites": 423,
+      "pageBindings": 302,
+      "staticPageBindings": 283
+    },
+    "resource/SetStanceCount": {
+      "definedSites": 6,
+      "bindings": 825,
+      "pageSites": 691,
+      "pageBindings": 659,
+      "staticPageBindings": 0
+    }
+  }
+}

@@ -154,7 +154,20 @@ export function trace(
   monster: Raw,
   trigger: string,
   params: Params,
-  index: Index
+  index: Index,
+  observe?: (event: {
+    file: string;
+    pointer: string;
+    row: Raw;
+    ability: string;
+    ref: Ref;
+    flags: string[];
+    chain: string[];
+    target: string;
+    effectiveTarget: string;
+    callbackEvent: string;
+    floats: Raw[];
+  }) => void
 ) {
   const links = linked(character, trigger);
   const concreteFiles = abilityFiles(characterFile);
@@ -316,6 +329,19 @@ export function trace(
       .map(str)
       .filter(Boolean);
     const callbackEvent = callbacks.join(',') || current.callbackEvent;
+    observe?.({
+      file: scope.ref.file,
+      pointer,
+      row: value,
+      ability: current.ability.name,
+      ref: scope.ref,
+      flags,
+      chain: current.chain,
+      target,
+      effectiveTarget: current.target,
+      callbackEvent,
+      floats: chosenDynamicEnvironment(current, character)
+    });
     const dynamic = (input: Raw) =>
       dynamicSource(input, chosenDynamicEnvironment(current, character));
     const production = (input: unknown) => {

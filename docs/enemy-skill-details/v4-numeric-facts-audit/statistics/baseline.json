@@ -1,0 +1,219 @@
+{
+  "metadata": {
+    "upstreamCommit": "957e082a26122ad5a9f41d7b7746a363c7fcef25",
+    "upstreamVersion": "OSPRODWin4.7.0_D17377843_A17211182_L17175930",
+    "schemaVersion": 80,
+    "dataRevision": "874e5f0d8b35d9f232a649ab4d9c5b92d786c6c8fe5b05b7274e18da698072f2",
+    "rawSkillRows": 3744,
+    "uniqueTableSkills": 103
+  },
+  "concrete": {
+    "bindings": 13571,
+    "withDetail": 5368,
+    "categories": {
+      "direct-damage": 4891,
+      "hit-energy": 3312,
+      "base-chance": 1327,
+      "action-shift": 243,
+      "independent-energy": 60
+    }
+  },
+  "page": {
+    "bindings": 11975,
+    "withDetail": 5232,
+    "categories": {
+      "direct-damage": 4784,
+      "hit-energy": 3286,
+      "base-chance": 1281,
+      "action-shift": 242,
+      "independent-energy": 60
+    }
+  },
+  "localeStats": {
+    "zh-CN": {
+      "bindings": 11975,
+      "withDetail": 5232,
+      "categories": {
+        "direct-damage": 4784,
+        "hit-energy": 3286,
+        "base-chance": 1281,
+        "action-shift": 242,
+        "independent-energy": 60
+      },
+      "facts": {
+        "damage": 5520,
+        "hit-energy": 3790,
+        "base-chance": 1445,
+        "action-shift": 242,
+        "energy-change": 60
+      },
+      "flowGroups": {
+        "damage": 4909,
+        "hit-energy": 3286,
+        "base-chance": 1391,
+        "action-shift": 242,
+        "energy-change": 60
+      },
+      "detailWithoutFacts": 0,
+      "visibleSkills": 3313
+    },
+    "en": {
+      "bindings": 11975,
+      "withDetail": 5232,
+      "categories": {
+        "direct-damage": 4784,
+        "hit-energy": 3286,
+        "base-chance": 1281,
+        "action-shift": 242,
+        "independent-energy": 60
+      },
+      "facts": {
+        "damage": 5520,
+        "hit-energy": 3790,
+        "base-chance": 1445,
+        "action-shift": 242,
+        "energy-change": 60
+      },
+      "flowGroups": {
+        "damage": 4909,
+        "hit-energy": 3286,
+        "base-chance": 1391,
+        "action-shift": 242,
+        "energy-change": 60
+      },
+      "detailWithoutFacts": 0,
+      "visibleSkills": 3313
+    }
+  },
+  "localeMismatches": [],
+  "baselineComparison": {
+    "missingProductionDetail": 0,
+    "mismatchedCategory": 0,
+    "mismatchedValues": 0
+  },
+  "pageUniverse": {
+    "rawActiveWithEntryDamage": 5272,
+    "activeOrdinaryHit": 4549,
+    "activeOrdinaryHitPublished": 3269,
+    "activeWithEntryDamagePublished": 4197
+  },
+  "actionGate": {
+    "lexicalBindings": 367,
+    "lexicalPageBindings": 362,
+    "conditionalOnly": 84,
+    "multiple": 6,
+    "multiplePage": 6,
+    "multipleCandidates": 12,
+    "multiplePageCandidates": 12,
+    "values": [
+      {
+        "key": "2034010:2034010:203401003",
+        "onPage": true,
+        "shifts": [
+          [
+            "delay:0.2",
+            [
+              "AllLightTeam"
+            ]
+          ],
+          [
+            "delay:0.3",
+            [
+              "AllTeammate"
+            ]
+          ]
+        ]
+      },
+      {
+        "key": "2034010:203401001:203401003",
+        "onPage": true,
+        "shifts": [
+          [
+            "delay:0.2",
+            [
+              "AllLightTeam"
+            ]
+          ],
+          [
+            "delay:0.3",
+            [
+              "AllTeammate"
+            ]
+          ]
+        ]
+      },
+      {
+        "key": "2034010:203401002:203401003",
+        "onPage": true,
+        "shifts": [
+          [
+            "delay:0.2",
+            [
+              "AllLightTeam"
+            ]
+          ],
+          [
+            "delay:0.3",
+            [
+              "AllTeammate"
+            ]
+          ]
+        ]
+      },
+      {
+        "key": "2034010:203401003:203401003",
+        "onPage": true,
+        "shifts": [
+          [
+            "delay:0.2",
+            [
+              "AllLightTeam"
+            ]
+          ],
+          [
+            "delay:0.3",
+            [
+              "AllTeammate"
+            ]
+          ]
+        ]
+      },
+      {
+        "key": "2034010:203401004:203401003",
+        "onPage": true,
+        "shifts": [
+          [
+            "delay:0.2",
+            [
+              "AllLightTeam"
+            ]
+          ],
+          [
+            "delay:0.3",
+            [
+              "AllTeammate"
+            ]
+          ]
+        ]
+      },
+      {
+        "key": "2034015:2034015:203401503",
+        "onPage": true,
+        "shifts": [
+          [
+            "delay:0.2",
+            [
+              "AllLightTeam"
+            ]
+          ],
+          [
+            "delay:0.3",
+            [
+              "AllTeammate"
+            ]
+          ]
+        ]
+      }
+    ]
+  }
+}
