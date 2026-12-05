@@ -15,6 +15,8 @@
 
 ## 设计演进与实施证据
 
+- V4 调查入口：[数值事实覆盖审计](v4-numeric-facts-audit/README.md)。包括当前生产基线、六份专项、可复现统计及后续实施路线。
+
 - 初始配置证据：[技能详情调查](enemy-skill-details-investigation.md)；更早的[战斗模拟可行性审计](../combat-simulation/combat-simulation-feasibility-audit.md)不代表模拟器已实现。
 - V2 简化提案：[redesign 调查](enemy-skill-details-v2-redesign-investigation.md)。其中“总倍率”设计后来由倍率候选契约取代。
 - 倍率候选实施：[V2 Phase 4](v2-phase4-multiplier-candidates-cleanup.md)，记录局部线性聚合、跨分支候选与解析边界。

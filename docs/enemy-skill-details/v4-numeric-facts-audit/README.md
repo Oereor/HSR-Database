@@ -1,0 +1,23 @@
+# V4 敌方技能数值覆盖审计
+
+## 阅读顺序
+
+1. [综合报告](executive-summary.md) 与 [实施路线](integration-roadmap.md)
+2. [调查方法](methodology.md)、[类别清单](numeric-fact-taxonomy.md) 与 [实机验证计划](manual-verification.md)
+3. [表达式](01-dynamic-value-and-postfix.md)、[Modifier](02-modifier-attributes-lifecycle.md)、[伤害](03-damage-hit-patterns-dot.md)、[生命及资源](04-hp-shield-energy-toughness.md)、[行动与计数](05-action-counters-special-mechanics.md)、[架构与覆盖](06-architecture-gates-coverage.md)
+4. [证据索引](evidence/evidence-index.tsv)、[代表案例](evidence/representative-cases.md) 与 [反例](evidence/counterexamples.md)
+
+调查使用四个并发席位。三个子代理分别负责 A 表达式、B Modifier、C/D 伤害和资源。主代理完成 E 行动与计数、F 架构与门槛、共享扫描、综合报告和倍率 UI 调整。
+
+| 可复现数据 | 用途 |
+| --- | --- |
+| [生产基线](statistics/baseline.json) | 所有具体绑定、页面可达、显示事实、行动单值门槛 |
+| [任务清单](statistics/task-inventory.json) | 全量原始类型和字段，路径分类、目标与图上调用 |
+| [表达式清单](statistics/expression-inventory.json) · [变量传播](statistics/expression-propagation.json) | 原始形态、有效操作数、原型增益和局部传播 |
+| [Modifier 清单](statistics/modifier-inventory.json) · [绑定统计](statistics/modifier-effective.json) · [可定位样本](statistics/modifier-witnesses.json) | 定义字段、作用域解析、属性和期限 |
+| [伤害和资源细分](statistics/damage-resource-facets.json) | 伤害公式、分段、治疗与能量设置等候选 |
+| [覆盖矩阵](statistics/coverage-matrix.json) · [未解析原因](statistics/unresolved-reasons.json) | 适用分母、并交集、生产诊断和扫描缺口 |
+
+## 范围
+
+调查脚本与原型独立于生产入口。倍率 UI 调整复用现有事实、数据和双语 site messages，每个目标后附自身缩放单位，倍率和单位同样式，跨目标靠间距区分，同目标候选仍用斜线。 [V3 历史记录](../v3-semantic-fact-flow.md)
