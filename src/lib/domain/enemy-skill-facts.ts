@@ -2,17 +2,21 @@ import { decimalEquals } from './decimal';
 import type { DecimalString } from './endgame';
 import type {
   EnemySkillDamageTarget,
+  EnemySkillDamageScaling,
   EnemySkillDetail,
   EnemySkillEnergyChange,
   EnemySkillEnergyTarget,
-  EnemySkillHitEnergy
+  EnemySkillHitEnergy,
+  EnemySkillEffectTarget,
+  EnemySkillHealing
 } from './types';
 
 type DamageFact = Readonly<{
   kind: 'damage';
   target?: EnemySkillDamageTarget;
   values: readonly DecimalString[];
-  scaling: 'attack';
+  scaling: EnemySkillDamageScaling;
+  granularity?: 'per-hit';
 }>;
 
 type HitFact = Readonly<{ kind: 'hit-energy'; value: DecimalString }> &
@@ -40,16 +44,21 @@ type ActionFact = Readonly<{
   kind: 'action-shift';
   direction: 'advance' | 'delay';
   value: DecimalString;
+  target?: EnemySkillEffectTarget;
 }>;
 
-export type EnemySkillFact = DamageFact | HitFact | ChanceFact | EnergyFact | ActionFact;
+type HealingFact = Readonly<EnemySkillHealing & { kind: 'healing' }>;
+
+export type EnemySkillFact =
+  DamageFact | HitFact | ChanceFact | EnergyFact | ActionFact | HealingFact;
 
 export type EnemySkillFactGroup =
   | { kind: 'damage'; facts: readonly DamageFact[] }
   | { kind: 'hit-energy'; facts: readonly HitFact[]; compact: boolean }
   | { kind: 'base-chance'; facts: readonly ChanceFact[] }
   | EnergyFact
-  | ActionFact;
+  | { kind: 'action-shift'; direction: ActionFact['direction']; facts: readonly ActionFact[] }
+  | { kind: 'healing'; facts: readonly HealingFact[] };
 
 function hitFacts(energy: EnemySkillHitEnergy | undefined): HitFact[] {
   if (!energy) return [];
@@ -96,11 +105,12 @@ export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemyS
   return [
     ...(detail.damage ?? [])
       .filter(({ multipliers }) => multipliers.length)
-      .map(({ target, multipliers, scaling }): DamageFact => ({
+      .map(({ target, multipliers, scaling, granularity }): DamageFact => ({
         kind: 'damage',
         target,
         values: [...multipliers],
-        scaling
+        scaling,
+        ...(granularity ? { granularity } : {})
       })),
     ...hitFacts(detail.hitEnergy),
     ...(detail.energyChanges ?? []).map(({ kind, ...rest }): EnergyFact => ({
@@ -109,11 +119,13 @@ export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemyS
       operation: kind
     })),
     ...chanceFacts(detail.applications ?? []),
-    ...(detail.actionShifts ?? []).map(({ kind, ratio }): ActionFact => ({
+    ...(detail.actionShifts ?? []).map(({ kind, ratio, target }): ActionFact => ({
       kind: 'action-shift',
       direction: kind,
-      value: ratio
-    }))
+      value: ratio,
+      ...(target ? { target } : {})
+    })),
+    ...(detail.healing ?? []).map((healing): HealingFact => ({ ...healing, kind: 'healing' }))
   ];
 }
 
@@ -177,6 +189,15 @@ export function groupEnemySkillFacts(
         else groups.push({ kind: 'base-chance', facts: [fact] });
         break;
       }
+      case 'action-shift':
+        if (previous?.kind === 'action-shift' && previous.direction === fact.direction)
+          previous.facts = [...previous.facts, fact];
+        else groups.push({ kind: 'action-shift', direction: fact.direction, facts: [fact] });
+        break;
+      case 'healing':
+        if (previous?.kind === 'healing') previous.facts = [...previous.facts, fact];
+        else groups.push({ kind: 'healing', facts: [fact] });
+        break;
       default:
         groups.push(fact);
     }

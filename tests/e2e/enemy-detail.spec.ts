@@ -512,7 +512,7 @@ test('Skill Browser 显示已有的数值伤害、概率和行动变化', async 
     page.locator('[data-enemy-skill-detail="200401001"] [data-enemy-skill-damage]')
   ).toContainText('250%');
   await page.locator('[data-enemy-skill-option="200401002"]').click();
-  await expect(page.locator('[data-damage-target="primary"]')).toContainText('900%');
+  await expect(page.locator('[data-damage-target="primary"]')).toContainText('300%');
   await expect(page.locator('[data-damage-target="adjacent"]')).toContainText('200%');
   await page.locator('[data-enemy-skill-option="200401004"]').click();
   await expect(page.locator('[data-base-chance]')).toContainText('120%');
@@ -567,9 +567,44 @@ test('Skill Browser 展示独立候选并省略无标签组的目标说明', asy
   }
   await page.goto('/enemies/4064012/');
   await page.locator('[data-enemy-skill-option="406401204"]').click();
-  await expect(page.locator('[data-enemy-skill-damage]')).toContainText('600% / 4,200%');
+  await expect(page.locator('[data-enemy-skill-damage] strong')).toContainText(/^600%\s+\S/);
   await page.locator('[data-enemy-skill-option="406401205"]').click();
-  await expect(page.locator('[data-damage-target="all"]')).toContainText('1,050%');
+  await expect(page.locator('[data-damage-target="all"]')).toContainText('350%');
+});
+
+test('多目标行动和直接治疗随选择更新并适配双语视口', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(`${prefix}/enemies/2034010/`);
+  await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
+  await page.locator('[data-enemy-skill-option="203401003"]').click();
+  const shift = page.locator('[data-action-shift="delay"]');
+  await expect(shift).toHaveCount(1);
+  await expect(shift.locator('[data-action-target="player-team"] strong')).toHaveText('20%');
+  await expect(shift.locator('[data-action-target="other-enemies"] strong')).toHaveText('30%');
+  await expect(shift.locator('.skill-facts__separator')).toHaveCount(0);
+
+  await page.goto(`${prefix}/enemies/1012010/`);
+  await page.locator('[data-enemy-skill-option="101201002"]').click();
+  const healing = page.locator(
+    '[data-healing-target="enemy-team"][data-fact-scaling="caster-max-hp"]'
+  );
+  await expect(healing.locator('strong')).toContainText(/^25%\s+\S/);
+  await expect(healing.locator('[data-fact-qualifier]')).toBeVisible();
+  await page.locator('[data-enemy-skill-option="101201001"]').click();
+  await expect(healing).toHaveCount(0);
+
+  await page.goto(`${prefix}/enemies/4014030/`);
+  await page.locator('[data-enemy-skill-option="401403003"]').click();
+  const damage = page.locator(
+    '[data-damage-granularity="per-hit"][data-fact-scaling="target-max-hp"]'
+  );
+  await expect(damage.locator('strong')).toContainText('4.5% / 12%');
+  await selectMonster(page, '401403002');
+  await expect(damage.locator('strong')).toContainText('1.5% / 4%');
+  const flow = page.locator('[data-enemy-fact-flow]');
+  expect(
+    await flow.evaluate((element) => element.scrollWidth - element.clientWidth)
+  ).toBeLessThanOrEqual(1);
 });
 
 test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
@@ -623,7 +658,7 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
       await expect(detail.locator('h5')).toHaveCount(0);
       await expect(flow.locator('[data-enemy-skill-damage] [data-fact-part]')).toHaveCount(2);
       for (const [target, percent] of [
-        ['primary', '900%'],
+        ['primary', '300%'],
         ['adjacent', '200%']
       ]) {
         const part = flow.locator(`[data-damage-target="${target}"]`);

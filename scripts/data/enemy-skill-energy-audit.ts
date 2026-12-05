@@ -1,4 +1,5 @@
-import type { Enemy, EnemySkillBinding } from '../../src/lib/domain/types.js';
+import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
+import type { Enemy, EnemySkillBinding, EnemySkillDetail } from '../../src/lib/domain/types.js';
 import type { EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 
 function visibleBindings(value: unknown) {
@@ -27,17 +28,31 @@ function visibleBindings(value: unknown) {
   return bindings;
 }
 
-export function assertEnemySkillEnergyParity(base: unknown, candidate: unknown): void {
+export function enemySkillNumericValues(detail?: EnemySkillDetail | EnemySkillDetailDomain) {
+  return {
+    hitEnergy: detail?.hitEnergy,
+    energyChanges: detail?.energyChanges,
+    damage: detail?.damage,
+    applications: detail?.applications?.map(({ baseChance, statusId, target }) => ({
+      baseChance,
+      statusId,
+      target
+    })),
+    actionShifts: detail?.actionShifts,
+    healing: detail?.healing
+  };
+}
+
+export function assertEnemySkillNumericParity(base: unknown, candidate: unknown): void {
   const right = visibleBindings(candidate);
   for (const [key, { binding }] of visibleBindings(base)) {
     const other = right.get(key);
     if (!other) continue;
-    const fields = (entry: EnemySkillBinding) => [
-      entry.detail?.hitEnergy,
-      entry.detail?.energyChanges
-    ];
-    if (JSON.stringify(fields(binding)) !== JSON.stringify(fields(other.binding)))
-      throw new Error(`Cross-locale structural mismatch in enemy skill energy for ${key}`);
+    if (
+      JSON.stringify(enemySkillNumericValues(binding.detail)) !==
+      JSON.stringify(enemySkillNumericValues(other.binding.detail))
+    )
+      throw new Error(`Cross-locale structural mismatch in enemy skill numeric facts for ${key}`);
   }
 }
 

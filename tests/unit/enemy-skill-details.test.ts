@@ -380,7 +380,9 @@ describe('static damage multiplier candidates', () => {
         ...source([hit('3'), unknownHit, hit('4')]),
         onDamageDiagnostic: (reason) => diagnostics.push(reason)
       })?.damage
-    ).toEqual([{ target: 'primary', multipliers: ['3', '4'], scaling: 'attack' }]);
+    ).toEqual([
+      { target: 'primary', multipliers: ['3', '4'], scaling: 'attack', granularity: 'per-hit' }
+    ]);
     expect(diagnostics).toEqual(['damage-unsupported-expression']);
     expect(
       parseEnemySkillDetail(source([branch([hit('2.2')], [unknownHit])]))?.damage?.[0].multipliers
@@ -480,7 +482,93 @@ describe('static damage multiplier candidates', () => {
           hit('2')
         ])
       )?.damage
-    ).toEqual([{ target: 'primary', multipliers: ['2'], scaling: 'attack' }]);
+    ).toEqual([
+      { target: 'primary', multipliers: ['2'], scaling: 'attack', granularity: 'per-hit' }
+    ]);
+  });
+
+  it('isolates scaling and applies exact per-target weights, including zero and non-unit totals', () => {
+    const fixed = (value: string) => ({ IsDynamic: false, FixedValue: { Value: value } });
+    const makeHit = (ratio: string, target: string, attack: Record<string, unknown>) => {
+      const task = hit(ratio, target);
+      return { ...task, AttackProperty: { ...task.AttackProperty, ...attack } };
+    };
+    const primary = 'AbilityTargetEntity';
+    const adjacent = 'AbilityTargetAdjoinEntity';
+    expect(
+      parseEnemySkillDetail(
+        source([
+          makeHit('2', primary, { HitSplitRatio: fixed('0.2') }),
+          makeHit('2', primary, { HitSplitRatio: fixed('0.3') }),
+          makeHit('2', adjacent, { HitSplitRatio: fixed('0') }),
+          makeHit('0.05', primary, { FormulaType: 'ByMaxHP', AttackType: 'TrueDamage' }),
+          makeHit('0.12', adjacent, { FormulaType: 'ByDefenderMaxHP' })
+        ])
+      )?.damage
+    ).toEqual([
+      { target: 'primary', scaling: 'attack', multipliers: ['1'] },
+      { target: 'adjacent', scaling: 'attack', multipliers: ['0'] },
+      { target: 'primary', scaling: 'caster-max-hp', multipliers: ['0.05'] },
+      { target: 'adjacent', scaling: 'target-max-hp', multipliers: ['0.12'] }
+    ]);
+    const unknown = makeHit('6', primary, { HitSplitRatio: { IsDynamic: true } });
+    const diagnostics: string[] = [];
+    expect(
+      parseEnemySkillDetail({
+        ...source([hit('1'), unknown, hit('3')]),
+        onDamageDiagnostic: (value) => diagnostics.push(value)
+      })?.damage
+    ).toEqual([
+      { target: 'primary', scaling: 'attack', granularity: 'per-hit', multipliers: ['1', '3'] }
+    ]);
+    expect(diagnostics).toEqual(['damage-unresolved-split']);
+    expect(
+      parseEnemySkillDetail(
+        source([
+          {
+            ...makeHit('0.05', primary, { FormulaType: 'ByMaxHP' }),
+            OverrideAttacker: { Alias: 'ModifierOwnerSummoner' }
+          },
+          makeHit('0.1', primary, { FormulaType: 'ByMaxHP', DamageValue: fixed('10') })
+        ])
+      )?.damage
+    ).toBeUndefined();
+  });
+
+  it('preserves action candidates and accepts only complete direct healing inputs', () => {
+    const fixed = (value: string) => ({ IsDynamic: false, FixedValue: { Value: value } });
+    const shift = (value: string, target: string) => ({
+      $type: 'RPG.GameCore.ModifyActionDelay',
+      TargetType: { Alias: target },
+      AddNormalizedValue: fixed(value)
+    });
+    const heal = {
+      $type: 'RPG.GameCore.HealHP',
+      TargetType: { Alias: 'CasterSummonedMinions' },
+      FormulaType: 'HealByHealerMaxHP',
+      HealPercentage: fixed('0.015')
+    };
+    expect(
+      parseEnemySkillDetail(
+        source([
+          branch([shift('0.2', 'AllLightTeam')], [shift('0.4', 'AllLightTeam')]),
+          shift('0.20', 'AllLightTeam'),
+          shift('0.3', 'AllTeammate'),
+          { $type: 'RPG.GameCore.InsertAction', TargetType: { Alias: 'Caster' } },
+          heal,
+          { ...heal, HealPercentage: fixed('1'), AliveOnly: false },
+          { ...heal, HealPercentage: fixed('0.5'), ModifyValue: fixed('5') },
+          { ...heal, $type: 'RPG.GameCore.SetHP' }
+        ])
+      )
+    ).toEqual({
+      actionShifts: [
+        { kind: 'delay', ratio: '0.2', target: 'player-team' },
+        { kind: 'delay', ratio: '0.4', target: 'player-team' },
+        { kind: 'delay', ratio: '0.3', target: 'other-enemies' }
+      ],
+      healing: [{ ratio: '0.015', scaling: 'caster-max-hp', target: 'summons' }]
+    });
   });
 });
 
@@ -500,6 +588,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '1002041',
       '1003010',
       '1004010',
+      '1012010',
       '1013010',
       '1023011',
       '1022010',
@@ -507,8 +596,11 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '1002030',
       '2004010',
       '2023021',
+      '2024016',
       '3024010',
       '3003013',
+      '3003010',
+      '3003011',
       '3002010',
       '3002011',
       '3002012',
@@ -520,11 +612,13 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '4013010',
       '4014012',
       '4014018',
+      '4014030',
       '2034010',
       '8003050',
       '8003011',
       '4064012',
       '4035010',
+      '5032010',
       '8012010'
     ]);
     details = await buildEnemySkillDetails(root, {
@@ -591,13 +685,13 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       { target: 'other-marked', multipliers: ['4'], scaling: 'attack' },
       { target: 'marked', multipliers: ['12'], scaling: 'attack' }
     ]);
-    expect(get('4064012', '406401204')?.damage?.[0].multipliers).toEqual(['6', '42']);
+    expect(get('4064012', '406401204')?.damage?.[0].multipliers).toEqual(['6']);
     expect(get('2004010', '200401002')?.damage).toEqual([
-      { target: 'primary', multipliers: ['9'], scaling: 'attack' },
+      { target: 'primary', multipliers: ['3'], scaling: 'attack' },
       { target: 'adjacent', multipliers: ['2'], scaling: 'attack' }
     ]);
     expect(get('4064012', '406401205')?.damage).toEqual([
-      { target: 'all', multipliers: ['10.5'], scaling: 'attack' }
+      { target: 'all', multipliers: ['3.5'], scaling: 'attack' }
     ]);
     expect(JSON.stringify(get('1022010', '102201001'))).not.toContain('toughness');
   });
@@ -607,7 +701,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     ['4014018', '401401805', ['1.4', '2.8']],
     ['4014018', '401401809', ['0.4', '0.8']],
     ['4014018', '401401801', ['1.2', '2.4']],
-    ['4014018', '401401806', ['8.0', '16.0']],
+    ['4014018', '401401806', ['1.6', '3.2']],
     ['2034010', '203401001', ['2']],
     ['4014012', '401401201', ['2.2']]
   ])('collects real conditional/callback values for %s/%s', (monsterId, skillId, expected) => {
@@ -658,12 +752,55 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
   });
 
   it('keeps action shifts and omits skills without supported numeric facts', () => {
-    expect(get('1022010', '102201001')?.actionShifts).toEqual([{ kind: 'delay', ratio: '0.5' }]);
-    expect(get('2004010', '200401004')?.actionShifts).toEqual([{ kind: 'advance', ratio: '1' }]);
+    expect(get('1022010', '102201001')?.actionShifts).toEqual([
+      { kind: 'delay', ratio: '0.5', target: 'primary' }
+    ]);
+    expect(get('2004010', '200401004')?.actionShifts).toEqual([
+      { kind: 'advance', ratio: '1', target: 'primary' }
+    ]);
     expect(get('3003051', '300305105')).toBeUndefined();
     expect(get('4013010', '401301005')).toBeUndefined();
     expect(get('4064012', '406401202')).toBeUndefined();
     expect(get('4064012', '406401201')?.applications).toBeUndefined();
+  });
+
+  it('assigns Kitchen Accident and Pollux scaling from the bound config', () => {
+    for (const [monster, skill, ratio] of [
+      ['3003010', '300301005', '0.05'],
+      ['3003011', '300301105', '0.0025000002']
+    ]) {
+      expect(get(monster, skill)?.damage).toEqual([
+        { target: 'enemy-side', scaling: 'caster-max-hp', multipliers: [ratio] },
+        { target: 'self', scaling: 'caster-max-hp', multipliers: ['0.3'] }
+      ]);
+    }
+    for (const [monster, multipliers] of [
+      ['4014030', ['0.045', '0.12']],
+      ['401403002', ['0.015', '0.04']]
+    ] as const) {
+      expect(get(monster, '401403003')?.damage).toEqual([
+        { target: 'selected', scaling: 'target-max-hp', granularity: 'per-hit', multipliers }
+      ]);
+    }
+  });
+
+  it('publishes distinct Hoolay targets and verified direct healing operations', () => {
+    expect(get('2034010', '203401003')?.actionShifts).toEqual([
+      { kind: 'delay', ratio: '0.2', target: 'player-team' },
+      { kind: 'delay', ratio: '0.3', target: 'other-enemies' }
+    ]);
+    expect(get('1012010', '101201002')?.healing).toEqual([
+      { target: 'enemy-team', ratio: '0.25', scaling: 'caster-max-hp' }
+    ]);
+    expect(get('2024016', '202401609')?.healing).toEqual([
+      { target: 'summons', ratio: '0.015', scaling: 'caster-max-hp' }
+    ]);
+    expect(get('4035010', '403501007')?.healing).toEqual([
+      { target: 'selected-enemies', scaling: 'target-max-hp', ratio: '1', conditional: true }
+    ]);
+    expect(get('5032010', '503201002')?.healing).toEqual([
+      { target: 'primary', scaling: 'target-max-hp', ratio: '0.02' }
+    ]);
   });
 
   it('omits bounce values whose numeric source is unresolved', () => {

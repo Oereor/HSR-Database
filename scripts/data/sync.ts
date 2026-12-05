@@ -702,10 +702,12 @@ export async function syncData(): Promise<DataManifest> {
         throw new Error(`角色 ${domain.id} 引用了未知 ExtraEffect ${id}`);
   }
   const energyEvidence = new Map<string, EnemySkillEnergyAudit>();
+  const damageDiagnostics = new Map<string, number>();
   const enemySkillDetails = await buildEnemySkillDetails(
     root,
     tables,
-    undefined,
+    (_monsterId, _skillId, reason) =>
+      damageDiagnostics.set(reason, (damageDiagnostics.get(reason) ?? 0) + 1),
     undefined,
     (monsterId, skillId, audit) => energyEvidence.set(`${monsterId}:${skillId}`, audit)
   );
@@ -1296,6 +1298,7 @@ export async function syncData(): Promise<DataManifest> {
     enhancementComparisonAssociations: enhancementBuild.diagnostics,
     specialEffectAudit: specialEffectLinks.audit,
     enemyAudit: baseProjection.enemyAudit,
+    enemySkillDamageDiagnostics: Object.fromEntries(damageDiagnostics),
     enemySkillEnergyAudit: summarizeEnemySkillEnergy(
       projections.map(({ config, details }) => ({
         locale: config.locale,

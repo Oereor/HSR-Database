@@ -3,14 +3,21 @@ import type {
   EnemySkillDetailDomain
 } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
-import { decimalEquals } from './decimal.js';
+import { canonicalDecimal, compareDecimals, decimalEquals, parseDecimal } from './decimal.js';
+import type {
+  EnemySkillActionShift,
+  EnemySkillEffectTarget,
+  EnemySkillHealing
+} from '../../src/lib/domain/types.js';
 import { normalizedActionShift, resolveSkillValue } from './enemy-skill-params.js';
 import { collectEnemySkillDamage, type EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
 import { resolveEnemySkillEnergy, type EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import {
   abilityTaskTree,
+  childTask,
   targetAlias,
   visitTasks,
+  type EnemyTaskNode,
   type EnemyTaskRaw as Raw
 } from './enemy-skill-tasks.js';
 export type { EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
@@ -24,11 +31,13 @@ interface Task {
 }
 
 interface SkillSemanticSource {
+  monsterId?: string;
   skillId: string;
   triggerKey: string;
   params: ReadonlyMap<string, readonly (DecimalString | undefined)[]>;
   character: Raw;
   ability: Raw;
+  targetAliasesByAbility?: ReadonlyMap<string, Raw>;
   hitEnergyBase?: unknown;
   executionAbilities?: ReadonlyMap<string, Raw>;
   modifiers?: ReadonlyMap<string, Raw>;
@@ -36,6 +45,148 @@ interface SkillSemanticSource {
   statusesByModifier: ReadonlyMap<string, string>;
   onDamageDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void;
   onChanceDiagnostic?: (reason: EnemySkillChanceDiagnostic) => void;
+}
+
+const ZERO = parseDecimal('0');
+const DIRECT_CALLBACKS = ['OnStart', 'OnHit', 'OnProjectileHit'];
+
+function actionShift(raw: Raw, resolve: (value: unknown) => DecimalString | undefined) {
+  if (
+    raw.$type !== 'RPG.GameCore.ModifyActionDelay' ||
+    raw.AddValue !== undefined ||
+    raw.InitModify ||
+    raw.ChangeDelayVersion !== undefined
+  )
+    return undefined;
+  const value = resolve(raw.AddNormalizedValue);
+  const shift = value && normalizedActionShift(value);
+  return shift ? { ...shift, ratio: canonicalDecimal(shift.ratio) } : undefined;
+}
+
+function effectTarget(alias: string | undefined): EnemySkillEffectTarget | undefined {
+  switch (alias) {
+    case 'Caster':
+      return 'self';
+    case 'AbilityTargetEntity':
+      return 'primary';
+    case 'AbilityTargetAdjoinEntity':
+      return 'adjacent';
+    case 'AbilityTargetAndAdjoinEntity':
+      return 'primary-and-adjacent';
+    case 'AllEnemy':
+      return 'all';
+    case 'AllLightTeam':
+      return 'player-team';
+    case 'AllTeamMember':
+    case 'AllDarkTeam':
+      return 'enemy-team';
+    case 'AllTeammate':
+      return 'other-enemies';
+    case 'CasterSummonedMinions':
+      return 'summons';
+    default:
+      return undefined;
+  }
+}
+
+function staticSelectedEnemies(alias: string, aliases: Raw): boolean {
+  // Composite aliases select the union of their component selectors.
+  return alias.split(' + ').every((name) => {
+    const selector = aliases[name];
+    const sequence = selector?.Sequence;
+    if (selector?.$type !== 'RPG.GameCore.TargetSequence' || sequence?.length !== 2) return false;
+    const [team, filter] = sequence;
+    const predicate = filter?.Predicate;
+    const id = predicate?.TargetMonsterUniqueID;
+    return (
+      targetAlias(team) === 'AllDarkTeam' &&
+      filter?.$type === 'RPG.GameCore.TargetFilter' &&
+      predicate?.$type === 'RPG.GameCore.ByCompareMonsterUniqueID' &&
+      targetAlias(predicate.TargetType) === 'ParamEntity' &&
+      !predicate.Inverse &&
+      id?.IsDynamic === false &&
+      /^[1-9]\d*$/.test(String(id.FixedValue?.Value))
+    );
+  });
+}
+
+function collectDirectEffects(
+  abilities: readonly EnemyTaskNode[],
+  source: SkillSemanticSource,
+  resolve: (value: unknown) => DecimalString | undefined
+) {
+  const actions = new Map<string, EnemySkillActionShift>();
+  const healing = new Map<string, EnemySkillHealing>();
+  const targetIsLocal = (target: EnemySkillEffectTarget) =>
+    target === 'primary' || target === 'adjacent' || target === 'primary-and-adjacent';
+  const record = (raw: Raw, aliases: Raw, conditional: boolean, retargeted: boolean) => {
+    const alias = targetAlias(raw.TargetType);
+    const mapped = effectTarget(alias);
+    const target = mapped && !(retargeted && targetIsLocal(mapped)) ? mapped : undefined;
+    const shift = actionShift(raw, resolve);
+    if (shift && target)
+      actions.set(JSON.stringify([shift.kind, target, shift.ratio]), { ...shift, target });
+    if (
+      raw.$type !== 'RPG.GameCore.HealHP' ||
+      raw.AliveOnly === false ||
+      raw.IsHealRallyHP ||
+      (raw.HealerTargetType !== undefined && targetAlias(raw.HealerTargetType) !== 'Caster') ||
+      raw.ModifyValue !== undefined
+    )
+      return;
+    const scaling =
+      raw.FormulaType === 'HealByHealerMaxHP'
+        ? 'caster-max-hp'
+        : raw.FormulaType === 'HealByTargetMaxHP'
+          ? 'target-max-hp'
+          : undefined;
+    const recipient =
+      target ?? (alias && staticSelectedEnemies(alias, aliases) ? 'selected-enemies' : undefined);
+    const value = resolve(raw.HealPercentage);
+    if (!scaling || !recipient || value === undefined || compareDecimals(value, ZERO) <= 0) return;
+    const ratio = canonicalDecimal(value);
+    healing.set(JSON.stringify([recipient, scaling, ratio, conditional]), {
+      target: recipient,
+      scaling,
+      ratio,
+      ...(conditional ? { conditional: true } : {})
+    });
+  };
+  const walk = (list: EnemyTaskNode, aliases: Raw, conditional: boolean, degraded: boolean) => {
+    let retargeted = degraded;
+    for (const [, task] of list.children) {
+      const raw = task.row;
+      if (!raw) continue;
+      record(raw, aliases, conditional, retargeted);
+      if (raw.$type === 'RPG.GameCore.PredicateTaskList') {
+        const predicate = raw.Predicate;
+        const id =
+          predicate?.$type === 'RPG.GameCore.ByCompareMonsterID' &&
+          targetAlias(predicate.TargetType) === 'Caster'
+            ? resolve(predicate.TargetMonsterID)
+            : undefined;
+        const success =
+          id && source.monsterId
+            ? (id === source.monsterId) !== (predicate.Inverse === true)
+            : undefined;
+        for (const key of ['SuccessTaskList', 'FailedTaskList']) {
+          if (success !== undefined && success !== (key === 'SuccessTaskList')) continue;
+          const branch = childTask(task, key);
+          if (branch) walk(branch, aliases, true, retargeted);
+        }
+      }
+      if (task.hasRetarget) retargeted = true;
+    }
+  };
+  for (const ability of abilities) {
+    const aliases = source.targetAliasesByAbility?.get(ability.row?.Name) ?? {};
+    const onStart = childTask(ability, 'OnStart');
+    for (const callback of DIRECT_CALLBACKS) {
+      const list = childTask(ability, callback);
+      if (list) walk(list, aliases, false, callback !== 'OnStart' && !!onStart?.hasRetarget);
+    }
+  }
+  return { actionShifts: [...actions.values()], healing: [...healing.values()] };
 }
 
 function target(value: unknown): EnemySkillDamageTarget | 'self' | undefined {
@@ -108,8 +259,14 @@ export function parseEnemySkillDetail(
     chance: DecimalString;
   }> = [];
   const invalidApplications = new Set<string>();
-  const actionShifts: NonNullable<EnemySkillDetailDomain['actionShifts']> = [];
+  const { actionShifts, healing } = collectDirectEffects(abilities, source, resolve);
+  const unqualified = new Map<string, EnemySkillActionShift>();
   for (const { raw, conditional } of tasks) {
+    // Keep the established single-value candidate where callback target scope is unproven.
+    if (!actionShifts.length && !conditional) {
+      const shift = actionShift(raw, resolve);
+      if (shift) unqualified.set(JSON.stringify([shift.kind, shift.ratio]), shift);
+    }
     if (raw.$type === 'RPG.GameCore.AddModifier' && raw.Chance !== undefined) {
       const modifierName = String(raw.ModifierName?.Value ?? '');
       const role = target(raw.TargetType);
@@ -137,12 +294,8 @@ export function parseEnemySkillDetail(
         chance
       });
     }
-    if (raw.$type === 'RPG.GameCore.ModifyActionDelay' && !conditional) {
-      const value = resolve(raw.AddNormalizedValue);
-      const shift = value && normalizedActionShift(value);
-      if (shift) actionShifts.push(shift);
-    }
   }
+  if (!actionShifts.length && unqualified.size === 1) actionShifts.push(...unqualified.values());
   const candidatesByIdentity = new Map<string, typeof statusCandidates>();
   for (const candidate of statusCandidates) {
     const key = `${candidate.modifierName}:${candidate.role}`;
@@ -189,15 +342,13 @@ export function parseEnemySkillDetail(
       ...(candidate.role === 'self' ? {} : { target: candidate.role })
     });
   }
-  const uniqueShifts = [
-    ...new Map(actionShifts.map((shift) => [`${shift.kind}:${shift.ratio}`, shift])).values()
-  ];
   if (
     !hitEnergy &&
     !energyChanges &&
     !damage.length &&
     !uniqueApplications.length &&
-    uniqueShifts.length !== 1
+    !actionShifts.length &&
+    !healing.length
   )
     return undefined;
   return {
@@ -205,6 +356,7 @@ export function parseEnemySkillDetail(
     ...(energyChanges ? { energyChanges } : {}),
     ...(damage.length ? { damage } : {}),
     ...(uniqueApplications.length ? { applications: uniqueApplications } : {}),
-    ...(uniqueShifts.length === 1 ? { actionShifts: uniqueShifts } : {})
+    ...(actionShifts.length ? { actionShifts } : {}),
+    ...(healing.length ? { healing } : {})
   };
 }

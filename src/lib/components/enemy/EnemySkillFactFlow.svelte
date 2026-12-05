@@ -10,13 +10,18 @@
     formatEnemySkillMultipliers,
     formatEnemySkillPercent
   } from '$lib/domain/enemy-skill-format';
-  import type { EnemySkillDamageTarget, EnemySkillDetail } from '$lib/domain/types';
+  import type {
+    EnemySkillDamageTarget,
+    EnemySkillDamageScaling,
+    EnemySkillDetail,
+    EnemySkillEffectTarget
+  } from '$lib/domain/types';
   import * as m from '$lib/paraglide/messages.js';
 
   export let detail: EnemySkillDetail | undefined;
 
   const SLOT = '\uE000';
-  type Target = EnemySkillDamageTarget | 'primary-and-adjacent';
+  type Target = EnemySkillDamageTarget | EnemySkillEffectTarget;
   interface Reading {
     value: string;
     target?: Target;
@@ -24,6 +29,8 @@
     timing?: 'initial' | 'subsequent';
     unitBefore?: string;
     unitAfter?: string;
+    scaling?: EnemySkillDamageScaling;
+    granularity?: 'per-hit';
   }
   interface FactView {
     label: string;
@@ -39,18 +46,38 @@
     'enemy-side': m.enemy_skill_target_enemy_side,
     marked: m.enemy_skill_target_marked,
     'other-marked': m.enemy_skill_target_other_marked,
-    'primary-and-adjacent': m.enemy_skill_target_primary_and_adjacent
+    'primary-and-adjacent': m.enemy_skill_target_primary_and_adjacent,
+    self: m.enemy_skill_target_self,
+    selected: m.enemy_skill_target_selected,
+    'player-team': m.enemy_skill_target_player_team,
+    'enemy-team': m.enemy_skill_target_enemy_team,
+    'other-enemies': m.enemy_skill_target_other_enemies,
+    summons: m.enemy_skill_target_summons,
+    'selected-enemies': m.enemy_skill_target_selected_enemies
   } satisfies Record<Target, () => string>;
+
+  const scalingLabels = {
+    attack: m.enemy_skill_attack_ratio,
+    'caster-max-hp': m.enemy_skill_caster_hp_ratio,
+    'target-max-hp': m.enemy_skill_target_hp_ratio
+  } satisfies Record<EnemySkillDamageScaling, (args: { percent: string }) => string>;
 
   function view(group: EnemySkillFactGroup): FactView {
     switch (group.kind) {
       case 'damage':
         return {
           label: m.enemy_skill_damage_multiplier(),
-          readings: group.facts.map(({ target, values }) => ({
+          readings: group.facts.map(({ target, values, scaling, granularity }) => ({
             target,
-            qualifier: target && targetLabels[target](),
-            value: m.enemy_skill_attack_ratio({ percent: formatEnemySkillMultipliers(values) })
+            scaling,
+            granularity,
+            qualifier:
+              granularity === 'per-hit'
+                ? target
+                  ? m.enemy_skill_per_hit_target({ target: targetLabels[target]() })
+                  : m.enemy_skill_per_hit()
+                : target && targetLabels[target](),
+            value: scalingLabels[scaling]({ percent: formatEnemySkillMultipliers(values) })
           }))
         };
       case 'hit-energy': {
@@ -132,14 +159,50 @@
           ]
         };
       }
-      case 'action-shift':
+      case 'action-shift': {
+        const valuesByTarget = new Map<Target | undefined, string[]>();
+        for (const fact of group.facts) {
+          const values = valuesByTarget.get(fact.target) ?? [];
+          values.push(fact.value);
+          valuesByTarget.set(fact.target, values);
+        }
         return {
           label:
             group.direction === 'advance'
               ? m.enemy_skill_action_advance()
               : m.enemy_skill_action_delay(),
-          readings: [{ value: formatEnemySkillPercent(group.value) }]
+          readings: [...valuesByTarget].map(([target, values]) => ({
+            target,
+            qualifier: target && targetLabels[target](),
+            value: formatEnemySkillMultipliers(values)
+          }))
         };
+      }
+      case 'healing': {
+        const candidates = new Map<
+          string,
+          { fact: (typeof group.facts)[number]; values: string[] }
+        >();
+        for (const fact of group.facts) {
+          const key = JSON.stringify([fact.target, fact.scaling, fact.conditional]);
+          const existing = candidates.get(key);
+          if (existing) existing.values.push(fact.ratio);
+          else candidates.set(key, { fact, values: [fact.ratio] });
+        }
+        return {
+          label: m.enemy_skill_healing(),
+          readings: [...candidates.values()].map(
+            ({ fact: { target, scaling, conditional }, values }) => ({
+              target,
+              scaling,
+              qualifier: conditional
+                ? m.enemy_skill_conditional_target({ target: targetLabels[target]() })
+                : targetLabels[target](),
+              value: scalingLabels[scaling]({ percent: formatEnemySkillMultipliers(values) })
+            })
+          )
+        };
+      }
     }
   }
 
@@ -176,6 +239,10 @@
               class="skill-facts__part"
               data-fact-part
               data-damage-target={group.kind === 'damage' ? reading.target : undefined}
+              data-damage-granularity={group.kind === 'damage' ? reading.granularity : undefined}
+              data-fact-scaling={reading.scaling}
+              data-action-target={group.kind === 'action-shift' ? reading.target : undefined}
+              data-healing-target={group.kind === 'healing' ? reading.target : undefined}
               data-hit-energy-target={group.kind === 'hit-energy'
                 ? (reading.target ?? reading.timing)
                 : undefined}
@@ -192,7 +259,7 @@
                     {presentation.label}
                   {/if}
                 </span>
-              {:else if group.kind !== 'damage'}
+              {:else if group.kind === 'hit-energy' || group.kind === 'base-chance'}
                 <span class="skill-facts__separator" aria-hidden="true"
                   >{m.enemy_skill_fact_separator()}</span
                 >

@@ -270,17 +270,14 @@ export type EnemySkillDamageTarget = import('./types.js').EnemySkillDamageTarget
 export interface EnemySkillDetailDomain {
   hitEnergy?: import('./types.js').EnemySkillHitEnergy;
   energyChanges?: import('./types.js').EnemySkillEnergyChange[];
-  damage?: Array<{
-    target?: EnemySkillDamageTarget;
-    multipliers: DecimalString[];
-    scaling: 'attack';
-  }>;
+  damage?: import('./types.js').EnemySkillDamage[];
   applications?: Array<{
     baseChance: DecimalString;
     statusId?: string;
     target?: EnemySkillDamageTarget;
   }>;
-  actionShifts?: Array<{ kind: 'advance' | 'delay'; ratio: DecimalString }>;
+  actionShifts?: import('./types.js').EnemySkillActionShift[];
+  healing?: import('./types.js').EnemySkillHealing[];
 }
 
 export interface EnemySkillBindingDomain {

@@ -96,9 +96,13 @@ export async function buildEnemySkillDetails(
     if (!abilityFiles.length) continue;
     const abilitiesByName = new Map<string, Raw>();
     const modifiers = new Map<string, Raw>();
+    const targetAliasesByAbility = new Map<string, Raw>();
     for (const file of abilityFiles) {
-      for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : [])
-        if (!abilitiesByName.has(row.Name)) abilitiesByName.set(row.Name, row);
+      for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : []) {
+        if (abilitiesByName.has(row.Name)) continue;
+        abilitiesByName.set(row.Name, row);
+        targetAliasesByAbility.set(row.Name, file.GlobalTargetAlias ?? {});
+      }
       for (const [name, modifier] of Object.entries<Raw>(file.GlobalModifiers ?? {}))
         if (!modifiers.has(name)) modifiers.set(name, modifier);
     }
@@ -141,11 +145,13 @@ export async function buildEnemySkillDetails(
         const triggerKey = String(row.SkillTriggerKey ?? '');
         if (!triggerKey) continue;
         const detail = parseEnemySkillDetail({
+          monsterId,
           skillId,
           triggerKey,
           params,
           character,
           ability,
+          targetAliasesByAbility,
           executionAbilities,
           modifiers,
           hitEnergyBase: row.SPHitBase,

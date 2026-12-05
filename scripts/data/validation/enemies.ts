@@ -1,4 +1,5 @@
 import { isElementType } from '../../../src/lib/domain/elements.js';
+import { decimalEquals } from '../../../src/lib/domain/decimal.js';
 import { enemyDetailHref } from '../../../src/lib/domain/enemy-view.js';
 import type { Enemy, EnemyCatalogEntry, MonsterVariant } from '../../../src/lib/domain/types.js';
 
@@ -19,6 +20,13 @@ const skillRawKeys = new Set([
   'OpCodes',
   'DynamicHashes',
   'AttackProperty',
+  'FormulaType',
+  'FinalFormulaType',
+  'OverrideAttacker',
+  'DamagePercentage',
+  'HealPercentage',
+  'HealerTargetType',
+  'AddNormalizedValue',
   'AbilityList',
   'OnStart',
   'TaskList',
@@ -32,6 +40,27 @@ const skillRawKeys = new Set([
   'diagnostics'
 ]);
 const energyTargets = new Set(['primary', 'adjacent', 'all', 'each-swept']);
+const damageTargets = new Set([
+  ...energyTargets,
+  'enemy-side',
+  'marked',
+  'other-marked',
+  'self',
+  'selected'
+]);
+const effectTargets = new Set([
+  'self',
+  'primary',
+  'adjacent',
+  'primary-and-adjacent',
+  'all',
+  'player-team',
+  'enemy-team',
+  'other-enemies',
+  'summons',
+  'selected-enemies'
+]);
+const hpScaling = new Set(['caster-max-hp', 'target-max-hp']);
 
 function containsRawSkillField(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsRawSkillField);
@@ -51,6 +80,80 @@ function exactFields(value: Record<string, unknown>, keys: readonly string[]): b
 
 function positiveDecimal(value: unknown): boolean {
   return typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value) && /[1-9]/.test(value);
+}
+
+function optionalFields(
+  row: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[]
+): boolean {
+  return (
+    required.every((key) => Object.hasOwn(row, key)) &&
+    Object.keys(row).every((key) => required.includes(key) || optional.includes(key))
+  );
+}
+
+function isDistinctNumericRows(
+  value: unknown,
+  validate: (row: Record<string, unknown>) => boolean,
+  identity: (row: Record<string, unknown>) => unknown[]
+): boolean {
+  return (
+    Array.isArray(value) &&
+    !!value.length &&
+    value.every((row) => isRecord(row) && validate(row)) &&
+    unique(value.map((row) => JSON.stringify(identity(row))))
+  );
+}
+
+function isDamage(value: unknown): boolean {
+  return isDistinctNumericRows(
+    value,
+    (row) => {
+      const { target, scaling, granularity, multipliers } = row;
+      return (
+        optionalFields(row, ['multipliers', 'scaling'], ['target', 'granularity']) &&
+        (target === undefined || (typeof target === 'string' && damageTargets.has(target))) &&
+        (scaling === 'attack' || (typeof scaling === 'string' && hpScaling.has(scaling))) &&
+        (granularity === undefined || granularity === 'per-hit') &&
+        Array.isArray(multipliers) &&
+        !!multipliers.length &&
+        multipliers.every((ratio) => isDecimal(ratio) && !ratio.startsWith('-')) &&
+        !multipliers.some((ratio, index) =>
+          multipliers.slice(0, index).some((prior) => decimalEquals(prior, ratio))
+        )
+      );
+    },
+    ({ target, scaling, granularity }) => [target, scaling, granularity]
+  );
+}
+
+function isActionShifts(value: unknown): boolean {
+  return isDistinctNumericRows(
+    value,
+    (row) =>
+      optionalFields(row, ['kind', 'ratio'], ['target']) &&
+      (row.kind === 'advance' || row.kind === 'delay') &&
+      positiveDecimal(row.ratio) &&
+      (row.target === undefined ||
+        (typeof row.target === 'string' && effectTargets.has(row.target))),
+    ({ kind, target, ratio }) => [kind, target, ratio]
+  );
+}
+
+function isHealing(value: unknown): boolean {
+  return isDistinctNumericRows(
+    value,
+    (row) =>
+      optionalFields(row, ['target', 'scaling', 'ratio'], ['conditional']) &&
+      typeof row.target === 'string' &&
+      effectTargets.has(row.target) &&
+      typeof row.scaling === 'string' &&
+      hpScaling.has(row.scaling) &&
+      positiveDecimal(row.ratio) &&
+      (row.conditional === undefined || row.conditional === true),
+    ({ target, scaling, ratio, conditional }) => [target, scaling, ratio, conditional]
+  );
 }
 
 function isEnergyValue(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
@@ -182,6 +285,9 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       'detail' in skill ||
       'hitEnergy' in skill ||
       'energyChanges' in skill ||
+      'damage' in skill ||
+      'actionShifts' in skill ||
+      'healing' in skill ||
       containsRawSkillField(skill)
     )
       throw new Error(`Enemy ${id} has an invalid shared skill definition`);
@@ -247,6 +353,9 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
         bindings.has(binding.id) ||
         'hitEnergy' in binding ||
         'energyChanges' in binding ||
+        'damage' in binding ||
+        'actionShifts' in binding ||
+        'healing' in binding ||
         containsRawSkillField(binding)
       )
         throw new Error(`Monster ${monster.monsterId} has an invalid skill binding`);
@@ -255,7 +364,10 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
         detail !== undefined &&
         (!isRecord(detail) ||
           (detail.hitEnergy !== undefined && !isHitEnergy(detail.hitEnergy)) ||
-          (detail.energyChanges !== undefined && !isEnergyChanges(detail.energyChanges)))
+          (detail.energyChanges !== undefined && !isEnergyChanges(detail.energyChanges)) ||
+          (detail.damage !== undefined && !isDamage(detail.damage)) ||
+          (detail.actionShifts !== undefined && !isActionShifts(detail.actionShifts)) ||
+          (detail.healing !== undefined && !isHealing(detail.healing)))
       )
         throw new Error(
           `Monster ${monster.monsterId} skill ${binding.id} has invalid numeric details`

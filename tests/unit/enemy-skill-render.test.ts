@@ -146,6 +146,35 @@ describe('enemy skill fact flow', () => {
     expect(textOf(anonymous)).toContain('80%');
   });
 
+  it.each(['zh-CN', 'en'] as const)(
+    'groups action ratios and displays healing scale in %s',
+    (locale) => {
+      overwriteGetLocale(() => locale);
+      const n = parseDecimal;
+      const [action, healing] = facts(
+        renderSkill({
+          ...skill,
+          detail: {
+            actionShifts: [
+              { kind: 'delay', ratio: n('0.2'), target: 'player-team' },
+              { kind: 'delay', ratio: n('0.3'), target: 'other-enemies' },
+              { kind: 'delay', ratio: n('0.4'), target: 'player-team' }
+            ],
+            healing: [{ target: 'enemy-team', scaling: 'caster-max-hp', ratio: n('0.25') }]
+          }
+        })
+      );
+      expect(action).toContain('data-action-target="player-team"');
+      expect(action).toContain('data-action-target="other-enemies"');
+      expect(textOf(action)).toContain('20% / 40%');
+      expect(textOf(action)).toContain('30%');
+      expect(action).not.toContain('skill-facts__separator');
+      expect(healing).toContain('data-healing-target="enemy-team"');
+      expect(healing).toContain('data-fact-scaling="caster-max-hp"');
+      expect(textOf(healing)).toContain(m.enemy_skill_caster_hp_ratio({ percent: '25%' }));
+    }
+  );
+
   it('keeps a standalone independent effect and labels different hit phases', () => {
     overwriteGetLocale(() => 'zh-CN');
     const onlyRecovery = renderSkill({

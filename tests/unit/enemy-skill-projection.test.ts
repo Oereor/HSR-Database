@@ -6,7 +6,7 @@ import { getEnemySkillsForMonster } from '../../src/lib/domain/enemy-view';
 import { getEnemyDetail } from '../../src/lib/server/enemies';
 import { generatedRoot } from '../../scripts/data/paths';
 import { assertEnemyArtifact } from '../../scripts/data/validation/enemies';
-import { assertEnemySkillEnergyParity } from '../../scripts/data/enemy-skill-energy-audit';
+import { assertEnemySkillNumericParity } from '../../scripts/data/enemy-skill-energy-audit';
 import { parseDecimal } from '../../scripts/data/decimal';
 
 async function page(locale: 'zh-CN' | 'en', id: string) {
@@ -37,12 +37,12 @@ describe('enemy skill page projection', () => {
       kind: 'cast',
       rows: [{ target: 'all', value: '4.4' }]
     });
-    assertEnemySkillEnergyParity([chinese], [english]);
+    assertEnemySkillNumericParity([chinese], [english]);
     entry.detail!.hitEnergy = {
       kind: 'cast',
       rows: [{ target: 'all', value: parseDecimal('4.5') }]
     };
-    expect(() => assertEnemySkillEnergyParity([chinese], [english])).toThrow(
+    expect(() => assertEnemySkillNumericParity([chinese], [english])).toThrow(
       '2023021:2023021:202302104'
     );
     entry.detail!.hitEnergy.rows[0].value = parseDecimal('0');
@@ -109,7 +109,7 @@ describe('enemy skill page projection', () => {
         { target: 'primary', multipliers: ['2.5'], scaling: 'attack' }
       ]);
       expect(control?.applications).toEqual([{ target: 'primary', baseChance: '1.2' }]);
-      expect(control?.actionShifts).toEqual([{ kind: 'advance', ratio: '1' }]);
+      expect(control?.actionShifts).toEqual([{ kind: 'advance', ratio: '1', target: 'primary' }]);
       expect(JSON.stringify([first, control])).not.toMatch(
         /MCommon_|AQAAAAQR|DynamicHash|ReadInfo|ModifierName/
       );
@@ -126,13 +126,13 @@ describe('enemy skill page projection', () => {
       ]);
       expect(
         (await skill(locale, '4064012', '4064012', '406401204'))?.detail?.damage?.[0].multipliers
-      ).toEqual(['6', '42']);
+      ).toEqual(['6']);
     }
   });
 
   it('keeps action shifts, target roles and general summon relations', async () => {
     expect((await skill('zh-CN', '1022010', '1022010', '102201001'))?.detail?.actionShifts).toEqual(
-      [{ kind: 'delay', ratio: '0.5' }]
+      [{ kind: 'delay', ratio: '0.5', target: 'primary' }]
     );
     expect(
       (await skill('zh-CN', '4013010', '4013010', '401301001'))?.detail?.damage?.[0].target
@@ -152,6 +152,22 @@ describe('enemy skill page projection', () => {
         href: '/en/enemies/8032030/?monster=8032030'
       })
     );
+  });
+
+  it('validates direct healing and detects cross-locale scaling drift on the concrete binding', async () => {
+    const chinese = await page('zh-CN', '1012010');
+    const english = await page('en', '1012010');
+    const binding = english.monsters
+      .find(({ monsterId }) => monsterId === '1012010')!
+      .skills.find(({ id }) => id === '101201002')!;
+    const [healing] = binding.detail!.healing!;
+    expect(healing).toEqual({ target: 'enemy-team', ratio: '0.25', scaling: 'caster-max-hp' });
+    assertEnemyArtifact(english, '1012010');
+    assertEnemySkillNumericParity([chinese], [english]);
+    healing.scaling = 'target-max-hp';
+    expect(() => assertEnemySkillNumericParity([chinese], [english])).toThrow('101201002');
+    binding.detail!.healing!.push({ ...healing });
+    expect(() => assertEnemyArtifact(english, '1012010')).toThrow('invalid numeric details');
   });
 
   it('preserves order, omits absent detail, and rejects broken references', async () => {

@@ -477,7 +477,49 @@ export interface EnemySkillPhase {
 }
 
 export type EnemySkillDamageTarget =
-  'primary' | 'adjacent' | 'all' | 'each-swept' | 'enemy-side' | 'marked' | 'other-marked';
+  | 'primary'
+  | 'adjacent'
+  | 'all'
+  | 'each-swept'
+  | 'enemy-side'
+  | 'marked'
+  | 'other-marked'
+  | 'self'
+  | 'selected';
+
+export type EnemySkillDamageScaling = 'attack' | 'caster-max-hp' | 'target-max-hp';
+
+export interface EnemySkillDamage {
+  target?: EnemySkillDamageTarget;
+  multipliers: import('./endgame.js').DecimalString[];
+  scaling: EnemySkillDamageScaling;
+  granularity?: 'per-hit';
+}
+
+export type EnemySkillEffectTarget =
+  | 'self'
+  | 'primary'
+  | 'adjacent'
+  | 'primary-and-adjacent'
+  | 'all'
+  | 'player-team'
+  | 'enemy-team'
+  | 'other-enemies'
+  | 'summons'
+  | 'selected-enemies';
+
+export interface EnemySkillActionShift {
+  kind: 'advance' | 'delay';
+  ratio: import('./endgame.js').DecimalString;
+  target?: EnemySkillEffectTarget;
+}
+
+export interface EnemySkillHealing {
+  target: EnemySkillEffectTarget;
+  scaling: 'caster-max-hp' | 'target-max-hp';
+  ratio: import('./endgame.js').DecimalString;
+  conditional?: true;
+}
 
 export type EnemySkillEnergyTarget = 'primary' | 'adjacent' | 'all' | 'each-swept';
 
@@ -504,21 +546,15 @@ export interface EnemySkillEnergyChange {
 export interface EnemySkillDetail {
   hitEnergy?: EnemySkillHitEnergy;
   energyChanges?: EnemySkillEnergyChange[];
-  damage?: Array<{
-    target?: EnemySkillDamageTarget;
-    multipliers: import('./endgame.js').DecimalString[];
-    scaling: 'attack';
-  }>;
+  damage?: EnemySkillDamage[];
   applications?: Array<{
     baseChance: import('./endgame.js').DecimalString;
     statusId?: string;
     name?: string;
     target?: EnemySkillDamageTarget;
   }>;
-  actionShifts?: Array<{
-    kind: 'advance' | 'delay';
-    ratio: import('./endgame.js').DecimalString;
-  }>;
+  actionShifts?: EnemySkillActionShift[];
+  healing?: EnemySkillHealing[];
 }
 
 export interface EnemySkill {

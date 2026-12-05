@@ -1,9 +1,17 @@
 import type {
-  EnemySkillDamageTarget,
-  EnemySkillDetailDomain
-} from '../../src/lib/domain/neutral.js';
+  EnemySkillDamage,
+  EnemySkillDamageScaling,
+  EnemySkillDamageTarget
+} from '../../src/lib/domain/types.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
-import { addDecimals, canonicalDecimal, compareDecimals, decimalEquals } from './decimal.js';
+import {
+  addDecimals,
+  canonicalDecimal,
+  compareDecimals,
+  decimalEquals,
+  multiplyDecimals,
+  parseDecimal
+} from './decimal.js';
 import {
   childTask,
   DAMAGE_TASK,
@@ -14,20 +22,38 @@ import {
 
 type Role = EnemySkillDamageTarget | 'sweep-left' | 'sweep-right';
 type Marker = 'marked' | 'other-marked';
-type DamageRows = NonNullable<EnemySkillDetailDomain['damage']>;
+type DamageRow = Omit<EnemySkillDamage, 'multipliers'>;
+type Resolve = (value: unknown) => DecimalString | undefined;
+type Publish = (row: DamageRow, value: DecimalString) => void;
 
 export type EnemySkillDamageDiagnostic =
   | 'damage-unresolved-value'
   | 'damage-unsupported-expression'
   | 'damage-negative-value'
+  | 'damage-unsupported-formula'
+  | 'damage-unresolved-split'
   | 'damage-target-unmapped'
   | 'damage-target-degraded';
 
 interface Hit {
   role?: Role;
+  scaling?: EnemySkillDamageScaling;
+  settlement?: string;
   value?: DecimalString;
   product: boolean;
 }
+
+const ZERO = parseDecimal('0');
+const ONE = parseDecimal('1');
+const EXTRA_DAMAGE_FIELDS = ['DamageValue', 'ExtraDamagePercentage', 'BreakDamagePercentage'];
+const DIRECT_ATTACK_TYPES = new Set([
+  undefined,
+  'Normal',
+  'Pursued',
+  'Insert',
+  'Ultra',
+  'TrueDamage'
+]);
 
 const LINEAR_LISTS = new Set([
   'OnStart',
@@ -48,6 +74,8 @@ function damageTarget(value: unknown): Role | undefined {
       return 'all';
     case 'AllTeammate':
       return 'enemy-side';
+    case 'Caster':
+      return 'self';
     case 'AbilityTargetLeftEntity':
       return 'sweep-left';
     case 'AbilityTargetRightEntity':
@@ -76,71 +104,201 @@ export function normalizeEnemySkillMultipliers(values: readonly DecimalString[])
     .filter((value, index, ordered) => index === 0 || !decimalEquals(value, ordered[index - 1]));
 }
 
+function damageScaling(row: Raw, resolve: Resolve): EnemySkillDamageScaling | undefined {
+  const attack = row.AttackProperty;
+  if (!attack || !DIRECT_ATTACK_TYPES.has(attack.AttackType)) return undefined;
+  if (attack.FinalFormulaType !== undefined && attack.FinalFormulaType !== 'ByBaseDamage')
+    return undefined;
+  if (
+    [row.OverrideAttacker, attack.OverrideAttacker].some(
+      (source) => source !== undefined && targetAlias(source) !== 'Caster'
+    ) ||
+    EXTRA_DAMAGE_FIELDS.some((key) => {
+      if (!Object.hasOwn(attack, key)) return false;
+      const value = resolve(attack[key]);
+      return value === undefined || !decimalEquals(value, ZERO);
+    })
+  )
+    return undefined;
+  switch (attack.FormulaType) {
+    case 'ByMaxHP':
+      return 'caster-max-hp';
+    case 'ByDefenderMaxHP':
+      return 'target-max-hp';
+    case 'ByAttack':
+      return 'attack';
+    case undefined:
+      return attack.AttackType === 'TrueDamage' ? undefined : 'attack';
+    default:
+      return undefined;
+  }
+}
+
+/** The signed hash used by named dynamic-value slots in the locked config. */
+function dynamicKeyHash(key: string): number {
+  let even = 5381;
+  let odd = 5381;
+  for (let index = 0; index < key.length; index++) {
+    if (index % 2 === 0) even = Math.imul(even, 33) ^ key.charCodeAt(index);
+    else odd = Math.imul(odd, 33) ^ key.charCodeAt(index);
+  }
+  return (even + Math.imul(odd, 1566083941)) | 0;
+}
+
+/** Read a coefficient from an adjacent MaxHP read followed by a pure product. */
+function targetHpProduct(previous: Raw | undefined, row: Raw, resolve: Resolve) {
+  const attack = row.AttackProperty;
+  if (
+    previous?.$type !== 'RPG.GameCore.SetDynamicValueByProperty' ||
+    previous.Value !== 'MaxHP' ||
+    typeof previous.DynamicKey !== 'string' ||
+    targetAlias(previous.ReadTargetType) !== 'ParamEntity' ||
+    targetAlias(row.TargetType) !== 'ParamEntity' ||
+    row.OverrideAttacker !== undefined ||
+    !attack ||
+    [
+      'FormulaType',
+      'DamagePercentage',
+      'HitSplitRatio',
+      'ExtraDamagePercentage',
+      'BreakDamagePercentage',
+      'OverrideAttacker'
+    ].some((key) => Object.hasOwn(attack, key)) ||
+    attack.AttackType !== 'Normal' ||
+    attack.FinalFormulaType !== 'ByBaseDamage' ||
+    attack.DamageValue?.IsDynamic !== true
+  )
+    return undefined;
+  const expression = attack.DamageValue.PostfixExpr;
+  if (
+    expression?.OpCodes !== 'AQABAQQAAAQR' ||
+    Object.keys(expression).length !== 3 ||
+    !Array.isArray(expression.DynamicHashes) ||
+    expression.DynamicHashes.length !== 2 ||
+    expression.DynamicHashes[0] !== dynamicKeyHash(previous.DynamicKey) ||
+    !Array.isArray(expression.FixedValues) ||
+    expression.FixedValues.length !== 1
+  )
+    return undefined;
+  const value = resolve({
+    IsDynamic: true,
+    PostfixExpr: {
+      OpCodes: 'AQAAAAQR',
+      DynamicHashes: [expression.DynamicHashes[1]],
+      FixedValues: expression.FixedValues
+    }
+  });
+  return value !== undefined && compareDecimals(value, ZERO) >= 0
+    ? canonicalDecimal(value)
+    : undefined;
+}
+
 function extractHit(
   row: Raw,
   resolve: (value: unknown) => DecimalString | undefined,
   degraded: boolean,
   marker: Marker | undefined,
+  casterBound: boolean,
   diagnostic: (reason: EnemySkillDamageDiagnostic) => void
 ): Hit {
-  const percentage = row.AttackProperty?.DamagePercentage;
-  const resolved = resolve(percentage);
+  const attack = row.AttackProperty;
+  const percentage = attack?.DamagePercentage;
+  const basis = damageScaling(row, resolve);
+  const scaling = basis === 'caster-max-hp' && !casterBound ? undefined : basis;
+  if (!scaling) diagnostic('damage-unsupported-formula');
+  const resolved = scaling ? resolve(percentage) : undefined;
   let value = resolved;
-  if (!resolved) {
+  if (scaling && resolved === undefined) {
     const opcode = percentage?.PostfixExpr?.OpCodes;
     diagnostic(
       opcode && !['AQAR', 'AQAAAAQR', 'AQAOEQ=='].includes(opcode)
         ? 'damage-unsupported-expression'
         : 'damage-unresolved-value'
     );
-  } else if (resolved.startsWith('-')) {
+  } else if (resolved !== undefined && compareDecimals(resolved, ZERO) < 0) {
     diagnostic('damage-negative-value');
     value = undefined;
   }
+  const hasSplit = !!attack && Object.hasOwn(attack, 'HitSplitRatio');
+  if (scaling && hasSplit) {
+    const split = resolve(attack.HitSplitRatio);
+    if (split === undefined || compareDecimals(split, ZERO) < 0) {
+      diagnostic('damage-unresolved-split');
+      value = undefined;
+    } else if (value !== undefined && !decimalEquals(split, ONE)) {
+      value = canonicalDecimal(multiplyDecimals([value, split]));
+    }
+  }
   let role = marker ?? damageTarget(row.TargetType);
   // Explicit whole-side sets and reviewed marks retain their meaning after retargeting.
-  if (degraded && !marker && role && !['all', 'enemy-side'].includes(role)) {
+  if (degraded && !marker && role && !['all', 'enemy-side', 'self'].includes(role)) {
     role = undefined;
     if (value) diagnostic('damage-target-degraded');
   } else if (!role && value) diagnostic('damage-target-unmapped');
-  return { role, value, product: percentage?.PostfixExpr?.OpCodes === 'AQAAAAQR' };
+  return {
+    role,
+    scaling,
+    value,
+    product: percentage?.PostfixExpr?.OpCodes === 'AQAAAAQR' || hasSplit,
+    settlement: attack
+      ? JSON.stringify([
+          attack.AttackType === 'Normal' ? undefined : attack.AttackType,
+          attack.FinalFormulaType,
+          attack.DamageType,
+          attack.DamageBehavior,
+          attack.IsNonlethal
+        ])
+      : undefined
+  };
 }
 
 /** Aggregate only direct, resolved hits with a trusted role in one local linear segment. */
-function localCandidates(
-  hits: readonly Hit[],
-  publish: (role: EnemySkillDamageTarget | undefined, value: DecimalString) => void
-): void {
-  const groups = new Map<Role | undefined, Hit[]>();
-  for (const hit of hits) groups.set(hit.role, [...(groups.get(hit.role) ?? []), hit]);
-  const left = groups.get('sweep-left') ?? [];
-  const right = groups.get('sweep-right') ?? [];
-  const center = groups.get('primary') ?? [];
+function localCandidates(hits: readonly Hit[], publish: Publish): void {
+  const groups = new Map<string, Hit[]>();
+  const unresolvedRoles = new Set(hits.filter(({ scaling }) => !scaling).map(({ role }) => role));
+  for (const hit of hits) {
+    if (!hit.scaling) continue;
+    const key = JSON.stringify([hit.role, hit.scaling, hit.settlement]);
+    groups.set(key, [...(groups.get(key) ?? []), hit]);
+  }
+  const left = hits.filter(({ role }) => role === 'sweep-left');
+  const right = hits.filter(({ role }) => role === 'sweep-right');
+  const center = hits.filter(({ role }) => role === 'primary');
   if (
     left.length === 1 &&
     right.length === 1 &&
     center.length === 1 &&
+    center[0].scaling &&
+    [...left, ...right].every(
+      (hit) => hit.scaling === center[0].scaling && hit.settlement === center[0].settlement
+    ) &&
     left[0].value &&
     right[0].value &&
     center[0].value &&
     decimalEquals(left[0].value, center[0].value) &&
     decimalEquals(right[0].value, center[0].value)
   ) {
-    publish('each-swept', center[0].value);
-    groups.delete('sweep-left');
-    groups.delete('sweep-right');
-    groups.delete('primary');
+    publish({ target: 'each-swept', scaling: center[0].scaling }, center[0].value);
+    for (const [key, [hit]] of groups)
+      if (hit.role === 'sweep-left' || hit.role === 'sweep-right' || hit.role === 'primary')
+        groups.delete(key);
   }
-  for (const [role, group] of groups) {
+  for (const group of groups.values()) {
+    const { role, scaling } = group[0];
+    if (!scaling) continue;
     const knownRole = role === 'sweep-left' || role === 'sweep-right' ? undefined : role;
-    if (knownRole && group.every((hit) => hit.value !== undefined)) {
+    const row: DamageRow = { ...(knownRole ? { target: knownRole } : {}), scaling };
+    if (knownRole && !unresolvedRoles.has(role) && group.every((hit) => hit.value !== undefined)) {
       const sum = addDecimals(group.map((hit) => hit.value!));
-      publish(knownRole, group.some((hit) => hit.product) ? canonicalDecimal(sum) : sum);
+      publish(row, group.some((hit) => hit.product) ? canonicalDecimal(sum) : sum);
     } else {
       // Unknown targets may denote different entities; unresolved siblings forbid a partial sum.
       for (const hit of group)
         if (hit.value !== undefined)
-          publish(knownRole, hit.product ? canonicalDecimal(hit.value) : hit.value);
+          publish(
+            knownRole ? { ...row, granularity: 'per-hit' } : row,
+            hit.product ? canonicalDecimal(hit.value) : hit.value
+          );
     }
   }
 }
@@ -151,17 +309,28 @@ export function collectEnemySkillDamage(
   skillId: string,
   resolve: (value: unknown) => DecimalString | undefined,
   onDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void
-): DamageRows {
-  const candidates = new Map<EnemySkillDamageTarget | undefined, DecimalString[]>();
+): EnemySkillDamage[] {
+  const candidates = new Map<string, { row: DamageRow; values: DecimalString[] }>();
   const reasons = new Set<EnemySkillDamageDiagnostic>();
   const diagnostic = (reason: EnemySkillDamageDiagnostic) => reasons.add(reason);
-  const publish = (role: EnemySkillDamageTarget | undefined, value: DecimalString) =>
-    candidates.set(role, [...(candidates.get(role) ?? []), value]);
-  const walk = (node: EnemyTaskNode, degraded: boolean, marker?: Marker, linear = false): void => {
+  const publish: Publish = (row, value) => {
+    const key = JSON.stringify([row.target, row.scaling, row.granularity]);
+    const found = candidates.get(key);
+    if (found) found.values.push(value);
+    else candidates.set(key, { row, values: [value] });
+  };
+  const walk = (
+    node: EnemyTaskNode,
+    degraded: boolean,
+    marker?: Marker,
+    linear = false,
+    retargetList = false,
+    casterBound = true
+  ): void => {
     const { row, children } = node;
     if (!row) {
       if (!linear) {
-        for (const [, child] of children) walk(child, degraded, marker);
+        for (const [, child] of children) walk(child, degraded, marker, false, false, casterBound);
         return;
       }
       let hits: Hit[] = [];
@@ -170,10 +339,21 @@ export function collectEnemySkillDamage(
         localCandidates(hits, publish);
         hits = [];
       };
-      for (const [, child] of children) {
+      for (const [index, [, child]] of children.entries()) {
         const row = child.row;
         if (row?.$type === DAMAGE_TASK) {
-          const hit = extractHit(row, resolve, targetDegraded, marker, diagnostic);
+          const hpRatio = retargetList
+            ? targetHpProduct(children[index - 1]?.[1].row, row, resolve)
+            : undefined;
+          if (hpRatio !== undefined) {
+            flush();
+            publish(
+              { target: 'selected', scaling: 'target-max-hp', granularity: 'per-hit' },
+              hpRatio
+            );
+            continue;
+          }
+          const hit = extractHit(row, resolve, targetDegraded, marker, casterBound, diagnostic);
           // An unmapped target must not bridge two trusted hits into one sum.
           if (!hit.role) {
             flush();
@@ -182,14 +362,17 @@ export function collectEnemySkillDamage(
           continue;
         }
         if (child.hasDamageBoundary) flush();
-        walk(child, targetDegraded, marker);
+        walk(child, targetDegraded, marker, false, false, casterBound);
         if (child.hasRetarget) targetDegraded = true;
       }
       flush();
       return;
     }
     if (row.$type === DAMAGE_TASK) {
-      localCandidates([extractHit(row, resolve, degraded, marker, diagnostic)], publish);
+      localCandidates(
+        [extractHit(row, resolve, degraded, marker, casterBound, diagnostic)],
+        publish
+      );
       return;
     }
     const nextMarker = reviewedMarker(skillId, row) ?? marker;
@@ -197,14 +380,20 @@ export function collectEnemySkillDamage(
     for (const [key, child] of children) {
       const callbackDegraded =
         !!row.Name && key !== 'OnStart' && !!childTask(node, 'OnStart')?.hasRetarget;
-      walk(child, nextDegraded || callbackDegraded, nextMarker, LINEAR_LISTS.has(key));
+      walk(
+        child,
+        nextDegraded || callbackDegraded,
+        nextMarker,
+        LINEAR_LISTS.has(key),
+        key === 'TaskList' && row.$type === 'RPG.GameCore.Retarget' && !!row.TargetType,
+        casterBound && !['Modifiers', 'GlobalModifiers', '_CallbackList'].includes(key)
+      );
     }
   };
   for (const ability of abilities) walk(ability, false);
   for (const reason of reasons) onDiagnostic?.(reason);
-  return [...candidates].map(([role, values]) => ({
-    ...(role ? { target: role } : {}),
-    multipliers: normalizeEnemySkillMultipliers(values),
-    scaling: 'attack'
+  return [...candidates.values()].map(({ row, values }) => ({
+    ...row,
+    multipliers: normalizeEnemySkillMultipliers(values)
   }));
 }
