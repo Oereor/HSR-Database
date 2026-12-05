@@ -29,7 +29,6 @@
     label: string;
     statusName?: string;
     readings: Reading[];
-    trailingUnit?: string;
   }
 
   const targetLabels = {
@@ -45,19 +44,15 @@
 
   function view(group: EnemySkillFactGroup): FactView {
     switch (group.kind) {
-      case 'damage': {
-        const [unitBefore, unitAfter] = m.enemy_skill_attack_ratio({ percent: SLOT }).split(SLOT);
+      case 'damage':
         return {
           label: m.enemy_skill_damage_multiplier(),
-          trailingUnit: unitAfter,
-          readings: group.facts.map(({ target, values }, index) => ({
+          readings: group.facts.map(({ target, values }) => ({
             target,
             qualifier: target && targetLabels[target](),
-            value: formatEnemySkillMultipliers(values),
-            unitBefore: index === 0 ? unitBefore : undefined
+            value: m.enemy_skill_attack_ratio({ percent: formatEnemySkillMultipliers(values) })
           }))
         };
-      }
       case 'hit-energy': {
         const first = group.facts[0];
         const label =
@@ -197,7 +192,7 @@
                     {presentation.label}
                   {/if}
                 </span>
-              {:else}
+              {:else if group.kind !== 'damage'}
                 <span class="skill-facts__separator" aria-hidden="true"
                   >{m.enemy_skill_fact_separator()}</span
                 >
@@ -205,10 +200,7 @@
               <span class="skill-facts__reading" data-fact-reading>
                 {#if before}<span data-fact-qualifier>{before}</span
                   >{/if}{reading.unitBefore}<strong>{reading.value}</strong
-                >{reading.unitAfter}{#if after}<span data-fact-qualifier>{after}</span
-                  >{/if}{index === presentation.readings.length - 1
-                  ? presentation.trailingUnit
-                  : ''}
+                >{reading.unitAfter}{#if after}<span data-fact-qualifier>{after}</span>{/if}
               </span>
             </span>
           {/each}

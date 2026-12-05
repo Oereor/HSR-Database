@@ -74,18 +74,22 @@ describe('enemy skill fact flow', () => {
       const [blast, candidates, hit, recovery, reduction, delay, advance] = facts(html);
       expect(textOf(blast)).toContain(
         m.enemy_skill_qualified_fact({
-          value: '130%',
+          value: m.enemy_skill_attack_ratio({ percent: '130%' }),
           qualifier: m.enemy_skill_target_primary()
         })
       );
       expect(textOf(blast)).toContain(
         m.enemy_skill_qualified_fact({
-          value: '100%',
+          value: m.enemy_skill_attack_ratio({ percent: '100%' }),
           qualifier: m.enemy_skill_target_adjacent()
         })
       );
-      expect(textOf(blast)).toContain(m.enemy_skill_attack_ratio({ percent: '' }).trim());
-      expect(textOf(blast)).toContain(m.enemy_skill_fact_separator());
+      expect(
+        [...blast.matchAll(/<strong\b[^>]*>([\s\S]*?)<\/strong>/g)].map(([, value]) =>
+          textOf(value)
+        )
+      ).toEqual(['130%', '100%'].map((percent) => m.enemy_skill_attack_ratio({ percent })));
+      expect(blast).not.toContain('skill-facts__separator');
       expect(candidates).not.toContain('data-damage-target');
       expect(candidates).not.toContain('data-fact-qualifier');
       expect(textOf(candidates)).toContain(

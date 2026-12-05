@@ -622,6 +622,15 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
       await expect(detail.locator('h4')).toHaveCount(1);
       await expect(detail.locator('h5')).toHaveCount(0);
       await expect(flow.locator('[data-enemy-skill-damage] [data-fact-part]')).toHaveCount(2);
+      for (const [target, percent] of [
+        ['primary', '900%'],
+        ['adjacent', '200%']
+      ]) {
+        const part = flow.locator(`[data-damage-target="${target}"]`);
+        await expect(part.locator('strong')).toContainText(new RegExp(`^${percent}\\s+\\S`));
+        await expect(part.locator('strong + [data-fact-qualifier]')).toBeVisible();
+        await expect(part.locator('.skill-facts__separator')).toHaveCount(0);
+      }
       await expect(primary.locator('[data-fact-qualifier]')).toBeVisible();
       const geometry = await flow.evaluate((element) => {
         const part = element.querySelector('[data-damage-target="primary"]')!;
