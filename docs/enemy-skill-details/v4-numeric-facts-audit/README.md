@@ -10,6 +10,8 @@
 
 [Phase 4 实施报告](phase4-implementation.md) 记录 Manifest 85 的资源事实、真实绑定证据和验收结果。
 
+[Phase 4.1 实施报告](phase4.1-implementation.md) 记录完整持续伤害、引爆倍率、展示归约与双语覆盖对照。
+
 调查使用四个并发席位。三个子代理分别负责 A 表达式、B Modifier、C/D 伤害和资源。主代理完成 E 行动与计数、F 架构与门槛、共享扫描、综合报告和倍率 UI 调整。
 
 | 可复现数据 | 用途 |

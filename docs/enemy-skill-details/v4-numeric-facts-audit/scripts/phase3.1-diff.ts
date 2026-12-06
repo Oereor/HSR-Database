@@ -81,7 +81,7 @@ for (const locale of ['en', 'zh-CN']) {
     ).length;
     counts.periodicBindings += Number(periodic.length > 0);
     counts.attackComponentBindings += Number(
-      periodic.some((tick) => tick.completeness === 'attack-component')
+      periodic.some((tick) => 'completeness' in tick && tick.completeness === 'attack-component')
     );
     counts.removedRawLimits += rawLimits;
     counts.hiddenDefaultLayers += defaults;
