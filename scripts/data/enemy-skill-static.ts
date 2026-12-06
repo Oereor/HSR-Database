@@ -15,6 +15,8 @@ import {
   type StaticValueReader
 } from './static-postfix.js';
 
+import { lookupEnemyModifier, modifierName, type ModifierLookup } from './enemy-skill-modifiers.js';
+
 type Raw = EnemyTaskRaw;
 type Branches = ReadonlyMap<Raw, boolean>;
 type Slot = { key: string; owner: 'ability' | 'caster'; value?: DecimalString };
@@ -86,7 +88,7 @@ export function analyzeEnemyStaticValues(
   base: StaticValueReader,
   options: {
     monsterId?: string;
-    modifiers?: ReadonlyMap<string, Raw>;
+    modifierLookup?: ModifierLookup;
     diagnostic?: (reason: StaticValueFailure['reason']) => void;
   } = {}
 ) {
@@ -145,15 +147,10 @@ export function analyzeEnemyStaticValues(
       operation &&
       /^(?:AddModifier|RemoveModifier|TriggerModifierCustomEvent)$/.test(operation)
     ) {
-      const name =
-        asTaskRecord(raw.ModifierName ?? raw.ModifierKey)?.Value ??
-        raw.ModifierName ??
-        raw.ModifierKey;
-      const modifier =
-        typeof name === 'string'
-          ? (ability.Modifiers?.[name] ?? options.modifiers?.get(name))
-          : undefined;
-      if (modifier) children.push(abilityTaskTree(modifier));
+      const name = modifierName(raw);
+      const binding = name && lookupEnemyModifier(options.modifierLookup, ability, name);
+      if (binding && 'definition' in binding)
+        children.push(abilityTaskTree(binding.definition.raw));
       else if (
         raw.TargetType === undefined ||
         ['Caster', 'AllDarkTeam', 'AllTeamMember'].includes(targetAlias(raw.TargetType) ?? '')
@@ -289,6 +286,18 @@ export function analyzeEnemyStaticValues(
           )
         );
         states = join(arms);
+      } else if (operation === 'RandomConfig') {
+        const alternatives = childTask(node, 'TaskList')?.children ?? [];
+        const outputs = alternatives.flatMap((child) =>
+          scan(
+            { children: [child], hasRetarget: false, hasDamageBoundary: false },
+            states,
+            retargeted,
+            ability,
+            depth + 1
+          )
+        );
+        states = outputs.length ? join(outputs) : states;
       } else if (WRITE.test(operation)) {
         states = states.map((state) => update(state, raw, retargeted));
       } else if (operation === 'Retarget' || /Loop/.test(operation)) {
@@ -320,7 +329,10 @@ export function analyzeEnemyStaticValues(
       scan(childTask(root, callback), [EMPTY], false, ability, 0);
   }
   for (const ability of abilities) includeAbility(ability);
-  return { resolve, statesAt, inState, includeAbility, choose };
+  function includeCallback(list: EnemyTaskNode, ability: Raw) {
+    scan(list, [EMPTY], false, ability, 0);
+  }
+  return { resolve, statesAt, inState, includeAbility, includeCallback, choose, decision };
 }
 
 export type EnemyStaticValues = ReturnType<typeof analyzeEnemyStaticValues>;

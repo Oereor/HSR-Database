@@ -1,3 +1,4 @@
+import { lookupEnemyModifier, modifierName, type ModifierLookup } from './enemy-skill-modifiers.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import type {
   EnemySkillEnergyChange,
@@ -82,7 +83,7 @@ interface EnergySource {
   target: unknown;
   base: unknown;
   abilities: ReadonlyMap<string, Raw>;
-  modifiers?: ReadonlyMap<string, Raw>;
+  modifierLookup?: ModifierLookup;
   resolve: (value: unknown, task?: Raw) => DecimalString | undefined;
   prepareAbility?: (ability: Raw) => void;
   choose?: (task: Raw) => boolean | undefined;
@@ -598,9 +599,18 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
       );
     }
     if (kind === 'AddModifier' || kind === 'TriggerModifierCustomEvent') {
-      const name = stringValue(row.ModifierName ?? row.ModifierKey);
-      const modifier = name && (ability.row?.Modifiers?.[name] ?? source.modifiers?.get(name));
-      if (modifier) inspectOpaque(abilityTaskTree(modifier), frame, 'callback');
+      const name = modifierName(row);
+      const binding =
+        name && ability.row && lookupEnemyModifier(source.modifierLookup, ability.row, name);
+      if (binding && 'definition' in binding) {
+        const definition = binding.definition.raw;
+        const events = kind === 'AddModifier' ? ['OnCreate', 'OnStack'] : ['OnCustomEvent'];
+        for (const callback of Array.isArray(definition._CallbackList)
+          ? definition._CallbackList
+          : [])
+          if (events.includes(callback.Event))
+            inspectOpaque(abilityTaskTree(callback), frame, 'callback');
+      }
     }
     if (row.AttackData_SPHitRatio !== undefined) hitReasons.add('damage-data-mutation');
     for (const [key, child] of task.children)

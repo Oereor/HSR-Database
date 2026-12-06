@@ -1,3 +1,4 @@
+import { ENEMY_COMMON_MODIFIER_PATHS } from './enemy-skill-modifiers.js';
 import { TRAINING_TABLE_NAMES } from './training-sources.js';
 import { characterLdSourceNames } from './character-sources.js';
 import { RATING_V2_TABLE_NAMES } from '../../src/lib/relic-score/v2/source-identity.js';
@@ -127,7 +128,8 @@ export const TURN_BASED_TEXT_MAP_PATHS = [
 export const TURN_BASED_CONFIG_PATHS = [
   'Config/ConfigCharacter/Monster/',
   'Config/ConfigAbility/Monster/',
-  'Config/ConfigAbility/BattleEvent/'
+  'Config/ConfigAbility/BattleEvent/',
+  ...ENEMY_COMMON_MODIFIER_PATHS
 ] as const;
 
 export const TURN_BASED_DEPLOYMENT_PATHS = [

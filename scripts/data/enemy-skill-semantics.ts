@@ -22,6 +22,7 @@ import {
   type EnemyTaskNode,
   type EnemyTaskRaw as Raw
 } from './enemy-skill-tasks.js';
+import type { ModifierLookup } from './enemy-skill-modifiers.js';
 export type { EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
 
 export type EnemySkillChanceDiagnostic =
@@ -42,7 +43,8 @@ interface SkillSemanticSource {
   targetAliasesByAbility?: ReadonlyMap<string, Raw>;
   hitEnergyBase?: unknown;
   executionAbilities?: ReadonlyMap<string, Raw>;
-  modifiers?: ReadonlyMap<string, Raw>;
+  modifierLookup?: ModifierLookup;
+  mountedAbilities?: ReadonlyMap<string, Raw>;
   onEnergyAudit?: (audit: EnemySkillEnergyAudit) => void;
   statusesByModifier: ReadonlyMap<string, string>;
   onStaticDiagnostic?: (reason: string) => void;
@@ -235,7 +237,7 @@ export function parseEnemySkillDetail(
     skillParamReader(source.params, floats),
     {
       monsterId: source.monsterId,
-      modifiers: source.modifiers,
+      modifierLookup: source.modifierLookup,
       diagnostic: source.onStaticDiagnostic
     }
   );
@@ -246,7 +248,7 @@ export function parseEnemySkillDetail(
     target: skill?.TargetInfo?.TargetType,
     base: source.hitEnergyBase,
     abilities: source.executionAbilities ?? abilitiesByName,
-    modifiers: source.modifiers,
+    modifierLookup: source.modifierLookup,
     prepareAbility: values.includeAbility,
     choose: values.choose,
     resolve
