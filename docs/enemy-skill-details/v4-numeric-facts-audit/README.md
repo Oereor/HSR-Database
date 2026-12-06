@@ -8,6 +8,8 @@
 4. [证据索引](evidence/evidence-index.tsv)、[代表案例](evidence/representative-cases.md) 与 [反例](evidence/counterexamples.md)
 5. [审计后的维护者裁决](maintainer-decisions.md)、[Phase 1 实施报告](phase1-implementation.md)、[Phase 2 实施报告](phase2-implementation.md)、[Phase 3 实施报告](phase3-implementation.md) 与 [Phase 3.1 实施报告](phase3.1-implementation.md)
 
+[Phase 4 实施报告](phase4-implementation.md) 记录 Manifest 85 的资源事实、真实绑定证据和验收结果。
+
 调查使用四个并发席位。三个子代理分别负责 A 表达式、B Modifier、C/D 伤害和资源。主代理完成 E 行动与计数、F 架构与门槛、共享扫描、综合报告和倍率 UI 调整。
 
 | 可复现数据 | 用途 |
