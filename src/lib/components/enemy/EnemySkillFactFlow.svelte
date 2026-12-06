@@ -16,6 +16,8 @@
     EnemySkillDamageTarget,
     EnemySkillDamageScaling,
     EnemySkillDetail,
+    EnemyResourceAmount,
+    EnemySkillResourceFact,
     EnemyStatusEffect,
     EnemyStatusProperty,
     EnemyStatusTarget
@@ -34,7 +36,7 @@
     timing?: 'initial' | 'subsequent';
     unitBefore?: string;
     unitAfter?: string;
-    scaling?: EnemySkillDamageScaling;
+    scaling?: EnemySkillDamageScaling | EnemyResourceAmount['scaling'];
     granularity?: 'per-hit';
     bounceCondition?: EnemySkillBounceCandidate['condition'];
   }
@@ -68,6 +70,162 @@
     'caster-max-hp': m.enemy_skill_caster_hp_ratio,
     'target-max-hp': m.enemy_skill_target_hp_ratio
   } satisfies Record<EnemySkillDamageScaling, (args: { percent: string }) => string>;
+
+  const resourceScalings = {
+    ...scalingLabels,
+    'target-current-hp': m.enemy_resource_current_hp,
+    'target-lost-hp': m.enemy_resource_lost_hp,
+    'caster-defence': m.enemy_resource_caster_defence,
+    'target-defence': m.enemy_resource_target_defence
+  };
+
+  function amountText(amount: EnemyResourceAmount): string {
+    if (!amount.scaling) return formatExactDecimal(amount.fixed);
+    const scaled = resourceScalings[amount.scaling]({
+      percent: formatEnemySkillPercent(amount.ratio)
+    });
+    if (amount.fixed === undefined) return scaled;
+    const subtract = amount.fixed.startsWith('-');
+    const fixed = formatExactDecimal(amount.fixed.replace(/^-/, '') as DecimalString);
+    return (subtract ? m.enemy_resource_compound_minus : m.enemy_resource_compound_plus)({
+      scaled,
+      fixed
+    });
+  }
+
+  function energyLabel(operation: 'recovery' | 'reduction' | 'set') {
+    return {
+      recovery: m.enemy_skill_energy_recovery,
+      reduction: m.enemy_skill_energy_reduction,
+      set: m.enemy_resource_energy_set
+    }[operation]();
+  }
+
+  const triggerLabels = {
+    'on-stack': m.enemy_resource_on_stack,
+    'on-expire': m.enemy_resource_on_expire,
+    'when-hit': m.enemy_resource_when_hit,
+    'per-turn': m.enemy_resource_per_turn
+  };
+  const protectionLabels = {
+    blocks: m.enemy_resource_blocks,
+    consumption: m.enemy_resource_consumption,
+    threshold: m.enemy_resource_threshold
+  };
+  const shieldLabels = {
+    initialize: m.enemy_resource_shield_initialize,
+    increase: m.enemy_resource_shield_increase,
+    reduce: m.enemy_resource_shield_reduce,
+    set: m.enemy_resource_shield_set,
+    'set-max': m.enemy_resource_shield_set_max
+  };
+  const toughnessLabels = {
+    reduce: m.enemy_resource_toughness_reduce,
+    restore: m.enemy_resource_toughness_restore,
+    set: m.enemy_resource_toughness_set
+  };
+  const skillPointLabels = {
+    recovery: m.enemy_resource_skill_points_recovery,
+    reduction: m.enemy_resource_skill_points_reduction,
+    set: m.enemy_resource_skill_points_set,
+    'increase-max': m.enemy_resource_skill_points_increase_max,
+    'reduce-max': m.enemy_resource_skill_points_reduce_max,
+    'set-max': m.enemy_resource_skill_points_set_max
+  };
+
+  function joinQualifier(left: string | undefined, right: string): string {
+    return left ? m.enemy_skill_bounce_qualifier_pair({ left, right }) : right;
+  }
+
+  function resourcePresentation(fact: EnemySkillResourceFact, status?: EnemyStatusEffect) {
+    let qualifier: string | undefined =
+      status?.target === fact.target || fact.kind === 'skill-points'
+        ? undefined
+        : targetLabels[fact.target]();
+    if (fact.condition && JSON.stringify(fact.condition) !== JSON.stringify(status?.condition))
+      qualifier = joinQualifier(qualifier, m.enemy_skill_bounce_conditional());
+    if (
+      fact.trigger &&
+      fact.trigger !== 'on-apply' &&
+      !(fact.kind === 'healing' && fact.trigger === 'per-turn') &&
+      fact.kind !== 'protection'
+    )
+      qualifier = joinQualifier(qualifier, triggerLabels[fact.trigger]());
+    let label: string;
+    let value: string;
+    switch (fact.kind) {
+      case 'toughness':
+        label = toughnessLabels[fact.operation]();
+        value =
+          fact.unit === 'points'
+            ? formatExactDecimal(fact.value)
+            : (fact.unit === 'max-toughness-ratio'
+                ? m.enemy_resource_toughness_max_ratio
+                : m.enemy_resource_toughness_current_ratio)({
+                percent: formatEnemySkillPercent(fact.value)
+              });
+        break;
+      case 'shield':
+        label = shieldLabels[fact.operation]();
+        value = amountText(fact.amount);
+        break;
+      case 'hp':
+        label = fact.operation === 'set' ? m.enemy_resource_hp_set() : m.enemy_resource_hp_lose();
+        value = amountText(fact.amount);
+        if (fact.floor !== undefined)
+          qualifier = joinQualifier(
+            qualifier,
+            m.enemy_resource_hp_floor({ value: formatExactDecimal(fact.floor) })
+          );
+        if (fact.consumesShield)
+          qualifier = joinQualifier(qualifier, m.enemy_resource_consumes_shield());
+        break;
+      case 'healing':
+        label =
+          fact.trigger === 'per-turn'
+            ? fact.perLayer
+              ? m.enemy_resource_healing_per_layer()
+              : m.enemy_resource_healing_per_turn()
+            : m.enemy_skill_healing();
+        value = amountText(fact.amount);
+        break;
+      case 'energy':
+        label = energyLabel(fact.operation);
+        value =
+          fact.unit === 'points'
+            ? formatExactDecimal(fact.value)
+            : m.enemy_skill_energy_max_ratio({ percent: formatEnemySkillPercent(fact.value) });
+        break;
+      case 'skill-points':
+        label = skillPointLabels[fact.operation]();
+        value = formatExactDecimal(fact.value);
+        break;
+      case 'protection':
+        label = protectionLabels[fact.operation]();
+        value = String(fact.count);
+        break;
+      case 'triggered-damage':
+        label = m.enemy_skill_damage_multiplier();
+        value = scalingLabels[fact.scaling]({ percent: formatEnemySkillPercent(fact.ratio) });
+        break;
+      case 'shared-damage':
+        label = m.enemy_resource_shared_damage();
+        value = scalingLabels.attack({ percent: formatEnemySkillPercent(fact.totalRatio) });
+        qualifier = joinQualifier(qualifier, m.enemy_resource_share_per_target());
+        break;
+      case 'damage-transfer':
+        label = m.enemy_resource_damage_transfer();
+        value = formatEnemySkillPercent(fact.ratio);
+        qualifier = joinQualifier(
+          qualifier,
+          m.enemy_resource_transfer_recipient({ target: targetLabels[fact.recipient]() })
+        );
+        break;
+    }
+    const scaling =
+      'amount' in fact ? fact.amount.scaling : 'scaling' in fact ? fact.scaling : undefined;
+    return { label, value, target: fact.target, qualifier, scaling };
+  }
 
   const bounceConditions = {
     standard: m.enemy_skill_bounce_standard,
@@ -211,6 +369,11 @@
       readings: [
         ...readings,
         ...periodic,
+        ...(effect.resources ?? []).map((fact) => ({
+          ...resourcePresentation(fact, effect),
+          kind: fact.kind,
+          resource: fact
+        })),
         ...(effect.baseChance === undefined
           ? []
           : [
@@ -346,10 +509,7 @@
           ? m.enemy_skill_energy_max_ratio({ percent: SLOT }).split(SLOT)
           : [];
         return {
-          label:
-            group.operation === 'recovery'
-              ? m.enemy_skill_energy_recovery()
-              : m.enemy_skill_energy_reduction(),
+          label: energyLabel(group.operation),
           readings: [
             {
               target: group.target,
@@ -383,27 +543,35 @@
       case 'healing': {
         const candidates = new Map<
           string,
-          { fact: (typeof group.facts)[number]; values: string[] }
+          { fact: (typeof group.facts)[number]; ratios: DecimalString[] }
         >();
         for (const fact of group.facts) {
-          const key = JSON.stringify([fact.target, fact.scaling, fact.conditional]);
+          const key = JSON.stringify([fact.target, fact.scaling, fact.conditional, fact.fixed]);
           const existing = candidates.get(key);
-          if (existing) existing.values.push(fact.ratio);
-          else candidates.set(key, { fact, values: [fact.ratio] });
+          if (existing && fact.ratio !== undefined) existing.ratios.push(fact.ratio);
+          else candidates.set(key, { fact, ratios: fact.ratio === undefined ? [] : [fact.ratio] });
         }
         return {
           label: m.enemy_skill_healing(),
-          readings: [...candidates.values()].map(
-            ({ fact: { target, scaling, conditional }, values }) => ({
+          readings: [...candidates.values()].map(({ fact, ratios }) => {
+            const { target, scaling, conditional } = fact;
+            return {
               target,
               scaling,
               qualifier: conditional
                 ? m.enemy_skill_conditional_target({ target: targetLabels[target]() })
                 : targetLabels[target](),
-              value: scalingLabels[scaling]({ percent: formatEnemySkillMultipliers(values) })
-            })
-          )
+              value:
+                scaling && ratios.length > 1
+                  ? resourceScalings[scaling]({ percent: formatEnemySkillMultipliers(ratios) })
+                  : amountText(fact)
+            };
+          })
         };
+      }
+      case 'resource': {
+        const { label, ...reading } = resourcePresentation(group.fact);
+        return { label, readings: [reading] };
       }
     }
   }
@@ -436,6 +604,12 @@
               <span
                 class="skill-facts__part"
                 data-status-fact={reading.kind}
+                data-resource-kind={'resource' in reading ? reading.resource.kind : undefined}
+                data-resource-target={'resource' in reading ? reading.resource.target : undefined}
+                data-resource-trigger={'resource' in reading ? reading.resource.trigger : undefined}
+                data-resource-condition={'resource' in reading
+                  ? reading.resource.condition?.kind
+                  : undefined}
                 data-status-property={'property' in reading ? reading.property : undefined}
                 data-status-completeness={'completeness' in reading
                   ? reading.completeness
@@ -445,6 +619,9 @@
               >
                 <span class="skill-facts__label" data-fact-label>{reading.label}</span>
                 <strong data-fact-reading>{reading.value}</strong>
+                {#if 'qualifier' in reading && reading.qualifier}
+                  <span data-fact-qualifier>{reading.qualifier}</span>
+                {/if}
               </span>
             {/each}
           </li>
@@ -453,6 +630,14 @@
           <li
             class="skill-facts__group"
             data-enemy-fact={group.kind}
+            data-resource-kind={group.kind === 'resource' ? group.fact.kind : undefined}
+            data-resource-target={group.kind === 'resource' ? group.fact.target : undefined}
+            data-resource-condition={group.kind === 'resource'
+              ? group.fact.condition?.kind
+              : undefined}
+            data-resource-operation={group.kind === 'resource' && 'operation' in group.fact
+              ? group.fact.operation
+              : undefined}
             data-enemy-skill-damage={group.kind === 'damage' ? '' : undefined}
             data-enemy-skill-hit-energy={group.kind === 'hit-energy'
               ? group.facts[0].granularity

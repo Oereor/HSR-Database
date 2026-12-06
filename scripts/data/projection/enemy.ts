@@ -297,6 +297,7 @@ function projectSkillDetail(
       : {}),
     ...(detail.actionShifts ? { actionShifts: detail.actionShifts } : {}),
     ...(detail.healing ? { healing: detail.healing } : {}),
+    ...(detail.resources ? { resources: detail.resources } : {}),
     ...(detail.bounce ? { bounce: detail.bounce } : {}),
     ...(detail.statusEffects
       ? {

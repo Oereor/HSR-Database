@@ -72,6 +72,9 @@ const effectTargets = new Set([
   'selected-enemies'
 ]);
 const hpScaling = new Set(['caster-max-hp', 'target-max-hp']);
+const healingScaling = new Set([...hpScaling, 'target-lost-hp']);
+const shieldScaling = new Set([...hpScaling, 'caster-defence', 'target-defence']);
+const hpResourceScaling = new Set([...hpScaling, 'target-current-hp']);
 
 function containsRawSkillField(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsRawSkillField);
@@ -152,19 +155,143 @@ function isActionShifts(value: unknown): boolean {
   );
 }
 
+function isMagnitude(amount: unknown, scaling: ReadonlySet<string>, allowZero = false): boolean {
+  if (!isRecord(amount)) return false;
+  if (amount.scaling === undefined)
+    return (
+      exactFields(amount, ['fixed']) &&
+      (positiveDecimal(amount.fixed) || (allowZero && amount.fixed === ZERO))
+    );
+  return (
+    optionalFields(amount, ['scaling', 'ratio'], ['fixed']) &&
+    typeof amount.scaling === 'string' &&
+    scaling.has(amount.scaling) &&
+    positiveDecimal(amount.ratio) &&
+    (amount.fixed === undefined || isDecimal(amount.fixed))
+  );
+}
+
 function isHealing(value: unknown): boolean {
   return isDistinctNumericRows(
     value,
-    (row) =>
-      optionalFields(row, ['target', 'scaling', 'ratio'], ['conditional']) &&
-      typeof row.target === 'string' &&
-      effectTargets.has(row.target) &&
-      typeof row.scaling === 'string' &&
-      hpScaling.has(row.scaling) &&
-      positiveDecimal(row.ratio) &&
-      (row.conditional === undefined || row.conditional === true),
-    ({ target, scaling, ratio, conditional }) => [target, scaling, ratio, conditional]
+    ({ target, conditional, ...amount }) =>
+      typeof target === 'string' &&
+      effectTargets.has(target) &&
+      (conditional === undefined || conditional === true) &&
+      isMagnitude(amount, healingScaling),
+    ({ target, scaling, ratio, fixed, conditional }) => [target, scaling, ratio, fixed, conditional]
   );
+}
+
+function atMostOne(value: unknown) {
+  return isDecimal(value) && /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value);
+}
+
+function isEnergyAmount(row: Record<string, unknown>) {
+  return (
+    (row.unit === 'points' || row.unit === 'max-energy-ratio') &&
+    (row.kind === 'set'
+      ? (row.value === ZERO || positiveDecimal(row.value)) &&
+        (row.unit === 'points' || atMostOne(row.value))
+      : (row.kind === 'recovery' || row.kind === 'reduction') && positiveDecimal(row.value))
+  );
+}
+
+function isResources(value: unknown): boolean {
+  if (!Array.isArray(value) || !value.length || !unique(value.map((item) => JSON.stringify(item))))
+    return false;
+  return value.every((row) => {
+    if (!isRecord(row)) return false;
+    const { kind, target, trigger, condition, ...data } = row;
+    if (
+      !isStatusTarget(target) ||
+      (trigger !== undefined &&
+        !['on-apply', 'on-stack', 'per-turn', 'on-expire', 'when-hit'].includes(String(trigger))) ||
+      (condition !== undefined && !isStatusCondition(condition))
+    )
+      return false;
+    const { operation } = data;
+    switch (kind) {
+      case 'toughness':
+        return (
+          exactFields(data, ['operation', 'value', 'unit']) &&
+          ['reduce', 'restore', 'set'].includes(String(operation)) &&
+          ['points', 'max-toughness-ratio', 'current-toughness-ratio'].includes(
+            String(data.unit)
+          ) &&
+          (positiveDecimal(data.value) || (operation === 'set' && data.value === ZERO)) &&
+          (data.unit === 'points' || atMostOne(data.value))
+        );
+      case 'shield':
+        return (
+          exactFields(data, ['operation', 'amount']) &&
+          ['initialize', 'increase', 'reduce', 'set', 'set-max'].includes(String(operation)) &&
+          isMagnitude(data.amount, shieldScaling, operation === 'set' || operation === 'set-max')
+        );
+      case 'hp':
+        return (
+          (operation === 'lose' || operation === 'set') &&
+          optionalFields(
+            data,
+            ['operation', 'amount'],
+            operation === 'lose' ? ['floor', 'consumesShield'] : []
+          ) &&
+          isMagnitude(data.amount, hpResourceScaling) &&
+          (data.floor === undefined || positiveDecimal(data.floor)) &&
+          (data.consumesShield === undefined || data.consumesShield === true)
+        );
+      case 'healing':
+        return (
+          optionalFields(data, ['amount'], ['perLayer']) &&
+          (data.perLayer === undefined || (data.perLayer === true && trigger === 'per-turn')) &&
+          isMagnitude(data.amount, healingScaling)
+        );
+      case 'energy':
+        return (
+          exactFields(data, ['operation', 'value', 'unit']) &&
+          isEnergyAmount({ kind: operation, value: data.value, unit: data.unit })
+        );
+      case 'skill-points':
+        return (
+          target === 'player-team' &&
+          exactFields(data, ['operation', 'value']) &&
+          ['recovery', 'reduction', 'set', 'increase-max', 'reduce-max', 'set-max'].includes(
+            String(operation)
+          ) &&
+          typeof data.value === 'string' &&
+          /^(?:0|[1-9]\d*)$/.test(data.value) &&
+          (data.value !== ZERO || operation === 'set' || operation === 'set-max')
+        );
+      case 'protection':
+        return (
+          exactFields(data, ['operation', 'count']) &&
+          ['blocks', 'consumption', 'threshold'].includes(String(operation)) &&
+          (isPositiveInteger(data.count) || (operation === 'threshold' && data.count === 0))
+        );
+      case 'triggered-damage':
+        return (
+          exactFields(data, ['ratio', 'scaling']) &&
+          trigger === 'when-hit' &&
+          (data.scaling === 'attack' ||
+            (typeof data.scaling === 'string' && hpScaling.has(data.scaling))) &&
+          positiveDecimal(data.ratio)
+        );
+      case 'shared-damage':
+        return (
+          exactFields(data, ['totalRatio']) && target === 'all' && positiveDecimal(data.totalRatio)
+        );
+      case 'damage-transfer':
+        return (
+          exactFields(data, ['ratio', 'recipient']) &&
+          trigger === 'when-hit' &&
+          positiveDecimal(data.ratio) &&
+          atMostOne(data.ratio) &&
+          isStatusTarget(data.recipient)
+        );
+      default:
+        return false;
+    }
+  });
 }
 
 function recordKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -225,6 +352,7 @@ function isStatusEffects(value: unknown): boolean {
         'properties',
         'duration',
         'periodicDamage',
+        'resources',
         'layers'
       ]) ||
       typeof effect.key !== 'string' ||
@@ -244,7 +372,12 @@ function isStatusEffects(value: unknown): boolean {
         (typeof effect.alternative !== 'string' || !/^r[1-9]\d*$/.test(effect.alternative))) ||
       (effect.baseChance !== undefined &&
         (!isDecimal(effect.baseChance) || effect.baseChance.startsWith('-'))) ||
-      (!effect.properties && !effect.duration && !effect.periodicDamage && !effect.layers)
+      (effect.resources !== undefined && !isResources(effect.resources)) ||
+      (!effect.properties &&
+        !effect.duration &&
+        !effect.periodicDamage &&
+        !effect.resources &&
+        !effect.layers)
     )
       return false;
     groups.push(effect.key);
@@ -398,10 +531,10 @@ function isEnergyChanges(value: unknown): boolean {
     !!value.length &&
     value.every(
       (change) =>
-        isEnergyValue(change, ['kind', 'target', 'unit', 'value']) &&
-        (change.kind === 'recovery' || change.kind === 'reduction') &&
-        (change.unit === 'points' || change.unit === 'max-energy-ratio') &&
-        change.target !== 'each-swept'
+        isRecord(change) &&
+        exactFields(change, ['kind', 'target', 'unit', 'value']) &&
+        (change.target === 'primary' || change.target === 'adjacent' || change.target === 'all') &&
+        isEnergyAmount(change)
     )
   );
 }
@@ -494,6 +627,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       'damage' in skill ||
       'actionShifts' in skill ||
       'healing' in skill ||
+      'resources' in skill ||
       'bounce' in skill ||
       'statusEffects' in skill ||
       containsRawSkillField(skill)
@@ -564,6 +698,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
         'damage' in binding ||
         'actionShifts' in binding ||
         'healing' in binding ||
+        'resources' in binding ||
         'bounce' in binding ||
         containsRawSkillField(binding)
       )
@@ -577,6 +712,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
           (detail.damage !== undefined && !isDamage(detail.damage)) ||
           (detail.actionShifts !== undefined && !isActionShifts(detail.actionShifts)) ||
           (detail.healing !== undefined && !isHealing(detail.healing)) ||
+          (detail.resources !== undefined && !isResources(detail.resources)) ||
           (detail.bounce !== undefined && !isBounce(detail.bounce)) ||
           (detail.statusEffects !== undefined && !isStatusEffects(detail.statusEffects)))
       )

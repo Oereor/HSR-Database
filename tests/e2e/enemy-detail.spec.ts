@@ -677,6 +677,53 @@ test('弹射事实随具体 Monster 和技能阶段更新', async ({ page }, tes
   );
 });
 
+test('资源事实保留状态、条件和实际受影响目标', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'mobile-chromium';
+  const prefix = mobile ? '/en' : '';
+  await page.setViewportSize({ width: mobile ? 320 : 390, height: 900 });
+  await page.goto(prefix + '/enemies/3021042/');
+  await page.locator('[data-enemy-skill-option="302104201"]').click();
+  const shields = page.locator('[data-resource-kind="shield"][data-resource-target="self"]');
+  await expect(shields).toHaveCount(2);
+  await expect(shields.locator('strong')).toHaveText([/^25%/, /^15%/]);
+  await expect(
+    page.locator('[data-status-condition="has-status"] [data-fact-qualifier]')
+  ).toHaveCount(2);
+  const overflow = () =>
+    page.locator('[data-enemy-fact-flow]').evaluate((node) => node.scrollWidth - node.clientWidth);
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  await page.locator('[data-enemy-skill-option="302104202"]').click();
+  await expect(shields).toHaveCount(0);
+
+  await page.goto(prefix + '/enemies/4064012/');
+  const listener = page.locator('[data-enemy-skill-option="406401210"]');
+  await listener.click();
+  const toughness = page.locator(
+    '[data-resource-kind="toughness"][data-resource-trigger="when-hit"]'
+  );
+  await expect(toughness).toHaveCount(2);
+  await expect(toughness.locator('strong')).toHaveText(['15', '15']);
+  await expect(toughness.nth(1)).toHaveAttribute('data-resource-target', 'summons');
+  await expect(
+    page.locator('[data-resource-kind="triggered-damage"][data-resource-target="summons"] strong')
+  ).toContainText('0.5%');
+  await selectMonster(page, '406401201');
+  await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
+  await listener.click();
+  await expect(toughness).toHaveCount(2);
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  await page.locator('[data-enemy-skill-option="406401211"]').click();
+  await expect(toughness).toHaveCount(0);
+
+  await page.goto(prefix + '/enemies/8012200/');
+  await page.locator('[data-enemy-skill-option="801220002"]').click();
+  const healing = page.locator('[data-status-id="280150203"] [data-resource-kind="healing"]');
+  await expect(healing).toHaveCount(1);
+  await expect(healing).toHaveAttribute('data-resource-trigger', 'per-turn');
+  await expect(healing.locator('strong')).toContainText('50%');
+  expect(await overflow()).toBeLessThanOrEqual(1);
+});
+
 test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
   test.setTimeout(60_000);
   for (const prefix of ['', '/en']) {

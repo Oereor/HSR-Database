@@ -292,6 +292,80 @@ describe('enemy skill fact flow', () => {
     );
   });
 
+  it('renders full healing formulas and keeps status resources attached to their owners', () => {
+    const html = renderSkill({
+      ...skill,
+      detail: {
+        healing: [
+          {
+            target: 'self',
+            scaling: 'caster-max-hp',
+            ratio: parseDecimal('0.2'),
+            fixed: parseDecimal('500')
+          }
+        ],
+        energyChanges: [
+          { kind: 'set', target: 'primary', unit: 'points', value: parseDecimal('0') }
+        ],
+        statusEffects: [
+          {
+            key: 's1',
+            target: 'self',
+            duration: { turns: 2 },
+            layers: { max: 1 },
+            resources: [
+              {
+                target: 'self',
+                kind: 'healing',
+                trigger: 'per-turn',
+                amount: { fixed: parseDecimal('75') }
+              }
+            ]
+          }
+        ]
+      }
+    });
+    const rendered = facts(html);
+    expect(rendered).toHaveLength(3);
+    expect(rendered.find((row) => row.includes('data-enemy-skill-energy-change="set"'))).toContain(
+      '>0</strong>'
+    );
+    const healing = rendered.find((row) => row.includes('data-enemy-fact="healing"'))!;
+    expect(textOf(healing)).toMatch(/20%.*500/);
+    expect(healing.match(/data-fact-part/g)).toHaveLength(1);
+    const status = rendered.find((row) => row.includes('data-status-effect="s1"'))!;
+    expect(status).toContain('data-resource-trigger="per-turn"');
+    expect(status).toContain('data-status-fact="duration"');
+    expect(status).not.toContain('data-status-fact="max"');
+  });
+
+  it('renders identical periodic readings for the same localized status once', () => {
+    const tick = {
+      statusId: '280150203',
+      target: 'self',
+      condition: { kind: 'conditional' },
+      resources: [
+        {
+          target: 'self',
+          kind: 'healing',
+          trigger: 'per-turn',
+          amount: { fixed: parseDecimal('75') }
+        }
+      ]
+    } as const;
+    const html = renderSkill({
+      ...skill,
+      detail: {
+        statusEffects: [
+          { ...tick, key: 's1', resources: [...tick.resources] },
+          { ...tick, key: 's2', resources: [...tick.resources] }
+        ]
+      }
+    });
+    expect(facts(html)).toHaveLength(1);
+    expect(html).toContain('data-resource-trigger="per-turn"');
+  });
+
   it.each([
     undefined,
     { damage: [], applications: [], actionShifts: [] },

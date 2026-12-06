@@ -1,3 +1,4 @@
+import type { ResourceAudit } from './enemy-skill-resources.js';
 import { access, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
@@ -10,7 +11,7 @@ import {
   type ModifierResource
 } from './enemy-skill-modifiers.js';
 import { decimalEquals } from './decimal.js';
-import { effectiveSkillParams } from './enemy-skill-params.js';
+import { effectiveSkillParams, skillDecimal } from './enemy-skill-params.js';
 import {
   parseEnemySkillDetail,
   type EnemySkillDamageDiagnostic,
@@ -77,7 +78,8 @@ export async function buildEnemySkillDetails(
     reason: EnemySkillChanceDiagnostic
   ) => void,
   onEnergyAudit?: (monsterId: string, skillId: string, audit: EnemySkillEnergyAudit) => void,
-  onStaticDiagnostic?: (monsterId: string, skillId: string, reason: string) => void
+  onStaticDiagnostic?: (monsterId: string, skillId: string, reason: string) => void,
+  onResourceAudit?: (monsterId: string, skillId: string, ...args: Parameters<ResourceAudit>) => void
 ): Promise<Map<string, Map<string, EnemySkillDetailDomain>>> {
   const templates = tables.MonsterTemplateConfig ?? [];
   const monsters = tables.MonsterConfig ?? [];
@@ -130,7 +132,6 @@ export async function buildEnemySkillDetails(
       if ((file.AbilityList ?? []).some((row: Raw) => referenced.has(row.Name)))
         abilityFiles.push({ file: candidate, config: file });
     }
-    if (!abilityFiles.length) continue;
     const abilitiesByName = new Map<string, Raw>();
     const targetAliasesByAbility = new Map<string, Raw>();
     for (const { config: file } of abilityFiles) {
@@ -162,6 +163,7 @@ export async function buildEnemySkillDetails(
       if (!mounted.has(file)) mounted.set(file, { file, config });
       imported.set(name, row);
     }
+    if (!mounted.size) continue;
     const resources = [...mounted.values()];
     // Camera definitions are in the same sparse source directory. Their actual
     // task bodies let the execution reader distinguish them from missing calls.
@@ -206,6 +208,10 @@ export async function buildEnemySkillDetails(
         if (!triggerKey) continue;
         const detail = parseEnemySkillDetail({
           monsterId,
+          stanceBase: skillDecimal(template.StanceBase),
+          onResourceAudit: onResourceAudit
+            ? (op, outcome) => onResourceAudit(monsterId, skillId, op, outcome)
+            : undefined,
           skillId,
           triggerKey,
           params,

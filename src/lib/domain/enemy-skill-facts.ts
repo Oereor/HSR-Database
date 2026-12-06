@@ -11,6 +11,7 @@ import type {
   EnemySkillHitEnergy,
   EnemySkillEffectTarget,
   EnemySkillHealing,
+  EnemySkillResourceFact,
   EnemyStatusEffect
 } from './types';
 
@@ -80,6 +81,7 @@ export type EnemySkillFact =
   | EnergyFact
   | ActionFact
   | HealingFact
+  | { kind: 'resource'; fact: EnemySkillResourceFact }
   | BounceDamageFact
   | BounceCountFact
   | StatusEffectFact;
@@ -91,6 +93,7 @@ export type EnemySkillFactGroup =
   | EnergyFact
   | { kind: 'action-shift'; direction: ActionFact['direction']; facts: readonly ActionFact[] }
   | { kind: 'healing'; facts: readonly HealingFact[] }
+  | { kind: 'resource'; fact: EnemySkillResourceFact }
   | { kind: 'bounce-damage'; facts: readonly BounceDamageFact[] }
   | { kind: 'bounce-count'; facts: readonly BounceCountFact[] }
   | StatusEffectFact;
@@ -170,7 +173,8 @@ function statusFacts(effects: readonly EnemyStatusEffect[]): StatusEffectFact[] 
     return effect.baseChance !== undefined ||
       effect.duration ||
       effect.properties?.length ||
-      effect.periodicDamage?.length
+      effect.periodicDamage?.length ||
+      effect.resources?.length
       ? [effect]
       : [];
   });
@@ -180,28 +184,52 @@ function statusFacts(effects: readonly EnemyStatusEffect[]): StatusEffectFact[] 
       effect.duration,
       effect.properties,
       effect.periodicDamage,
+      effect.resources,
       effect.layers
     ]);
-  return visible.map((effect) => ({
-    kind: 'status-effect',
-    effect,
-    showConditionName:
-      effect.condition?.kind === 'has-status' &&
-      !!effect.conditionName &&
-      visible.some(
-        (other) =>
-          other !== effect &&
-          other.target === effect.target &&
-          other.statusId === effect.statusId &&
-          other.kind === effect.kind &&
-          (effect.statusId !== undefined ||
-            effect.kind !== undefined ||
-            (effect.alternative !== undefined && effect.alternative === other.alternative)) &&
-          other.condition?.kind === 'has-status' &&
-          JSON.stringify(other.condition) !== JSON.stringify(effect.condition) &&
-          values(other) !== values(effect)
-      )
-  }));
+  const displayed = new Set<string>();
+  return visible
+    .filter((effect) => {
+      if (!effect.statusId || !effect.resources?.length) return true;
+      const key = JSON.stringify([
+        effect.statusId,
+        effect.kind,
+        effect.target,
+        effect.selectionLimit,
+        effect.condition,
+        effect.alternative,
+        values(effect)
+      ]);
+      if (displayed.has(key)) return false;
+      displayed.add(key);
+      return true;
+    })
+    .map((effect) => ({
+      kind: 'status-effect',
+      effect,
+      showConditionName:
+        effect.condition?.kind === 'has-status' &&
+        !!effect.conditionName &&
+        visible.some(
+          (other) =>
+            other !== effect &&
+            other.target === effect.target &&
+            other.statusId === effect.statusId &&
+            other.kind === effect.kind &&
+            (effect.statusId !== undefined ||
+              effect.kind !== undefined ||
+              (effect.resources?.some((fact) =>
+                other.resources?.some(
+                  (peer) => fact.kind === peer.kind && fact.target === peer.target
+                )
+              ) ??
+                false) ||
+              (effect.alternative !== undefined && effect.alternative === other.alternative)) &&
+            other.condition?.kind === 'has-status' &&
+            JSON.stringify(other.condition) !== JSON.stringify(effect.condition) &&
+            values(other) !== values(effect)
+        )
+    }));
 }
 
 export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemySkillFact[] {
@@ -225,6 +253,7 @@ export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemyS
     })),
     ...chanceFacts(detail.applications ?? []),
     ...statusFacts(detail.statusEffects ?? []),
+    ...(detail.resources ?? []).map((fact): EnemySkillFact => ({ kind: 'resource', fact })),
     ...(detail.actionShifts ?? []).map(({ kind, ratio, target }): ActionFact => ({
       kind: 'action-shift',
       direction: kind,

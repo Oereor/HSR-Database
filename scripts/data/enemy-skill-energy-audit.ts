@@ -40,6 +40,7 @@ export function enemySkillNumericValues(detail?: EnemySkillDetail | EnemySkillDe
     })),
     actionShifts: detail?.actionShifts,
     healing: detail?.healing,
+    resources: detail?.resources,
     bounce: detail?.bounce,
     statusEffects: detail?.statusEffects?.map((effect) => {
       const numeric = { ...effect } as import('../../src/lib/domain/types.js').EnemyStatusEffect;

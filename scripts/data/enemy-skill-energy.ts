@@ -168,26 +168,28 @@ const increments = [
   ['FixedAddMaxSPRatio', 'max-energy-ratio']
 ] as const;
 
-function isSetting(row: Raw, reasons: Set<ChangeReason>): boolean {
-  const points = row.ModifyFunction === 'Set' || row.SetValue !== undefined;
-  const ratio = row.SetMaxSPRatio !== undefined;
-  if (points) reasons.add('set-points');
-  if (ratio) reasons.add('set-max-energy-ratio');
-  return points || ratio;
-}
+const settings = [
+  ['SetValue', 'points'],
+  ['SetMaxSPRatio', 'max-energy-ratio']
+] as const;
 
-function normalizedChange(
+export function normalizedEnergyChange(
   row: Raw,
   target: EnemySkillEnergyTarget,
   resolve: EnergySource['resolve'],
-  reasons: Set<ChangeReason>
+  reasons: Set<ChangeReason> = new Set()
 ): EnemySkillEnergyChange[] {
   const legacy = row.$type === TYPE_PREFIX + 'ModifySP';
-  const fields = increments.filter(([key]) => row[key] !== undefined);
+  const fields = [...increments, ...settings].filter(([key]) => row[key] !== undefined);
+  const setting = legacy
+    ? row.ModifyFunction === 'Set'
+    : settings.some(([key]) => row[key] !== undefined);
   if (
     row.AddRatio !== undefined ||
     row.FixedAddRatio !== undefined ||
-    (legacy ? row.ModifyFunction !== 'Add' : fields.length !== 1)
+    (legacy
+      ? fields.length !== 0 || (!setting && row.ModifyFunction !== 'Add')
+      : fields.length !== 1)
   ) {
     reasons.add('unsupported-operation');
     return [];
@@ -201,6 +203,13 @@ function normalizedChange(
     return [];
   }
   const sign = compareDecimals(amount, ZERO);
+  if (setting) {
+    if (sign < 0 || (unit === 'max-energy-ratio' && compareDecimals(amount, ONE) > 0)) {
+      reasons.add('unsupported-operation');
+      return [];
+    }
+    return [{ kind: 'set', target, unit, value: canonicalDecimal(amount) }];
+  }
   return sign
     ? [
         {
@@ -537,15 +546,21 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
     if (hitTask(row)) return hit(row, frame);
     if (energyTask(row)) {
       const target = taskTarget(row.TargetType, frame);
-      const setting = isSetting(row, changeReasons);
       if (target !== 'primary' && target !== 'adjacent' && target !== 'all') {
+        if (row.ModifyFunction === 'Set' || row.SetValue !== undefined)
+          changeReasons.add('set-points');
+        if (row.SetMaxSPRatio !== undefined) changeReasons.add('set-max-energy-ratio');
         changeReasons.add('target');
         return EMPTY;
       }
-      if (setting) return EMPTY;
       return {
         hits: [],
-        changes: normalizedChange(row, target, (value) => resolve(value, frame, row), changeReasons)
+        changes: normalizedEnergyChange(
+          row,
+          target,
+          (value) => resolve(value, frame, row),
+          changeReasons
+        )
       };
     }
     if (kind === 'TriggerAbility' || kind === 'TurnInsertAbility') {

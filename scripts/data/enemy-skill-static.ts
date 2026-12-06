@@ -10,16 +10,29 @@ import {
 } from './enemy-skill-tasks.js';
 import {
   dynamicKeyHash,
+  decodePostfix,
   evaluateStaticExpression,
   type StaticValueFailure,
   type StaticValueReader
 } from './static-postfix.js';
 
+import {
+  readResourceExpression,
+  resourceScaling,
+  type ReadResourceExpression,
+  type ResourceExpression
+} from './enemy-skill-resource-expression.js';
+
 import { lookupEnemyModifier, modifierName, type ModifierLookup } from './enemy-skill-modifiers.js';
 
 type Raw = EnemyTaskRaw;
 type Branches = ReadonlyMap<Raw, boolean>;
-type Slot = { key: string; owner: 'ability' | 'caster'; value?: DecimalString };
+type Slot = {
+  key: string;
+  owner: 'ability' | 'caster';
+  value?: DecimalString;
+  expression?: ResourceExpression;
+};
 export interface EnemyStaticState {
   readonly slots: ReadonlyMap<number, Slot>;
   readonly branches: Branches;
@@ -27,6 +40,8 @@ export interface EnemyStaticState {
 
 const EMPTY: EnemyStaticState = { slots: new Map(), branches: new Map() };
 const MAX_STATES = 8;
+const ZERO = parseDecimal('0');
+const ONE = parseDecimal('1');
 const MAX_DEPTH = 32;
 const MAX_VISITS = 4096;
 const WRITE = /^(?:Set|Modify|Reset|Clear|Add|Remove|Define)DynamicValue/;
@@ -70,7 +85,9 @@ function join(states: readonly EnemyStaticState[]): readonly EnemyStaticState[] 
       branches: EMPTY.branches,
       slots: new Map(
         states.flatMap(({ slots }) =>
-          [...slots].map(([hash, slot]) => [hash, { ...slot, value: undefined }] as const)
+          [...slots].map(
+            ([hash, slot]) => [hash, { ...slot, value: undefined, expression: undefined }] as const
+          )
         )
       )
     }
@@ -89,6 +106,7 @@ export function analyzeEnemyStaticValues(
   options: {
     monsterId?: string;
     modifierLookup?: ModifierLookup;
+    resourceBase?: ReadResourceExpression;
     diagnostic?: (reason: StaticValueFailure['reason']) => void;
   } = {}
 ) {
@@ -110,6 +128,24 @@ export function analyzeEnemyStaticValues(
     if ('value' in result) return result.value;
     options.diagnostic?.(result.reason);
     return undefined;
+  };
+  const resourceInState = (
+    state: EnemyStaticState,
+    value: unknown
+  ): ResourceExpression | undefined => {
+    const read = reader(state);
+    const numeric = evaluateStaticExpression(value, read);
+    if ('value' in numeric) return { fixed: numeric.value };
+    return readResourceExpression(value, (hash) => {
+      const local = state.slots.get(hash);
+      const numeric = read(hash);
+      if (typeof numeric === 'string') return { fixed: numeric };
+      if (local)
+        return base(hash) === undefined && options.resourceBase?.(hash) === undefined
+          ? local.expression
+          : undefined;
+      return options.resourceBase?.(hash);
+    });
   };
   const statesAt = (raw?: Raw) => (raw && sites.get(raw)) ?? [EMPTY];
   const resolve = (value: unknown, raw?: Raw, symbol?: number) => {
@@ -173,7 +209,9 @@ export function analyzeEnemyStaticValues(
       slots: new Map(
         [...state.slots].map(([hash, slot]) => [
           hash,
-          affected === 'unknown' || affected.has(hash) ? { ...slot, value: undefined } : slot
+          affected === 'unknown' || affected.has(hash)
+            ? { ...slot, value: undefined, expression: undefined }
+            : slot
         ])
       )
     };
@@ -202,18 +240,84 @@ export function analyzeEnemyStaticValues(
       casterDeclaration || casterWrite || (implicitWrite && prior?.owner === 'caster')
         ? 'caster'
         : 'ability';
+    const assignable =
+      (abilityWrite || casterWrite || implicitWrite) && (!prior || prior.owner === owner);
     const value =
-      operation === 'SetDynamicValue' &&
-      (abilityWrite || casterWrite || implicitWrite) &&
-      (!prior || prior.owner === owner)
-        ? inState(state, raw.Value)
-        : undefined;
+      operation === 'SetDynamicValue' && assignable ? inState(state, raw.Value) : undefined;
+    const propertyRead =
+      operation === 'SetDynamicValueByProperty' &&
+      assignable &&
+      scope !== 'TargetEntity' &&
+      targetAlias(raw.ReadTargetType) === 'Caster';
+    const expression =
+      value !== undefined
+        ? undefined
+        : propertyRead && raw.Value === 'MaxHP'
+          ? resourceScaling('caster-max-hp')
+          : propertyRead && raw.Value === 'Defence'
+            ? resourceScaling('caster-defence')
+            : operation === 'SetDynamicValue' && assignable
+              ? resourceInState(state, raw.Value)
+              : undefined;
     return {
       ...state,
       slots: new Map(state.slots).set(hash, {
         key,
         owner,
-        ...(value !== undefined ? { value: canonicalDecimal(value) } : {})
+        ...(value !== undefined ? { value: canonicalDecimal(value) } : {}),
+        ...(expression === undefined ? {} : { expression })
+      })
+    };
+  }
+
+  function countPlayers(
+    node: EnemyTaskNode,
+    row: Raw,
+    state: EnemyStaticState,
+    retargeted: boolean
+  ) {
+    if (
+      retargeted ||
+      targetAlias(row.TargetType) !== 'AllLightTeam' ||
+      Object.keys(row).some((key) => !['$type', 'TargetType', 'TaskList'].includes(key))
+    )
+      return state;
+    const body = childTask(node, 'TaskList')?.children;
+    const increment = body?.length === 1 ? body[0][1].row : undefined;
+    const key = increment && keyOf(increment);
+    if (
+      !increment ||
+      kind(increment) !== 'SetDynamicValue' ||
+      !key ||
+      increment.TargetType !== undefined ||
+      increment.ContextScope !== undefined
+    )
+      return state;
+    const hash = dynamicKeyHash(key);
+    const slot = state.slots.get(hash);
+    const zero =
+      slot?.key === key &&
+      slot.owner === 'ability' &&
+      slot.value !== undefined &&
+      decimalEquals(slot.value, ZERO);
+    const decoded = decodePostfix(increment.Value?.PostfixExpr);
+    if (!zero || 'reason' in decoded || increment.Value?.IsDynamic !== true) return state;
+    const [read, one, add] = decoded.instructions;
+    if (
+      decoded.instructions.length !== 3 ||
+      read.kind !== 'read' ||
+      read.hash !== hash ||
+      one.kind !== 'fixed' ||
+      !decimalEquals(one.value, ONE) ||
+      add.kind !== 'add'
+    )
+      return state;
+    return {
+      ...state,
+      slots: new Map(state.slots).set(hash, {
+        key,
+        owner: 'ability',
+        expression: { players: true }
       })
     };
   }
@@ -311,7 +415,22 @@ export function analyzeEnemyStaticValues(
             ability,
             depth + 1
           );
-        states = safe;
+        states =
+          operation === 'Retarget'
+            ? states.map((state, index) => {
+                const counted = countPlayers(node, raw, state, retargeted);
+                if (counted === state) return safe[index];
+                const slots = new Map(safe[index].slots);
+                for (const [hash, slot] of counted.slots)
+                  if (
+                    slot.expression &&
+                    'players' in slot.expression &&
+                    state.slots.get(hash) !== slot
+                  )
+                    slots.set(hash, slot);
+                return { ...safe[index], slots };
+              })
+            : safe;
       } else {
         const affected = writes(node, ability);
         states = states.map((state) => invalidate(state, affected));
@@ -333,7 +452,16 @@ export function analyzeEnemyStaticValues(
     scan(list, [EMPTY], false, ability, 0);
   }
   const reachableStatesAt = (raw: Raw) => sites.get(raw) ?? [];
-  return { resolve, statesAt, reachableStatesAt, inState, includeAbility, includeCallback, choose };
+  return {
+    resolve,
+    statesAt,
+    reachableStatesAt,
+    inState,
+    resourceInState,
+    includeAbility,
+    includeCallback,
+    choose
+  };
 }
 
 export type EnemyStaticValues = ReturnType<typeof analyzeEnemyStaticValues>;

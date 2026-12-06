@@ -149,6 +149,16 @@ describe('enemy energy from task execution', () => {
       change({ FixedAddValue: fixed('-999') }),
       change({ SetValue: fixed('0') }),
       change({ SetMaxSPRatio: fixed('1') }),
+      change({ SetValue: fixed('4') }, 'BattleEvent_60030'),
+      change({ SetMaxSPRatio: fixed('1') }, 'Caster'),
+      change({ SetValue: fixed('15'), AddValue: fixed('20') }),
+      change({ FixedAddRatio: fixed('0.25') }),
+      {
+        $type: type('ModifySP'),
+        ModifyFunction: 'Set',
+        ModifyValue: fixed('50'),
+        TargetType: 'AllEnemy'
+      },
       change({ FixedAddValue: fixed('30') }, 'ParamEntity'),
       { $type: type('ModifySpecialSP'), TargetType: 'AllEnemy', AddValue: fixed('20') },
       {
@@ -163,9 +173,17 @@ describe('enemy energy from task execution', () => {
       { kind: 'recovery', target: 'primary', unit: 'points', value: '10' },
       { kind: 'reduction', target: 'all', unit: 'max-energy-ratio', value: '0.2' },
       { kind: 'reduction', target: 'primary', unit: 'points', value: '999' },
+      { kind: 'set', target: 'primary', unit: 'points', value: '0' },
+      { kind: 'set', target: 'primary', unit: 'max-energy-ratio', value: '1' },
+      { kind: 'set', target: 'all', unit: 'points', value: '50' },
       { kind: 'recovery', target: 'all', unit: 'points', value: '2' }
     ]);
-    expect(result.audit.changeReasons).toEqual(['set-points', 'set-max-energy-ratio', 'target']);
+    expect(result.audit.changeReasons).toEqual([
+      'set-points',
+      'target',
+      'set-max-energy-ratio',
+      'unsupported-operation'
+    ]);
   });
 
   it('resolves a single negated parameter through the owning Monster override only', () => {

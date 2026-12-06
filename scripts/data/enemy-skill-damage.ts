@@ -113,13 +113,13 @@ function complementaryMarkers(
   for (const [i, [, setup]] of start.entries()) {
     if (setup.row?.$type !== 'RPG.GameCore.PredicateTaskList') continue;
     const primary = modifierPresence(setup.row.Predicate, lookup, owner);
-    const marker = primary?.definition.raw;
+    const marker = primary?.definition?.raw;
     if (
       !primary ||
       primary.negated ||
       primary.casterOnly ||
       primary.alias !== 'AbilityTargetEntity' ||
-      primary.definition.scope !== 'resource' ||
+      primary.definition?.scope !== 'resource' ||
       !marker?.BehaviorFlagList?.includes('AttackSign') ||
       marker.UIConfig?.ModifierUIPriority !== 'Marker' ||
       marker.UIConfig?.IsShowInAvatarPanel !== true
@@ -132,7 +132,7 @@ function complementaryMarkers(
         !exclusion?.negated ||
         exclusion.casterOnly ||
         exclusion.alias !== 'ParamEntity' ||
-        exclusion.definition.raw !== marker
+        exclusion.definition?.raw !== marker
       )
         continue;
       const applications = (childTask(selector, 'TaskList')?.children ?? []).filter(
@@ -171,8 +171,8 @@ function complementaryMarkers(
           selection.alias !== 'ParamEntity'
         )
           continue;
-        if (selection.definition.raw === marker) hits.set(hit.row!, 'marked');
-        if (selection.definition.raw === secondary.definition.raw)
+        if (selection.definition?.raw === marker) hits.set(hit.row!, 'marked');
+        if (selection.definition?.raw === secondary.definition.raw)
           hits.set(hit.row!, 'other-marked');
       }
       if (new Set(hits.values()).size !== 2) continue;

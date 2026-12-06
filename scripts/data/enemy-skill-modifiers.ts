@@ -1,6 +1,5 @@
 import { targetAlias, asTaskRecord, type EnemyTaskRaw as Raw } from './enemy-skill-tasks.js';
-import { dynamicKeyHash, type StaticValueReader } from './static-postfix.js';
-import type { DecimalString } from '../../src/lib/domain/endgame.js';
+import { dynamicKeyHash, type StaticValueFailure } from './static-postfix.js';
 
 export interface ModifierResource {
   file: string;
@@ -36,14 +35,24 @@ export function modifierName(raw: Raw): string | undefined {
 export function modifierPresence(
   predicate: unknown,
   lookup: ModifierLookup | undefined,
-  ability: Raw
+  ability: Raw,
+  registered?: ReadonlyMap<string, string>
 ) {
   const outer = asTaskRecord(predicate);
   if (!outer) return undefined;
   const inverted = outer.$type === 'RPG.GameCore.ByNot';
   if (inverted && Object.keys(outer).some((key) => !['$type', 'Predicate'].includes(key)))
     return undefined;
-  const row = inverted ? asTaskRecord(outer.Predicate) : outer;
+  let row = inverted ? asTaskRecord(outer.Predicate) : outer;
+  for (let depth = 0; depth < 8; depth++) {
+    if (row?.$type !== 'RPG.GameCore.ByAnd' && row?.$type !== 'RPG.GameCore.ByAny') break;
+    if (
+      row.PredicateList?.length !== 1 ||
+      Object.keys(row).some((key) => !['$type', 'PredicateList'].includes(key))
+    )
+      return undefined;
+    row = asTaskRecord(row.PredicateList[0]);
+  }
   if (
     row?.$type !== 'RPG.GameCore.ByIsContainModifier' ||
     Object.keys(row).some(
@@ -68,13 +77,14 @@ export function modifierPresence(
   if (!name || !alias || (casterOnly && plainAlias(row.CasterFilter) !== 'Caster'))
     return undefined;
   const binding = lookupEnemyModifier(lookup, ability, name);
-  if ('reason' in binding) return undefined;
+  if ('reason' in binding && (binding.reason !== 'missing' || !registered?.has(name)))
+    return undefined;
   return {
     name,
     alias,
     casterOnly,
     negated: inverted !== (row.Inverse === true),
-    definition: binding.definition
+    definition: 'definition' in binding ? binding.definition : undefined
   };
 }
 
@@ -147,12 +157,12 @@ export function scopedEnemyModifiers(
   };
 }
 
-export function bindModifierArguments(
+export function bindModifierArguments<T>(
   definition: ModifierDefinition,
   args: unknown,
-  resolve: (value: unknown) => DecimalString | undefined,
+  resolve: (value: unknown) => T | undefined,
   diagnostic?: (reason: string) => void
-): StaticValueReader {
+): (hash: number) => T | StaticValueFailure | undefined {
   const declarations = asTaskRecord(definition.raw.DynamicValues?.Floats) ?? {};
   const explicit = new Map<number, unknown[]>();
   for (const [name, value] of Object.entries(asTaskRecord(args) ?? {})) {
@@ -160,7 +170,7 @@ export function bindModifierArguments(
     const hash = dynamicKeyHash(name);
     explicit.set(hash, [...(explicit.get(hash) ?? []), value]);
   }
-  const slots = new Map<number, ReturnType<StaticValueReader>>();
+  const slots = new Map<number, T | StaticValueFailure>();
   for (const [hash, provided] of explicit) {
     const receiver = declarations[String(hash)];
     if (provided.length !== 1 || receiver?.ReadInfo?.Type !== 'None') {

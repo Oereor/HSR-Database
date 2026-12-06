@@ -3,7 +3,7 @@ import type {
   EnemySkillDetailDomain
 } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
-import { canonicalDecimal, compareDecimals, decimalEquals, parseDecimal } from './decimal.js';
+import { canonicalDecimal, decimalEquals } from './decimal.js';
 import type {
   EnemySkillActionShift,
   EnemySkillEffectTarget,
@@ -22,6 +22,11 @@ import {
   type EnemyTaskNode,
   type EnemyTaskRaw as Raw
 } from './enemy-skill-tasks.js';
+import {
+  readEnemyHealing,
+  resourceAuditOperation,
+  type ResourceAudit
+} from './enemy-skill-resources.js';
 import { collectEnemyStatusEffects } from './enemy-skill-status.js';
 import type { ModifierLookup } from './enemy-skill-modifiers.js';
 export type { EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
@@ -36,6 +41,8 @@ interface Task {
 
 interface SkillSemanticSource {
   monsterId?: string;
+  stanceBase?: DecimalString;
+  onResourceAudit?: ResourceAudit;
   skillId: string;
   triggerKey: string;
   params: ReadonlyMap<string, readonly (DecimalString | undefined)[]>;
@@ -53,7 +60,6 @@ interface SkillSemanticSource {
   onChanceDiagnostic?: (reason: EnemySkillChanceDiagnostic) => void;
 }
 
-const ZERO = parseDecimal('0');
 const DIRECT_CALLBACKS = ['OnStart', 'OnHit', 'OnProjectileHit'];
 
 function actionShift(raw: Raw, resolve: (value: unknown) => DecimalString | undefined) {
@@ -133,31 +139,22 @@ function collectDirectEffects(
     const shift = actionShift(raw, (value) => resolve(value, raw));
     if (shift && target)
       actions.set(JSON.stringify([shift.kind, target, shift.ratio]), { ...shift, target });
-    if (
-      raw.$type !== 'RPG.GameCore.HealHP' ||
-      raw.AliveOnly === false ||
-      raw.IsHealRallyHP ||
-      (raw.HealerTargetType !== undefined && targetAlias(raw.HealerTargetType) !== 'Caster') ||
-      raw.ModifyValue !== undefined
-    )
-      return;
-    const scaling =
-      raw.FormulaType === 'HealByHealerMaxHP'
-        ? 'caster-max-hp'
-        : raw.FormulaType === 'HealByTargetMaxHP'
-          ? 'target-max-hp'
-          : undefined;
+    if (raw.$type !== 'RPG.GameCore.HealHP') return;
     const recipient =
       target ?? (alias && staticSelectedEnemies(alias, aliases) ? 'selected-enemies' : undefined);
-    const value = resolve(raw.HealPercentage, raw);
-    if (!scaling || !recipient || value === undefined || compareDecimals(value, ZERO) <= 0) return;
-    const ratio = canonicalDecimal(value);
-    healing.set(JSON.stringify([recipient, scaling, ratio, conditional]), {
-      target: recipient,
-      scaling,
-      ratio,
-      ...(conditional ? { conditional: true } : {})
+    const amount = readEnemyHealing(raw, (value) => {
+      const scalar = resolve(value, raw);
+      return scalar === undefined ? undefined : { fixed: canonicalDecimal(scalar) };
     });
+    if (!recipient || !amount) return;
+    const fact: EnemySkillHealing = {
+      target: recipient,
+      ...amount,
+      ...(conditional ? { conditional: true } : {})
+    };
+    healing.set(JSON.stringify(fact), fact);
+    source.onResourceAudit?.('HealHP', 'resolved');
+    source.onResourceAudit?.('HealHP', 'published');
   };
   const walk = (list: EnemyTaskNode, aliases: Raw, conditional: boolean, degraded: boolean) => {
     let retargeted = degraded;
@@ -231,11 +228,23 @@ export function parseEnemySkillDetail(
     .map(abilityTaskTree);
   const tasks: Task[] = [];
   for (const ability of abilities)
-    visitTasks(ability, (raw, conditional) => tasks.push({ raw, conditional }), false, true);
+    visitTasks(
+      ability,
+      (raw, conditional) => {
+        tasks.push({ raw, conditional });
+        if (source.onResourceAudit) {
+          const operation = resourceAuditOperation(raw);
+          if (operation) source.onResourceAudit(operation, 'raw');
+        }
+      },
+      false,
+      true
+    );
   const floats = source.character.DynamicValues?.Floats ?? {};
+  const skillValues = skillParamReader(source.params, floats);
   const values = analyzeEnemyStaticValues(
     abilities.flatMap(({ row }) => (row ? [row] : [])),
-    skillParamReader(source.params, floats),
+    skillValues,
     {
       monsterId: source.monsterId,
       modifierLookup: source.modifierLookup,
@@ -255,6 +264,10 @@ export function parseEnemySkillDetail(
     resolve
   });
   source.onEnergyAudit?.(audit);
+  if (source.onResourceAudit && energyChanges?.some(({ kind }) => kind === 'set')) {
+    source.onResourceAudit('SetEnergy', 'resolved');
+    source.onResourceAudit('SetEnergy', 'published');
+  }
   const { bounce, matched } = collectEnemySkillBounce(selectedLoops, values);
   const damage = collectEnemySkillDamage(
     abilities,
@@ -338,13 +351,47 @@ export function parseEnemySkillDetail(
     )
       distinct.push(candidate);
   }
-  const collected = collectEnemyStatusEffects(
+  const ambient = new Set<Raw>();
+  if (skill?.UseType === 'Passive' && skill.SkillType === 'Passive') {
+    const registered = new Set<unknown>(source.character.AbilityList ?? []);
+    for (const candidate of source.character.SkillList ?? []) {
+      if (
+        candidate.Name === source.triggerKey ||
+        candidate.UseType !== 'Passive' ||
+        candidate.SkillType !== 'Passive' ||
+        !registered.has(candidate.EntryAbility)
+      )
+        continue;
+      const entry =
+        abilitiesByName.get(candidate.EntryAbility) ??
+        source.mountedAbilities?.get(candidate.EntryAbility);
+      if (entry) ambient.add(entry);
+    }
+  }
+  const resourceRoots = [...names]
+    .filter((name) => !abilitiesByName.has(name))
+    .flatMap((name) => {
+      const row = source.mountedAbilities?.get(name);
+      return row ? [row] : [];
+    });
+  const { statuses: collected, resources } = collectEnemyStatusEffects(
     abilities,
     values,
     source.modifierLookup,
     source.statusesByModifier,
     source.mountedAbilities,
-    source.onStaticDiagnostic
+    source.onStaticDiagnostic,
+    {
+      skillValues: (hash) =>
+        floats[String(hash)]?.ReadInfo?.TriggerKey === source.triggerKey
+          ? skillValues(hash)
+          : undefined,
+      primary: targetAlias(skill?.TargetInfo?.TargetType),
+      stanceBase: source.stanceBase,
+      audit: source.onResourceAudit,
+      ambient,
+      extraRoots: resourceRoots
+    }
   );
   const statusEffects: NonNullable<EnemySkillDetailDomain['statusEffects']> = [];
   const seen = new Map<Raw, Set<string>>();
@@ -400,7 +447,8 @@ export function parseEnemySkillDetail(
     !actionShifts.length &&
     !healing.length &&
     !bounce.length &&
-    !statusEffects.length
+    !statusEffects.length &&
+    !resources.length
   )
     return undefined;
   return {
@@ -411,6 +459,7 @@ export function parseEnemySkillDetail(
     ...(actionShifts.length ? { actionShifts } : {}),
     ...(healing.length ? { healing } : {}),
     ...(bounce.length ? { bounce } : {}),
-    ...(statusEffects.length ? { statusEffects } : {})
+    ...(statusEffects.length ? { statusEffects } : {}),
+    ...(resources.length ? { resources } : {})
   };
 }

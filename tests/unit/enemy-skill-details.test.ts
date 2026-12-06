@@ -558,6 +558,7 @@ describe('static damage multiplier candidates', () => {
           heal,
           { ...heal, HealPercentage: fixed('1'), AliveOnly: false },
           { ...heal, HealPercentage: fixed('0.5'), ModifyValue: fixed('5') },
+          { ...heal, HealPercentage: fixed('0.9'), ModifyValue: { IsDynamic: true } },
           { ...heal, $type: 'RPG.GameCore.SetHP' }
         ])
       )
@@ -567,7 +568,10 @@ describe('static damage multiplier candidates', () => {
         { kind: 'delay', ratio: '0.4', target: 'player-team' },
         { kind: 'delay', ratio: '0.3', target: 'other-enemies' }
       ],
-      healing: [{ ratio: '0.015', scaling: 'caster-max-hp', target: 'summons' }]
+      healing: [
+        { ratio: '0.015', scaling: 'caster-max-hp', target: 'summons' },
+        { ratio: '0.5', scaling: 'caster-max-hp', target: 'summons', fixed: '5' }
+      ]
     });
   });
 });
@@ -602,6 +606,9 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '2023021',
       '2024016',
       '3024010',
+      '3021042',
+      '5012020',
+      '8015030',
       '3003013',
       '3003010',
       '3003011',
@@ -633,6 +640,72 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       MonsterStatusConfig: statuses
     });
   }, 120_000);
+
+  it('publishes only the scoped numeric resource facts from real bindings', () => {
+    const statusResources = (monster: string, skill: string) =>
+      get(monster, skill)?.statusEffects?.flatMap((status) => status.resources ?? []);
+    const stance = statusResources('4064012', '406401210');
+    expect(stance?.filter(({ kind }) => kind === 'toughness')).toMatchObject([
+      { target: 'self', value: '15', unit: 'points', trigger: 'when-hit' },
+      { target: 'summons', value: '15', unit: 'points', trigger: 'when-hit' }
+    ]);
+    expect(stance?.filter(({ kind }) => kind === 'triggered-damage')).toMatchObject([
+      { target: 'self', ratio: '0.005', scaling: 'caster-max-hp' },
+      { target: 'summons', ratio: '0.005', scaling: 'caster-max-hp' }
+    ]);
+    expect(get('4064012', '406401211')?.resources).toBeUndefined();
+    expect(get('3021042', '302104201')?.statusEffects).toMatchObject([
+      {
+        target: 'self',
+        condition: { kind: 'has-status', statusId: '230240131', negated: false },
+        resources: [{ kind: 'shield', amount: { scaling: 'caster-max-hp', ratio: '0.25' } }]
+      },
+      {
+        target: 'self',
+        condition: { kind: 'has-status', statusId: '230240131', negated: true },
+        resources: [{ kind: 'shield', amount: { scaling: 'caster-max-hp', ratio: '0.15' } }]
+      }
+    ]);
+    expect(get('8015030', '801503010')?.resources).toContainEqual({
+      kind: 'hp',
+      target: 'all',
+      condition: { kind: 'conditional' },
+      operation: 'lose',
+      amount: { scaling: 'target-max-hp', ratio: '1' }
+    });
+    expect(statusResources('1004020', '100402003')).toContainEqual({
+      kind: 'protection',
+      operation: 'blocks',
+      target: 'other-enemies',
+      count: 1
+    });
+    expect(statusResources('4013010', '401301006')).toContainEqual({
+      kind: 'protection',
+      operation: 'consumption',
+      target: 'self',
+      count: 1,
+      trigger: 'when-hit'
+    });
+    expect(get('4014012', '401401210')?.resources).toContainEqual({
+      kind: 'shared-damage',
+      target: 'all',
+      totalRatio: '14',
+      condition: { kind: 'conditional' }
+    });
+    expect(
+      get('4013010', '401301004')?.resources?.some(({ kind }) => kind === 'shared-damage')
+    ).toBeFalsy();
+    expect(statusResources('5012020', '501202002')).toContainEqual({
+      kind: 'damage-transfer',
+      target: 'primary',
+      recipient: 'self',
+      ratio: '1',
+      trigger: 'when-hit',
+      condition: { kind: 'conditional' }
+    });
+    expect(get('4035010', '403501001')?.energyChanges).toBeUndefined();
+    expect(get('4035010', '403501007')?.resources).toBeUndefined();
+  });
 
   it('uses the concrete Monster overrides for damage', () => {
     expect(get('1002030', '100203001')?.damage).toEqual([

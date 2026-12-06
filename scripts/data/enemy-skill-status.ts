@@ -1,6 +1,8 @@
+import { selectedDamageMultiplier } from './enemy-skill-damage.js';
 import { isElementType, normalizeElementType } from '../../src/lib/domain/elements.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import type {
+  EnemySkillResourceFact,
   EnemyStatusEffect,
   EnemyStatusPeriodicDamage,
   EnemyStatusProperty,
@@ -18,11 +20,23 @@ import {
 import { analyzeEnemyStaticValues, type EnemyStaticValues } from './enemy-skill-static.js';
 import {
   abilityTaskTree,
+  asTaskRecord,
+  DAMAGE_TASK,
+  visitTasks,
   childTask,
   targetAlias,
   type EnemyTaskNode,
   type EnemyTaskRaw as Raw
 } from './enemy-skill-tasks.js';
+import {
+  fixedResource,
+  plainPlayerGroup,
+  readEnemyResource,
+  resourceOperation,
+  resourceAuditOperation,
+  type ResourceAudit
+} from './enemy-skill-resources.js';
+import type { ResourceExpression } from './enemy-skill-resource-expression.js';
 import { decodePostfix, dynamicKeyHash, type StaticValueReader } from './static-postfix.js';
 
 type StatusEffect = Omit<EnemyStatusEffect, 'name' | 'conditionName'>;
@@ -35,6 +49,20 @@ type Execution = {
   condition?: StatusEffect['condition'];
   alternative?: string;
   guard?: string;
+  phaseTransition?: boolean;
+  resourcesOnly?: boolean;
+  ambient?: boolean;
+  resourceSelected?: EnemyStatusTarget;
+  activeProtection?: string;
+  resource?: {
+    caster?: EnemyStatusTarget;
+    owner: EnemyStatusTarget;
+    name: string;
+    output: EnemySkillResourceFact[];
+    trigger?: EnemySkillResourceFact['trigger'];
+    summonEvent?: boolean;
+    ownedRead: (value: unknown) => boolean;
+  };
   absent?: { definition: Raw; alias: string };
 };
 type StatusCandidate = {
@@ -423,15 +451,62 @@ function readInstance(
   };
 }
 
+interface ResourceOptions {
+  skillValues: StaticValueReader;
+  primary?: string;
+  stanceBase?: DecimalString;
+  audit?: ResourceAudit;
+  ambient: ReadonlySet<Raw>;
+  extraRoots: readonly Raw[];
+}
+
+const RESOURCE_CALLBACKS: Record<string, EnemySkillResourceFact['trigger']> = {
+  OnCreate: 'on-apply',
+  OnStack: 'on-stack',
+  OnPhase1: 'per-turn',
+  OnDestroy: 'on-expire',
+  OnBeforeBeingHitAll: 'when-hit',
+  OnAfterBeingAttacked: 'when-hit',
+  OnAfterBeingAttackedEnd: 'when-hit'
+};
+const distinctResources = (facts: EnemySkillResourceFact[]) => distinct(facts);
+
 export function collectEnemyStatusEffects(
   abilities: readonly EnemyTaskNode[],
   values: EnemyStaticValues,
   lookup: ModifierLookup | undefined,
   statuses: ReadonlyMap<string, string>,
   mounted: ReadonlyMap<string, Raw> | undefined,
-  diagnostic: Diagnose = () => {}
-): StatusCandidate[] {
+  diagnostic: Diagnose = () => {},
+  options?: ResourceOptions
+): { statuses: StatusCandidate[]; resources: EnemySkillResourceFact[] } {
   const result: StatusCandidate[] = [];
+  const resources: EnemySkillResourceFact[] = [];
+  const enemyPrimary = ['FriendSelect', 'Caster', 'Self', 'AllDarkTeam', 'AllTeammate'].includes(
+    options?.primary ?? ''
+  );
+  const playerPrimary = ['EnemySelect', 'TauntOrRandomEnemy', 'RandomEnemy'].includes(
+    options?.primary ?? ''
+  );
+  const callbackStack = new Set<Raw>();
+  const resourceTarget = (
+    alias: string | undefined,
+    frame: Execution
+  ): EnemyStatusTarget | undefined => {
+    if (alias === 'ParamEntity' && frame.resourceSelected) return frame.resourceSelected;
+    if (frame.resource) {
+      if (alias === 'Caster') return frame.resource.caster;
+      if (alias === 'ModifierOwnerEntity') return frame.resource.owner;
+      if (
+        alias === 'AbilityTargetEntity' ||
+        alias === 'AbilityTargetAdjoinEntity' ||
+        alias === 'AbilityTargetAndAdjoinEntity'
+      )
+        return undefined;
+    }
+    if (alias === 'AllLightTeamOnlyAddSPOnceForServant') return 'player-team';
+    return statusTarget(alias, frame);
+  };
   let visits = 0;
   let choices = 0;
   let guards = 0;
@@ -444,20 +519,342 @@ export function collectEnemyStatusEffects(
     limited = true;
     return false;
   };
-  function walk(list: EnemyTaskNode | undefined, ability: Raw, initial: Execution, depth: number) {
+  function countedProtection(predicate: Raw | undefined): string | undefined {
+    if (predicate?.$type === PREFIX + 'ByAnd' && Array.isArray(predicate.PredicateList)) {
+      const names = predicate.PredicateList.flatMap((part: Raw) => countedProtection(part) ?? []);
+      return names.length === 1 ? names[0] : undefined;
+    }
+    return predicate?.$type === PREFIX + 'ByCompareModifierValue' &&
+      predicate.ValueType === 'Layer' &&
+      !predicate.Inverse &&
+      targetAlias(predicate.TargetType) === 'ModifierOwnerEntity' &&
+      ((predicate.CompareType === 'Greater' &&
+        String(predicate.CompareValue?.FixedValue?.Value) === '0') ||
+        (predicate.CompareType === 'Equal' &&
+          int(predicate.CompareValue?.FixedValue?.Value) === 1)) &&
+      predicate.CompareValue?.IsDynamic === false
+      ? modifierName(predicate)
+      : undefined;
+  }
+
+  function protectionConsumption(
+    task: Raw,
+    name: string,
+    definition: Raw,
+    target: EnemyStatusTarget,
+    frame: Execution,
+    read: (raw: unknown) => ResourceExpression | undefined
+  ) {
+    if (
+      !frame.resource ||
+      frame.ambient ||
+      frame.resource.trigger !== 'when-hit' ||
+      frame.activeProtection !== name ||
+      !statuses.has(name) ||
+      target !== frame.resource.owner ||
+      targetAlias(task.TargetType) !== 'ModifierOwnerEntity' ||
+      ['Count', 'MaxLayer', 'LayerAddWhenStack', 'DynamicValues'].some((key) =>
+        Object.hasOwn(task, key)
+      )
+    )
+      return;
+    const change = fixedResource(definition.LayerAddWhenStack, read);
+    const count = change?.startsWith('-') ? int(change.slice(1)) : undefined;
+    if (!count) return;
+    const stack = definition._CallbackList?.find((callback: Raw) => callback.Event === 'OnStack');
+    const observesLayers = stack?.CallbackConfig?.some(
+      (row: Raw) => taskKind(row) === 'SetDynamicValueByModifierValue' && row.ValueType === 'Layer'
+    );
+    if (!observesLayers) return;
+    options?.audit?.('ProtectionConsumption', 'candidate');
+    options?.audit?.('ProtectionConsumption', 'resolved');
+    options?.audit?.('ProtectionConsumption', 'published');
+    frame.resource.output.push({
+      kind: 'protection',
+      operation: 'consumption',
+      count,
+      target,
+      trigger: 'when-hit'
+    });
+  }
+
+  function resourceCallbacks(
+    applied: Raw,
+    name: string,
+    definition: ModifierDefinition,
+    ability: Raw,
+    target: EnemyStatusTarget,
+    read: (value: unknown) => ResourceExpression | undefined,
+    frame: Execution,
+    depth: number
+  ): EnemySkillResourceFact[] {
+    if (!options || depth >= 32 || callbackStack.has(definition.raw)) return [];
+    const callbacks: Raw[] = Array.isArray(definition.raw._CallbackList)
+      ? definition.raw._CallbackList
+      : [];
+    if (!callbacks.length) return [];
+    if (options.audit)
+      for (const callback of callbacks) {
+        visitTasks(
+          abilityTaskTree(callback),
+          (row) => {
+            const operation = resourceAuditOperation(row);
+            if (operation) options.audit?.(operation, 'raw');
+          },
+          false,
+          true
+        );
+      }
+    const bound = bindModifierArguments(definition, applied.DynamicValues, read);
+    const ownReads = new Set<number>();
+    for (const [key, value] of Object.entries(asTaskRecord(applied.DynamicValues) ?? {}))
+      if (frame.resource?.ownedRead(value)) ownReads.add(dynamicKeyHash(key));
+    const declarations = asTaskRecord(definition.raw.DynamicValues?.Floats);
+    const caster =
+      applied.InheritCaster === 'TargetSelf'
+        ? target
+        : !applied.InheritCaster && !applied.AdditionConfig?.InheritCaster && !applied.AsSubModifier
+          ? frame.resource
+            ? frame.resource.caster
+            : 'self'
+          : undefined;
+    const external = (hash: number) =>
+      caster === 'self' && !Object.hasOwn(declarations ?? {}, String(hash))
+        ? options.skillValues(hash)
+        : undefined;
+    const scalar: StaticValueReader = (hash) => {
+      const local = bound(hash);
+      if (!local) return external(hash);
+      if ('reason' in local) return local;
+      if ('fixed' in local && !local.scaling) return local.fixed;
+      return { reason: 'symbolic-modifier-argument', hash };
+    };
+    const ownedRead = (value: unknown) => {
+      const record = asTaskRecord(value);
+      if (record?.IsDynamic !== true) return false;
+      const decoded = decodePostfix(record.PostfixExpr);
+      return (
+        'instructions' in decoded &&
+        decoded.instructions.some(
+          (instruction) =>
+            instruction.kind === 'read' &&
+            (ownReads.has(instruction.hash) || typeof external(instruction.hash) === 'string')
+        )
+      );
+    };
+    const output: EnemySkillResourceFact[] = [];
+    callbackStack.add(definition.raw);
+    for (const callback of callbacks) {
+      const trigger = RESOURCE_CALLBACKS[callback.Event];
+      const summonEvent = callback.Event === 'OnListenCharacterCreate';
+      if ((!trigger && !summonEvent) || callback.Predicate !== undefined) continue;
+      if (
+        trigger === 'per-turn' &&
+        (definition.raw.LifeStepMoment !== 'ModifierPhase1End' ||
+          definition.raw.TickInterval !== undefined ||
+          applied.TickInterval !== undefined)
+      )
+        continue;
+      const list = childTask(abilityTaskTree(callback), 'CallbackConfig');
+      if (!list) continue;
+      const scoped = analyzeEnemyStaticValues([], scalar, {
+        modifierLookup: lookup,
+        resourceBase(hash) {
+          const argument = bound(hash);
+          return argument && !('reason' in argument) ? argument : undefined;
+        }
+      });
+      scoped.includeCallback(list, ability);
+      walk(
+        list,
+        ability,
+        {
+          condition: frame.condition,
+          ambient: frame.ambient,
+          ...(frame.phaseTransition ? { phaseTransition: true } : {}),
+          resource: { caster, owner: target, name, output, trigger, summonEvent, ownedRead }
+        },
+        depth + 1,
+        scoped
+      );
+      if (
+        !frame.ambient &&
+        callback.Event === 'OnAfterBeingAttacked' &&
+        definition.raw.UseSnapshotEntity === true &&
+        definition.raw.BehaviorFlagList?.includes('BlockDamageExcludeDot')
+      ) {
+        options.audit?.('BlockDamage', 'candidate');
+        const check = list.children.find(
+          ([, node]) => node.row?.Predicate?.$type === PREFIX + 'ByIsTriggeredBlockDamage'
+        )?.[1];
+        const consume = check && childTask(check, 'SuccessTaskList')?.children[0]?.[1].row;
+        const count = int(
+          typeof definition.raw.Count === 'number'
+            ? definition.raw.Count
+            : fixedResource(definition.raw.Count, read)
+        );
+        if (
+          targetAlias(check?.row?.Predicate?.TargetType) === 'ModifierOwnerEntity' &&
+          consume &&
+          taskKind(consume) === 'SetModifierValue' &&
+          consume.ModifyFunction === 'Add' &&
+          (consume.ModifyValue === undefined ||
+            compareDecimals(fixedResource(consume.ModifyValue, read) ?? ZERO, ZERO) < 0) &&
+          count !== undefined &&
+          count > 0
+        ) {
+          options.audit?.('BlockDamage', 'resolved');
+          options.audit?.('BlockDamage', 'published');
+          output.push({ kind: 'protection', operation: 'blocks', target, count });
+        }
+      }
+    }
+    callbackStack.delete(definition.raw);
+    return distinctResources(output);
+  }
+
+  function walk(
+    list: EnemyTaskNode | undefined,
+    ability: Raw,
+    initial: Execution,
+    depth: number,
+    scoped = values
+  ) {
     if (depth >= 32) {
       diagnostic('modifier-depth-limit');
       return;
     }
-    let frame = initial;
+    const phaseTransition =
+      initial.phaseTransition ||
+      list?.children.some(([, node]) =>
+        ['SetMonsterPhase', 'SetBattlePhase'].includes(taskKind(node.row ?? {}))
+      );
+    let frame = phaseTransition ? { ...initial, phaseTransition } : initial;
     for (const [index, [, node]] of (list?.children ?? []).entries()) {
       if (!visit()) return;
       const row = node.row;
       if (!row) continue;
-      const states = values.reachableStatesAt(row);
+      const states = scoped.reachableStatesAt(row);
       if (!states.length) continue;
       const descend = (name: string, next: Execution) =>
-        walk(childTask(node, name), ability, next, depth + 1);
+        walk(childTask(node, name), ability, next, depth + 1, scoped);
+      const operation = options && resourceOperation(row);
+      if (options && operation && (!frame.ambient || frame.resource)) {
+        const previous = list?.children[index - 1]?.[1].row;
+        const layer =
+          operation === 'HealHP' &&
+          frame.resource?.trigger === 'per-turn' &&
+          row.FormulaType === 'HealByBaseValue' &&
+          targetAlias(row.TargetType) === 'ModifierOwnerEntity'
+            ? layerWrite(previous, (raw) => scoped.resolve(raw, previous))
+            : undefined;
+        const healingLayer =
+          layer !== undefined && layerProduct(row.ModifyValue, layer) ? layer : undefined;
+        const candidates = states.map((state) => {
+          let owned = !frame.ambient;
+          const fact = readEnemyResource(
+            row,
+            (value) => {
+              const layerAmount =
+                healingLayer !== undefined && row.ModifyValue === value
+                  ? scoped.inState(state, value, healingLayer)
+                  : undefined;
+              const amount =
+                layerAmount !== undefined
+                  ? { fixed: layerAmount }
+                  : scoped.resourceInState(state, value);
+              owned ||= amount !== undefined && frame.resource?.ownedRead(value) === true;
+              return amount;
+            },
+            {
+              target: (value) => resourceTarget(targetAlias(value), frame),
+              condition: frame.condition,
+              trigger: frame.resource?.trigger,
+              modifierName: frame.resource?.name,
+              healingPerLayer: healingLayer !== undefined,
+              allocatedShield: frame.resource?.output.some(
+                (fact) => fact.kind === 'shield' && fact.operation === 'initialize'
+              ),
+              enemyPrimary: !frame.resource && enemyPrimary,
+              playerPrimary: !frame.resource && playerPrimary,
+              applierIsCaster: !frame.resource || frame.resource.caster === 'self',
+              stanceBase: options.stanceBase,
+              phaseTransition: frame.phaseTransition
+            },
+            options.audit
+          );
+          return owned ? fact : undefined;
+        });
+        const candidate = candidates[0];
+        if (
+          candidate &&
+          candidates.every((item) => JSON.stringify(item) === JSON.stringify(candidate))
+        ) {
+          (frame.resource?.output ?? resources).push(candidate);
+          options.audit?.(resourceAuditOperation(row) ?? operation, 'published');
+        }
+      }
+      if (
+        options &&
+        frame.resource?.trigger === 'when-hit' &&
+        frame.resource.caster === 'self' &&
+        row.$type === DAMAGE_TASK &&
+        row.AttackProperty?.AttackType === 'TrueDamage' &&
+        targetAlias(row.TargetType) === 'ModifierOwnerEntity' &&
+        (!frame.ambient || frame.resource.ownedRead(row.AttackProperty.DamagePercentage))
+      ) {
+        options.audit?.('TriggeredDamage', 'candidate');
+        const candidate = selectedDamageMultiplier(row, (value) => scoped.resolve(value, row));
+        if (candidate) {
+          options.audit?.('TriggeredDamage', 'resolved');
+          options.audit?.('TriggeredDamage', 'published');
+          frame.resource.output.push({
+            kind: 'triggered-damage',
+            ...candidate,
+            target: frame.resource.owner,
+            trigger: frame.resource.trigger,
+            condition: frame.condition ?? CONDITIONAL
+          });
+        }
+      }
+      if (
+        options &&
+        !frame.resource &&
+        !frame.ambient &&
+        row.$type === DAMAGE_TASK &&
+        plainPlayerGroup(row.TargetType) &&
+        !row.OverrideAttacker &&
+        !row.OverrideDamagePropertySource &&
+        !row.IsConvert &&
+        !row.AttackProperty?.IsNotHit &&
+        row.AttackProperty?.FormulaType === undefined &&
+        (!row.AttackProperty?.AttackType || row.AttackProperty.AttackType === 'Normal') &&
+        row.AttackProperty?.HitSplitRatio === undefined
+      ) {
+        const candidates = states.map((state) =>
+          scoped.resourceInState(state, row.AttackProperty?.DamagePercentage)
+        );
+        if (candidates.some((candidate) => candidate && 'totalRatio' in candidate)) {
+          options.audit?.('SharedDamage', 'candidate');
+          // With an unknown arm, the other arm alone does not describe the whole cast.
+          for (const candidate of candidates) {
+            if (
+              !candidate ||
+              !('totalRatio' in candidate) ||
+              compareDecimals(candidate.totalRatio, ZERO) <= 0
+            )
+              continue;
+            options.audit?.('SharedDamage', 'resolved');
+            options.audit?.('SharedDamage', 'published');
+            resources.push({
+              kind: 'shared-damage',
+              totalRatio: candidate.totalRatio,
+              target: 'all',
+              ...(states.length > 1 || frame.condition ? { condition: CONDITIONAL } : {})
+            });
+          }
+        }
+      }
       switch (taskKind(row)) {
         case 'AddModifier': {
           const absence = frame.absent;
@@ -472,7 +869,30 @@ export function collectEnemyStatusEffects(
           }
           diagnostic('modifier-definition-' + resolved.definition.scope);
           const alias = targetAlias(row.TargetType);
-          const target = statusTarget(alias, frame);
+          const target =
+            frame.resource || frame.resourcesOnly
+              ? resourceTarget(alias, frame)
+              : statusTarget(alias, frame);
+          if (frame.resource) {
+            if (target)
+              for (const state of states) {
+                const read = (value: unknown) => scoped.resourceInState(state, value);
+                protectionConsumption(row, name, resolved.definition.raw, target, frame, read);
+                frame.resource.output.push(
+                  ...resourceCallbacks(
+                    row,
+                    name,
+                    resolved.definition,
+                    ability,
+                    target,
+                    read,
+                    frame,
+                    depth
+                  )
+                );
+              }
+            break;
+          }
           const startsAbsent =
             absence?.alias === alias &&
             absence?.definition === resolved.definition.raw &&
@@ -491,28 +911,45 @@ export function collectEnemyStatusEffects(
             );
           for (const state of states) {
             if (!visit()) return;
-            const resolve = (value: unknown) => values.inState(state, value);
+            const resolve = (value: unknown) => scoped.inState(state, value);
+            const resourceFacts = resourceCallbacks(
+              row,
+              name,
+              resolved.definition,
+              ability,
+              target,
+              (value) => scoped.resourceInState(state, value),
+              frame,
+              depth
+            );
             const params = bindModifierArguments(
               resolved.definition,
               row.DynamicValues,
               resolve,
               diagnostic
             );
-            const payload = readInstance(
-              row,
-              name,
-              resolved.definition,
-              resolve,
-              params,
-              localized,
-              writesLifetime,
-              startsAbsent,
-              visit,
-              diagnostic
-            );
+            const payload = frame.resourcesOnly
+              ? undefined
+              : readInstance(
+                  row,
+                  name,
+                  resolved.definition,
+                  resolve,
+                  params,
+                  localized,
+                  writesLifetime,
+                  startsAbsent,
+                  visit,
+                  diagnostic
+                );
             if (
-              !payload ||
-              !(payload.properties || payload.duration || payload.periodicDamage || payload.layers)
+              !resourceFacts.length &&
+              !(
+                payload?.properties ||
+                payload?.duration ||
+                payload?.periodicDamage ||
+                payload?.layers
+              )
             )
               continue;
             const chance = row.Chance !== undefined ? resolve(row.Chance) : undefined;
@@ -531,7 +968,8 @@ export function collectEnemyStatusEffects(
                 ...(chance !== undefined && compareDecimals(chance, ZERO) >= 0
                   ? { baseChance: canonicalDecimal(chance) }
                   : {}),
-                ...payload
+                ...payload,
+                ...(resourceFacts.length ? { resources: resourceFacts } : {})
               }
             };
             result.push(candidate);
@@ -539,13 +977,19 @@ export function collectEnemyStatusEffects(
           break;
         }
         case 'PredicateTaskList': {
-          const choice = values.choose(row);
-          const presence = modifierPresence(row.Predicate, lookup, ability);
+          const choice = scoped.choose(row);
+          const established = modifierPresence(row.Predicate, lookup, ability);
+          const presence =
+            established ?? modifierPresence(row.Predicate, lookup, ability, statuses);
           const guardId = ++guards;
           for (const success of [true, false]) {
             if (choice !== undefined && success !== choice) continue;
             const negated = presence ? success === presence.negated : undefined;
-            const target = presence && statusTarget(presence.alias, frame);
+            const target =
+              presence &&
+              (frame.resource || frame.resourcesOnly
+                ? resourceTarget(presence.alias, frame)
+                : statusTarget(presence.alias, frame));
             // Multi-unit aliases do not establish whether the predicate means any or every unit.
             const checked =
               target === 'self' || target === 'primary' || target === 'selected-players'
@@ -555,17 +999,34 @@ export function collectEnemyStatusEffects(
             const condition =
               choice !== undefined
                 ? frame.condition
-                : !frame.condition && presence && checked && statusId && !presence.casterOnly
+                : !frame.condition &&
+                    presence &&
+                    checked &&
+                    statusId &&
+                    !presence.casterOnly &&
+                    (established || frame.resourcesOnly || frame.resource)
                   ? { kind: 'has-status' as const, target: checked, statusId, negated: negated! }
                   : CONDITIONAL;
             const absent =
-              presence && checked && negated
-                ? { definition: presence.definition.raw, alias: presence.alias }
+              established?.definition && checked && negated
+                ? { definition: established.definition.raw, alias: established.alias }
                 : choice !== undefined
                   ? frame.absent
                   : undefined;
+            const summon =
+              frame.resource?.summonEvent &&
+              success &&
+              row.Predicate?.$type === PREFIX + 'ByHasSummonRelation' &&
+              targetAlias(row.Predicate.SummonerType) === 'ModifierOwnerEntity' &&
+              targetAlias(row.Predicate.ServantType) === 'ParamEntity' &&
+              !row.Predicate.Inverse &&
+              frame.resource.owner === 'self';
             descend(success ? 'SuccessTaskList' : 'FailedTaskList', {
               ...frame,
+              ...(summon ? { resourceSelected: 'summons' as const } : {}),
+              ...(success && frame.resource
+                ? { activeProtection: countedProtection(row.Predicate) ?? frame.activeProtection }
+                : {}),
               condition,
               absent,
               guard:
@@ -579,7 +1040,7 @@ export function collectEnemyStatusEffects(
         }
         case 'Retarget': {
           const alias = targetAlias(row.TargetType);
-          const limit = int(values.resolve(row.MaxNumber, row));
+          const limit = int(scoped.resolve(row.MaxNumber, row));
           const playerPool = alias === 'AllEnemy' || alias === 'AllLightTeam';
           const directTarget =
             !frame.retargeted &&
@@ -590,11 +1051,18 @@ export function collectEnemyStatusEffects(
               ? STATUS_TARGETS.get(alias ?? '')
               : undefined;
           const selected = playerPool ? 'selected-players' : directTarget;
+          const resourceSelected = playerPool
+            ? 'selected-players'
+            : statusTarget(alias, frame) === 'enemy-team' ||
+                statusTarget(alias, frame) === 'other-enemies'
+              ? 'selected-enemies'
+              : directTarget;
           const next = {
             ...frame,
             absent: undefined,
             retargeted: true as const,
             selected,
+            resourceSelected,
             selectionLimit: selected === 'selected-players' ? limit : undefined
           };
           descend('TaskList', next);
@@ -617,7 +1085,13 @@ export function collectEnemyStatusEffects(
           }
           const alternative = 'r' + ++choices;
           for (const child of alternatives)
-            walk({ ...node, children: [child] }, ability, { ...frame, alternative }, depth + 1);
+            walk(
+              { ...node, children: [child] },
+              ability,
+              { ...frame, alternative },
+              depth + 1,
+              scoped
+            );
           frame = { ...frame, absent: undefined };
           break;
         }
@@ -626,6 +1100,8 @@ export function collectEnemyStatusEffects(
           const called = typeof name === 'string' ? mounted?.get(name) : undefined;
           if (
             called &&
+            !frame.resource &&
+            !frame.ambient &&
             !onStack.has(called) &&
             targetAlias(row.TargetType) === 'Caster' &&
             !row.DynamicValues &&
@@ -639,7 +1115,12 @@ export function collectEnemyStatusEffects(
             walk(
               childTask(abilityTaskTree(called), 'OnStart'),
               called,
-              { condition: frame.condition, alternative: frame.alternative, guard: frame.guard },
+              {
+                condition: frame.condition,
+                alternative: frame.alternative,
+                guard: frame.guard,
+                resourcesOnly: frame.resourcesOnly
+              },
               depth + 1
             );
             onStack.delete(called);
@@ -666,5 +1147,42 @@ export function collectEnemyStatusEffects(
       );
     onStack.delete(ability.row);
   }
-  return result;
+  if (options) {
+    for (const row of options.extraRoots) {
+      values.includeAbility(row);
+      const root = abilityTaskTree(row);
+      if (options.audit)
+        visitTasks(
+          root,
+          (task) => {
+            const operation = resourceAuditOperation(task);
+            if (operation) options.audit?.(operation, 'raw');
+          },
+          false,
+          true
+        );
+      for (const callback of ['OnStart', 'OnHit', 'OnProjectileHit'])
+        walk(
+          childTask(root, callback),
+          row,
+          {
+            resourcesOnly: true,
+            ...(callback !== 'OnStart' && childTask(root, 'OnStart')?.hasRetarget
+              ? { retargeted: true }
+              : {})
+          },
+          0
+        );
+    }
+    for (const row of options.ambient) {
+      values.includeAbility(row);
+      walk(
+        childTask(abilityTaskTree(row), 'OnStart'),
+        row,
+        { resourcesOnly: true, ambient: true },
+        0
+      );
+    }
+  }
+  return { statuses: result, resources: distinctResources(resources) };
 }
