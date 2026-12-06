@@ -11,6 +11,7 @@ import {
   bindModifierArguments,
   lookupEnemyModifier,
   modifierName,
+  modifierPresence,
   type ModifierDefinition,
   type ModifierLookup
 } from './enemy-skill-modifiers.js';
@@ -24,7 +25,7 @@ import {
 } from './enemy-skill-tasks.js';
 import { decodePostfix, dynamicKeyHash, type StaticValueReader } from './static-postfix.js';
 
-type StatusEffect = Omit<EnemyStatusEffect, 'name'>;
+type StatusEffect = Omit<EnemyStatusEffect, 'name' | 'conditionName'>;
 type Resolve = (raw: unknown) => DecimalString | undefined;
 type Diagnose = (reason: string) => void;
 type Execution = {
@@ -33,13 +34,20 @@ type Execution = {
   selectionLimit?: number;
   condition?: StatusEffect['condition'];
   alternative?: string;
-  absent?: { name: string; alias: string };
+  guard?: string;
+  absent?: { definition: Raw; alias: string };
 };
-type StatusCandidate = { task: Raw; definition: Raw; effect: Omit<StatusEffect, 'key'> };
+type StatusCandidate = {
+  task: Raw;
+  definition: Raw;
+  guard?: string;
+  effect: Omit<StatusEffect, 'key'>;
+};
 
 const PREFIX = 'RPG.GameCore.';
 const ZERO = parseDecimal('0');
 const ONE = parseDecimal('1');
+const CONDITIONAL = { kind: 'conditional' } as const;
 const STATUS_TARGETS = new Map<string, EnemyStatusTarget>([
   ['Caster', 'self'],
   ['AbilityTargetEntity', 'primary'],
@@ -52,6 +60,17 @@ const STATUS_TARGETS = new Map<string, EnemyStatusTarget>([
   ['AllTeammate', 'other-enemies'],
   ['CasterSummonedMinions', 'summons']
 ]);
+function statusTarget(alias: string | undefined, frame: Execution): EnemyStatusTarget | undefined {
+  if (alias === 'ParamEntity') return frame.selected;
+  const target = STATUS_TARGETS.get(alias ?? '');
+  if (
+    !frame.retargeted ||
+    !target ||
+    !['primary', 'adjacent', 'primary-and-adjacent'].includes(target)
+  )
+    return target;
+}
+
 const PROPERTY_CHANNELS: Record<
   string,
   readonly [EnemyStatusProperty['property'], EnemyStatusProperty['unit']]
@@ -163,14 +182,21 @@ function periodicDamage(
   }
   const hasFixed = Object.hasOwn(data, 'DamageValue');
   const fixedLayer =
-    layer !== undefined && layerProduct(data.DamageValue, layer) ? layer : undefined;
+    symbol !== undefined && layerProduct(data.DamageValue, symbol) ? symbol : undefined;
   const fixed = hasFixed ? resolve(data.DamageValue, fixedLayer) : undefined;
   const compatibleFixed =
     fixed !== undefined &&
     compareDecimals(fixed, ZERO) >= 0 &&
     (decimalEquals(fixed, ZERO) || max === 1 || fixedLayer === layer);
   const completeness = hasFixed && !compatibleFixed ? 'attack-component' : 'complete';
-  if (completeness === 'attack-component') diagnostic('modifier-periodic-attack-component');
+  if (completeness === 'attack-component') {
+    diagnostic('modifier-periodic-attack-component');
+    diagnostic(
+      fixed === undefined
+        ? 'modifier-periodic-fixed-unknown'
+        : 'modifier-periodic-fixed-incompatible'
+    );
+  }
   return {
     element,
     scaling: 'applier-attack',
@@ -244,14 +270,20 @@ function staticallyKnownLayer(
   definition: Raw,
   key: 'MaxLayer' | 'LayerAddWhenStack',
   resolve: Resolve,
-  readDefinition: Resolve
+  readDefinition: Resolve,
+  diagnostic?: Diagnose
 ) {
   const read = (value: unknown, evaluate: Resolve) =>
     int(typeof value === 'object' ? evaluate(value) : value);
   const base = read(definition[key], readDefinition);
   if (!Object.hasOwn(task, key)) return base;
   const explicit = read(task[key], resolve);
-  if (Object.hasOwn(definition, key) && explicit !== base) return undefined;
+  if (Object.hasOwn(definition, key) && explicit !== base) {
+    diagnostic?.(
+      'modifier-layer-limit-conflict:' + (base ?? 'unknown') + ':' + (explicit ?? 'unknown')
+    );
+    return undefined;
+  }
   return explicit;
 }
 
@@ -274,15 +306,14 @@ function readInstance(
   const definition = binding.raw;
   const callbacks = Array.isArray(definition._CallbackList) ? definition._CallbackList : [];
   const scalar = analyzeEnemyStaticValues([], parameters);
-  const max = staticallyKnownLayer(task, definition, 'MaxLayer', resolve, scalar.resolve);
-  const rawDefinitionMax =
-    typeof definition.MaxLayer === 'object'
-      ? scalar.resolve(definition.MaxLayer)
-      : definition.MaxLayer;
-  const rawApplicationMax =
-    typeof task.MaxLayer === 'object' ? resolve(task.MaxLayer) : task.MaxLayer;
-  const definitionMax = int(rawDefinitionMax);
-  const applicationMax = int(rawApplicationMax);
+  const max = staticallyKnownLayer(
+    task,
+    definition,
+    'MaxLayer',
+    resolve,
+    scalar.resolve,
+    diagnostic
+  );
   const perStack = staticallyKnownLayer(
     task,
     definition,
@@ -376,12 +407,6 @@ function readInstance(
   const initial = startsAbsent && max !== undefined && max > 1 ? int(count) : undefined;
   const layers = {
     ...(initial !== undefined && max !== undefined && initial <= max ? { initial } : {}),
-    ...(ticks.length &&
-    definitionMax !== undefined &&
-    applicationMax !== undefined &&
-    definitionMax !== applicationMax
-      ? { definitionMax, applicationMax }
-      : {}),
     ...(max !== undefined && (max > 1 || ticks.length) ? { max } : {}),
     ...(perStack !== undefined &&
     (max === undefined || max > 1) &&
@@ -409,6 +434,7 @@ export function collectEnemyStatusEffects(
   const result: StatusCandidate[] = [];
   let visits = 0;
   let choices = 0;
+  let guards = 0;
   let limited = false;
   const onStack = new Set<Raw>();
   const visit = (count = 1) => {
@@ -418,11 +444,12 @@ export function collectEnemyStatusEffects(
     limited = true;
     return false;
   };
-  function walk(list: EnemyTaskNode | undefined, ability: Raw, frame: Execution, depth: number) {
+  function walk(list: EnemyTaskNode | undefined, ability: Raw, initial: Execution, depth: number) {
     if (depth >= 32) {
       diagnostic('modifier-depth-limit');
       return;
     }
+    let frame = initial;
     for (const [index, [, node]] of (list?.children ?? []).entries()) {
       if (!visit()) return;
       const row = node.row;
@@ -433,6 +460,9 @@ export function collectEnemyStatusEffects(
         walk(childTask(node, name), ability, next, depth + 1);
       switch (taskKind(row)) {
         case 'AddModifier': {
+          const absence = frame.absent;
+          // Subsequent instances require a fresh absence check.
+          if (absence) frame = { ...frame, absent: undefined };
           const name = modifierName(row);
           if (!name) break;
           const resolved = lookupEnemyModifier(lookup, ability, name);
@@ -442,11 +472,12 @@ export function collectEnemyStatusEffects(
           }
           diagnostic('modifier-definition-' + resolved.definition.scope);
           const alias = targetAlias(row.TargetType);
-          const target = alias === 'ParamEntity' ? frame.selected : STATUS_TARGETS.get(alias ?? '');
-          if (
-            !target ||
-            (frame.retargeted && ['primary', 'adjacent', 'primary-and-adjacent'].includes(target))
-          ) {
+          const target = statusTarget(alias, frame);
+          const startsAbsent =
+            absence?.alias === alias &&
+            absence?.definition === resolved.definition.raw &&
+            row.InheritCaster === undefined;
+          if (!target) {
             diagnostic('modifier-target-unresolved');
             break;
           }
@@ -475,9 +506,7 @@ export function collectEnemyStatusEffects(
               params,
               localized,
               writesLifetime,
-              frame.absent !== undefined &&
-                frame.absent.alias === alias &&
-                frame.absent.name === name,
+              startsAbsent,
               visit,
               diagnostic
             );
@@ -490,6 +519,7 @@ export function collectEnemyStatusEffects(
             const candidate: StatusCandidate = {
               task: row,
               definition: resolved.definition.raw,
+              guard: frame.guard,
               effect: {
                 target,
                 ...(localized ? { statusId: localized } : {}),
@@ -510,44 +540,41 @@ export function collectEnemyStatusEffects(
         }
         case 'PredicateTaskList': {
           const choice = values.choose(row);
-          const predicate = row.Predicate;
+          const presence = modifierPresence(row.Predicate, lookup, ability);
+          const guardId = ++guards;
           for (const success of [true, false]) {
             if (choice !== undefined && success !== choice) continue;
-            const modifier = modifierName(predicate ?? {});
-            const binding = modifier && lookupEnemyModifier(lookup, ability, modifier);
-            const shock =
-              success &&
-              !predicate?.Inverse &&
-              taskKind(predicate ?? {}) === 'ByIsContainModifier' &&
-              targetAlias(predicate.TargetType) === 'AbilityTargetEntity' &&
-              modifier === 'MCommon_DOT_Electric' &&
-              binding &&
-              'definition' in binding &&
-              binding.definition.scope === 'common' &&
-              !frame.retargeted;
-            const condition = shock
-              ? 'primary-shocked'
-              : (frame.condition ?? (choice === undefined ? 'conditional' : undefined));
-            const not = taskKind(predicate ?? {}) === 'ByNot';
-            const contains = not ? predicate.Predicate : predicate;
-            const checkedAlias = targetAlias(contains?.TargetType);
-            const checkedName = modifierName(contains ?? {});
-            const absent =
-              taskKind(contains ?? {}) === 'ByIsContainModifier' &&
-              !contains.Inverse &&
-              success === not &&
-              checkedAlias &&
-              checkedName &&
-              (contains.CasterFilter === undefined ||
-                targetAlias(contains.CasterFilter) === 'Caster')
-                ? { name: checkedName, alias: checkedAlias }
+            const negated = presence ? success === presence.negated : undefined;
+            const target = presence && statusTarget(presence.alias, frame);
+            // Multi-unit aliases do not establish whether the predicate means any or every unit.
+            const checked =
+              target === 'self' || target === 'primary' || target === 'selected-players'
+                ? target
                 : undefined;
+            const statusId = presence && statuses.get(presence.name);
+            const condition =
+              choice !== undefined
+                ? frame.condition
+                : !frame.condition && presence && checked && statusId && !presence.casterOnly
+                  ? { kind: 'has-status' as const, target: checked, statusId, negated: negated! }
+                  : CONDITIONAL;
+            const absent =
+              presence && checked && negated
+                ? { definition: presence.definition.raw, alias: presence.alias }
+                : choice !== undefined
+                  ? frame.absent
+                  : undefined;
             descend(success ? 'SuccessTaskList' : 'FailedTaskList', {
               ...frame,
               condition,
-              absent
+              absent,
+              guard:
+                choice === undefined
+                  ? (frame.guard ?? '') + '/' + guardId + (success ? 't' : 'f')
+                  : frame.guard
             });
           }
+          frame = { ...frame, absent: undefined };
           break;
         }
         case 'Retarget': {
@@ -571,8 +598,15 @@ export function collectEnemyStatusEffects(
             selectionLimit: selected === 'selected-players' ? limit : undefined
           };
           descend('TaskList', next);
-          descend('SuccessTaskList', { ...next, condition: next.condition ?? 'conditional' });
-          descend('FailedTaskList', { ...frame, condition: frame.condition ?? 'conditional' });
+          const guard = (frame.guard ?? '') + '/' + ++guards;
+          descend('SuccessTaskList', { ...next, condition: CONDITIONAL, guard: guard + 't' });
+          descend('FailedTaskList', {
+            ...frame,
+            absent: undefined,
+            condition: CONDITIONAL,
+            guard: guard + 'f'
+          });
+          frame = { ...frame, absent: undefined };
           break;
         }
         case 'RandomConfig': {
@@ -584,6 +618,7 @@ export function collectEnemyStatusEffects(
           const alternative = 'r' + ++choices;
           for (const child of alternatives)
             walk({ ...node, children: [child] }, ability, { ...frame, alternative }, depth + 1);
+          frame = { ...frame, absent: undefined };
           break;
         }
         case 'TriggerAbility': {
@@ -604,13 +639,17 @@ export function collectEnemyStatusEffects(
             walk(
               childTask(abilityTaskTree(called), 'OnStart'),
               called,
-              { condition: frame.condition, alternative: frame.alternative },
+              { condition: frame.condition, alternative: frame.alternative, guard: frame.guard },
               depth + 1
             );
             onStack.delete(called);
           }
+          frame = { ...frame, absent: undefined };
           break;
         }
+        default:
+          if (/Modifier|Loop|Ability|Projectile/.test(taskKind(row)))
+            frame = { ...frame, absent: undefined };
       }
     }
   }

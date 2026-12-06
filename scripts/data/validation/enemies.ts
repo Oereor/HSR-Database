@@ -174,6 +174,37 @@ function recordKeys(value: Record<string, unknown>, keys: readonly string[]): bo
 const isPositiveInteger = (value: unknown) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
+function isStatusTarget(target: unknown): boolean {
+  return (
+    typeof target === 'string' &&
+    [
+      'self',
+      'primary',
+      'adjacent',
+      'primary-and-adjacent',
+      'all',
+      'player-team',
+      'enemy-team',
+      'other-enemies',
+      'summons',
+      'selected-enemies',
+      'selected-players'
+    ].includes(target)
+  );
+}
+
+function isStatusCondition(condition: unknown): boolean {
+  if (!isRecord(condition)) return false;
+  if (condition.kind === 'conditional') return recordKeys(condition, ['kind']);
+  return (
+    condition.kind === 'has-status' &&
+    recordKeys(condition, ['kind', 'target', 'statusId', 'negated']) &&
+    isStatusTarget(condition.target) &&
+    isId(condition.statusId) &&
+    typeof condition.negated === 'boolean'
+  );
+}
+
 function isStatusEffects(value: unknown): boolean {
   if (!Array.isArray(value) || !value.length) return false;
   const groups: string[] = [];
@@ -188,6 +219,7 @@ function isStatusEffects(value: unknown): boolean {
         'target',
         'selectionLimit',
         'condition',
+        'conditionName',
         'alternative',
         'baseChance',
         'properties',
@@ -200,23 +232,14 @@ function isStatusEffects(value: unknown): boolean {
       (effect.statusId !== undefined && !isId(effect.statusId)) ||
       (effect.name !== undefined && (!isName(effect.name) || !effect.statusId)) ||
       (effect.kind !== undefined && effect.kind !== 'mind-control') ||
-      ![
-        'self',
-        'primary',
-        'adjacent',
-        'primary-and-adjacent',
-        'all',
-        'player-team',
-        'enemy-team',
-        'other-enemies',
-        'summons',
-        'selected-enemies',
-        'selected-players'
-      ].includes(String(effect.target)) ||
+      !isStatusTarget(effect.target) ||
       (effect.selectionLimit !== undefined &&
         (!isPositiveInteger(effect.selectionLimit) || effect.target !== 'selected-players')) ||
-      (effect.condition !== undefined &&
-        !['conditional', 'primary-shocked'].includes(String(effect.condition))) ||
+      (effect.condition !== undefined && !isStatusCondition(effect.condition)) ||
+      (effect.conditionName !== undefined &&
+        (!isName(effect.conditionName) ||
+          !isRecord(effect.condition) ||
+          effect.condition.kind !== 'has-status')) ||
       (effect.alternative !== undefined &&
         (typeof effect.alternative !== 'string' || !/^r[1-9]\d*$/.test(effect.alternative))) ||
       (effect.baseChance !== undefined &&
@@ -235,22 +258,9 @@ function isStatusEffects(value: unknown): boolean {
     if (
       effect.layers !== undefined &&
       (!isRecord(effect.layers) ||
-        !recordKeys(effect.layers, [
-          'initial',
-          'max',
-          'perStack',
-          'definitionMax',
-          'applicationMax'
-        ]) ||
+        !recordKeys(effect.layers, ['initial', 'max', 'perStack']) ||
         !Object.values(effect.layers).length ||
         !Object.values(effect.layers).every(isPositiveInteger) ||
-        ((effect.layers.definitionMax !== undefined ||
-          effect.layers.applicationMax !== undefined) &&
-          (effect.layers.max !== undefined ||
-            !effect.periodicDamage ||
-            !isPositiveInteger(effect.layers.definitionMax) ||
-            !isPositiveInteger(effect.layers.applicationMax) ||
-            effect.layers.definitionMax === effect.layers.applicationMax)) ||
         (typeof effect.layers.initial === 'number' &&
           typeof effect.layers.max === 'number' &&
           effect.layers.initial > effect.layers.max))

@@ -1,5 +1,7 @@
 {
   "enemy_status_selection_limit": ["count"],
+  "enemy_status_condition_with": ["target", "status"],
+  "enemy_status_condition_without": ["target", "status"],
   "enemy_status_turns": ["count"],
   "enemy_status_property_increase": ["property"],
   "enemy_status_property_decrease": ["property"],

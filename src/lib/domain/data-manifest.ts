@@ -1,1 +1,1 @@
-export const DATA_MANIFEST_SCHEMA_VERSION = 83 as const;
+export const DATA_MANIFEST_SCHEMA_VERSION = 84 as const;

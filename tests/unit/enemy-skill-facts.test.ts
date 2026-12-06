@@ -7,6 +7,50 @@ const n = (value: string) => parseDecimal(value);
 const groups = (detail?: EnemySkillDetail) => groupEnemySkillFacts(buildEnemySkillFacts(detail));
 
 describe('enemy skill fact presentation', () => {
+  it('filters ordinary stack readings without leaving empty status groups or hiding base chance', () => {
+    const detail: EnemySkillDetail = {
+      statusEffects: [
+        { key: 's1', target: 'primary', layers: { initial: 1, max: 1, perStack: 1 } },
+        { key: 's2', target: 'primary', alternative: 'r1', baseChance: n('1'), layers: { max: 1 } },
+        {
+          key: 's3',
+          target: 'primary',
+          alternative: 'r1',
+          layers: { initial: 2, max: 3, perStack: 2 }
+        }
+      ]
+    };
+    const status = groups(detail).filter((group) => group.kind === 'status-effect');
+    expect(status).toHaveLength(2);
+    expect(status[0].effect).toMatchObject({ key: 's2', alternative: 'r1', baseChance: '1' });
+    expect(status[0].effect.layers).toBeUndefined();
+    expect(status[1].effect.layers).toEqual({ initial: 2, max: 3, perStack: 2 });
+    expect(detail.statusEffects?.[1].layers?.max).toBe(1);
+  });
+
+  it('shows checked status names when they distinguish numeric candidates', () => {
+    const effects: NonNullable<EnemySkillDetail['statusEffects']> = [false, true].map(
+      (negated, i) => ({
+        key: 's' + (i + 1),
+        target: 'primary',
+        statusId: '1',
+        conditionName: 'Fixture',
+        condition: { kind: 'has-status', target: 'self', statusId: '2', negated },
+        duration: { turns: i + 2 }
+      })
+    );
+    const status = (list: typeof effects) =>
+      groups({ statusEffects: list })
+        .filter((group) => group.kind === 'status-effect')
+        .map(({ showConditionName }) => showConditionName);
+    expect(status(effects)).toEqual([true, true]);
+    expect(status(effects.slice(0, 1))).toEqual([false]);
+    expect(status(effects.map((effect) => ({ ...effect, duration: { turns: 2 } })))).toEqual([
+      false,
+      false
+    ]);
+  });
+
   it('keeps fact order, targets, and candidate values without joining unknown damage targets', () => {
     const detail: EnemySkillDetail = {
       damage: [

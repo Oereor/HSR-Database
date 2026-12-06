@@ -67,7 +67,11 @@ type BounceCountFact = Readonly<{
   condition?: BounceCondition;
 }>;
 
-type StatusEffectFact = Readonly<{ kind: 'status-effect'; effect: EnemyStatusEffect }>;
+type StatusEffectFact = Readonly<{
+  kind: 'status-effect';
+  effect: EnemyStatusEffect;
+  showConditionName: boolean;
+}>;
 
 export type EnemySkillFact =
   | DamageFact
@@ -89,7 +93,7 @@ export type EnemySkillFactGroup =
   | { kind: 'healing'; facts: readonly HealingFact[] }
   | { kind: 'bounce-damage'; facts: readonly BounceDamageFact[] }
   | { kind: 'bounce-count'; facts: readonly BounceCountFact[] }
-  | { kind: 'status-effect'; facts: readonly StatusEffectFact[] };
+  | StatusEffectFact;
 
 function bounceFacts(candidates: readonly EnemySkillBounceCandidate[]): EnemySkillFact[] {
   if (!candidates.length) return [];
@@ -155,6 +159,51 @@ function chanceFacts(applications: NonNullable<EnemySkillDetail['applications']>
   );
 }
 
+function statusFacts(effects: readonly EnemyStatusEffect[]): StatusEffectFact[] {
+  const visible = effects.flatMap(({ layers, ...effect }) => {
+    const activeLayers = {
+      ...(layers?.initial && layers.initial !== 1 ? { initial: layers.initial } : {}),
+      ...(layers?.max && layers.max !== 1 ? { max: layers.max } : {}),
+      ...(layers?.perStack && layers.perStack !== 1 ? { perStack: layers.perStack } : {})
+    };
+    if (Object.keys(activeLayers).length) return [{ ...effect, layers: activeLayers }];
+    return effect.baseChance !== undefined ||
+      effect.duration ||
+      effect.properties?.length ||
+      effect.periodicDamage?.length
+      ? [effect]
+      : [];
+  });
+  const values = (effect: EnemyStatusEffect) =>
+    JSON.stringify([
+      effect.baseChance,
+      effect.duration,
+      effect.properties,
+      effect.periodicDamage,
+      effect.layers
+    ]);
+  return visible.map((effect) => ({
+    kind: 'status-effect',
+    effect,
+    showConditionName:
+      effect.condition?.kind === 'has-status' &&
+      !!effect.conditionName &&
+      visible.some(
+        (other) =>
+          other !== effect &&
+          other.target === effect.target &&
+          other.statusId === effect.statusId &&
+          other.kind === effect.kind &&
+          (effect.statusId !== undefined ||
+            effect.kind !== undefined ||
+            (effect.alternative !== undefined && effect.alternative === other.alternative)) &&
+          other.condition?.kind === 'has-status' &&
+          JSON.stringify(other.condition) !== JSON.stringify(effect.condition) &&
+          values(other) !== values(effect)
+      )
+  }));
+}
+
 export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemySkillFact[] {
   if (!detail) return [];
   return [
@@ -175,10 +224,7 @@ export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemyS
       operation: kind
     })),
     ...chanceFacts(detail.applications ?? []),
-    ...(detail.statusEffects ?? []).map((effect): StatusEffectFact => ({
-      kind: 'status-effect',
-      effect
-    })),
+    ...statusFacts(detail.statusEffects ?? []),
     ...(detail.actionShifts ?? []).map(({ kind, ratio, target }): ActionFact => ({
       kind: 'action-shift',
       direction: kind,
@@ -265,15 +311,6 @@ export function groupEnemySkillFacts(
       case 'bounce-count':
         if (previous?.kind === 'bounce-count') previous.facts = [...previous.facts, fact];
         else groups.push({ kind: 'bounce-count', facts: [fact] });
-        break;
-      case 'status-effect':
-        if (
-          fact.effect.alternative &&
-          previous?.kind === 'status-effect' &&
-          fact.effect.alternative === previous.facts[0].effect.alternative
-        )
-          previous.facts = [...previous.facts, fact];
-        else groups.push({ kind: 'status-effect', facts: [fact] });
         break;
       default:
         groups.push(fact);

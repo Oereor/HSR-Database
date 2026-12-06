@@ -1,4 +1,4 @@
-import { asTaskRecord, type EnemyTaskRaw as Raw } from './enemy-skill-tasks.js';
+import { targetAlias, asTaskRecord, type EnemyTaskRaw as Raw } from './enemy-skill-tasks.js';
 import { dynamicKeyHash, type StaticValueReader } from './static-postfix.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
 
@@ -30,6 +30,52 @@ export function modifierName(raw: Raw): string | undefined {
   const field: unknown = raw.ModifierName ?? raw.ModifierKey;
   const name = typeof field === 'string' ? field : asTaskRecord(field)?.Value;
   return typeof name === 'string' && name.length > 0 ? name : undefined;
+}
+
+/** Resolve one presence predicate, retaining the caster scope for internal evaluation only. */
+export function modifierPresence(
+  predicate: unknown,
+  lookup: ModifierLookup | undefined,
+  ability: Raw
+) {
+  const outer = asTaskRecord(predicate);
+  if (!outer) return undefined;
+  const inverted = outer.$type === 'RPG.GameCore.ByNot';
+  if (inverted && Object.keys(outer).some((key) => !['$type', 'Predicate'].includes(key)))
+    return undefined;
+  const row = inverted ? asTaskRecord(outer.Predicate) : outer;
+  if (
+    row?.$type !== 'RPG.GameCore.ByIsContainModifier' ||
+    Object.keys(row).some(
+      (key) => !['$type', 'TargetType', 'ModifierName', 'Inverse', 'CasterFilter'].includes(key)
+    ) ||
+    (row.Inverse !== undefined && typeof row.Inverse !== 'boolean')
+  )
+    return undefined;
+  const plainAlias = (value: unknown) => {
+    const target = asTaskRecord(value);
+    if (
+      target &&
+      ((target.$type !== undefined && target.$type !== 'RPG.GameCore.TargetAlias') ||
+        Object.keys(target).some((key) => key !== 'Alias' && key !== '$type'))
+    )
+      return undefined;
+    return targetAlias(value);
+  };
+  const name = modifierName(row);
+  const alias = plainAlias(row.TargetType);
+  const casterOnly = row.CasterFilter !== undefined;
+  if (!name || !alias || (casterOnly && plainAlias(row.CasterFilter) !== 'Caster'))
+    return undefined;
+  const binding = lookupEnemyModifier(lookup, ability, name);
+  if ('reason' in binding) return undefined;
+  return {
+    name,
+    alias,
+    casterOnly,
+    negated: inverted !== (row.Inverse === true),
+    definition: binding.definition
+  };
 }
 
 function definitionIn(
@@ -134,6 +180,7 @@ export function bindModifierArguments(
     if (receiver?.ReadInfo?.Type === 'None' && Object.hasOwn(receiver, 'DefaultValue')) {
       const fixed = asTaskRecord(receiver.DefaultValue);
       const value = fixed?.IsDynamic === false ? resolve(fixed) : undefined;
+      diagnostic?.(value === undefined ? 'modifier-default-unknown' : 'modifier-default-resolved');
       slots.set(hash, value ?? { reason: 'modifier-default-unknown', hash });
     }
   }

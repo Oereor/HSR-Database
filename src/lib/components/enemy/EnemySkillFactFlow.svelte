@@ -132,7 +132,7 @@
     Physical: m.enemy_status_bleed
   };
 
-  function statusPresentation(effect: EnemyStatusEffect) {
+  function statusPresentation(effect: EnemyStatusEffect, showConditionName: boolean) {
     const name =
       effect.name ??
       (effect.kind === 'mind-control'
@@ -143,9 +143,14 @@
         ? targetLabels[effect.target]()
         : m.enemy_status_selection_limit({ count: String(effect.selectionLimit) });
     const condition =
-      effect.condition === 'primary-shocked'
-        ? m.enemy_status_primary_shocked()
-        : effect.condition === 'conditional'
+      effect.condition?.kind === 'has-status' && showConditionName && effect.conditionName
+        ? (effect.condition.negated
+            ? m.enemy_status_condition_without
+            : m.enemy_status_condition_with)({
+            target: targetLabels[effect.condition.target](),
+            status: effect.conditionName
+          })
+        : effect.condition
           ? m.enemy_skill_bounce_conditional()
           : undefined;
     const qualifier = condition
@@ -228,9 +233,7 @@
           [
             ['initial', m.enemy_status_layer_initial],
             ['max', m.enemy_status_layer_max],
-            ['perStack', m.enemy_status_layer_increment],
-            ['definitionMax', m.enemy_status_layer_definition_max],
-            ['applicationMax', m.enemy_status_layer_application_max]
+            ['perStack', m.enemy_status_layer_increment]
           ] as const
         ).flatMap(([key, label]) =>
           layers?.[key] === undefined
@@ -414,41 +417,34 @@
     <ul class="skill-facts__flow" role="list" data-enemy-fact-flow>
       {#each groups as group}
         {#if group.kind === 'status-effect'}
-          <li class="skill-facts__group skill-facts__status" data-enemy-fact="status-effect">
-            {#each group.facts as { effect }, index (effect.key)}
-              {@const status = statusPresentation(effect)}
-              {#if index > 0}
-                <span class="skill-facts__separator">{m.enemy_status_alternative()}</span>
-              {/if}
+          {@const { effect, showConditionName } = group}
+          {@const status = statusPresentation(effect, showConditionName)}
+          <li
+            class="skill-facts__group skill-facts__status"
+            data-enemy-fact="status-effect"
+            data-status-effect={effect.key}
+            data-status-id={effect.statusId}
+            data-status-target={effect.target}
+            data-status-condition={effect.condition?.kind}
+            data-status-alternative={effect.alternative}
+          >
+            {#if status.name}
+              <span class="skill-facts__status-name"><GameText text={status.name} /></span>
+            {/if}
+            <span data-fact-qualifier>{status.qualifier}</span>
+            {#each status.readings as reading}
               <span
-                class="skill-facts__status-instance"
-                data-status-effect={effect.key}
-                data-status-id={effect.statusId}
-                data-status-target={effect.target}
-                data-status-condition={effect.condition}
-                data-status-alternative={effect.alternative}
+                class="skill-facts__part"
+                data-status-fact={reading.kind}
+                data-status-property={'property' in reading ? reading.property : undefined}
+                data-status-completeness={'completeness' in reading
+                  ? reading.completeness
+                  : undefined}
+                data-status-granularity={'granularity' in reading ? reading.granularity : undefined}
+                data-fact-scaling={'scaling' in reading ? reading.scaling : undefined}
               >
-                {#if status.name}
-                  <span class="skill-facts__status-name"><GameText text={status.name} /></span>
-                {/if}
-                <span data-fact-qualifier>{status.qualifier}</span>
-                {#each status.readings as reading}
-                  <span
-                    class="skill-facts__part"
-                    data-status-fact={reading.kind}
-                    data-status-property={'property' in reading ? reading.property : undefined}
-                    data-status-completeness={'completeness' in reading
-                      ? reading.completeness
-                      : undefined}
-                    data-status-granularity={'granularity' in reading
-                      ? reading.granularity
-                      : undefined}
-                    data-fact-scaling={'scaling' in reading ? reading.scaling : undefined}
-                  >
-                    <span class="skill-facts__label" data-fact-label>{reading.label}</span>
-                    <strong data-fact-reading>{reading.value}</strong>
-                  </span>
-                {/each}
+                <span class="skill-facts__label" data-fact-label>{reading.label}</span>
+                <strong data-fact-reading>{reading.value}</strong>
               </span>
             {/each}
           </li>
@@ -553,16 +549,9 @@
   .skill-facts__group {
     gap: var(--space-1);
   }
-  .skill-facts__status,
-  .skill-facts__status-instance {
-    gap: var(--space-1) var(--space-3);
-    max-width: 100%;
-    min-width: 0;
-  }
-  .skill-facts__status-instance {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+  .skill-facts__status {
+    flex-basis: 100%;
+    column-gap: var(--space-3);
   }
   .skill-facts__status-name {
     color: var(--text-body);

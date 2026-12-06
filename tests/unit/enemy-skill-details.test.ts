@@ -621,6 +621,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '8003050',
       '8003011',
       '4064012',
+      '4064010',
       '4035010',
       '5032010',
       '8012010'
@@ -689,6 +690,10 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       { target: 'other-marked', multipliers: ['4'], scaling: 'attack' },
       { target: 'marked', multipliers: ['12'], scaling: 'attack' }
     ]);
+    expect(get('4064010', '406401007')?.damage).toEqual([
+      { target: 'other-marked', multipliers: ['4.5'], scaling: 'attack' },
+      { target: 'marked', multipliers: ['14'], scaling: 'attack' }
+    ]);
     expect(get('4064012', '406401204')?.damage?.[0].multipliers).toEqual(['6']);
     expect(get('2004010', '200401002')?.damage).toEqual([
       { target: 'primary', multipliers: ['3'], scaling: 'attack' },
@@ -756,7 +761,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       [2, 1].map((selectionLimit) => ({
         target: 'selected-players',
         selectionLimit,
-        condition: 'conditional',
+        condition: { kind: 'conditional' },
         baseChance: '0.8',
         properties: [{ property: 'defence', unit: 'ratio', value: '-0.3', granularity: 'status' }]
       }))
@@ -783,6 +788,22 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     }
   });
 
+  it('publishes the checked status identity independently of the applied status', () => {
+    expect(get('5032010', '503201001')?.statusEffects).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          statusId: '250320102',
+          condition: {
+            kind: 'has-status',
+            statusId: '250320104',
+            target: 'self',
+            negated: false
+          }
+        })
+      ])
+    );
+  });
+
   it('keeps periodic components, targets, alternatives and overrides associated', () => {
     const shockComponent = {
       element: 'Lightning',
@@ -803,7 +824,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     expect(get('200401001', '200401002')?.statusEffects).toMatchObject([
       {
         target: 'adjacent',
-        condition: 'primary-shocked',
+        condition: { kind: 'conditional' },
         periodicDamage: [shockComponent]
       }
     ]);
@@ -812,7 +833,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       {
         alternative: 'r1',
         duration: { turns: 2 },
-        layers: { definitionMax: 5, applicationMax: 3 },
+        layers: { perStack: 1 },
         periodicDamage: [
           { element: 'Wind', ratio: '0.9', granularity: 'per-layer', completeness: 'complete' }
         ]
@@ -820,7 +841,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       {
         alternative: 'r1',
         duration: { turns: 2 },
-        layers: { definitionMax: 1, applicationMax: 3 },
+        layers: { perStack: 1 },
         periodicDamage: [
           {
             element: 'Lightning',

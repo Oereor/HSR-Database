@@ -189,3 +189,198 @@ describe('enemy status application', () => {
     ).toEqual({ turns: 4 });
   });
 });
+
+describe('status condition ownership', () => {
+  const guarded = (predicate: EnemyTaskRaw, retarget = false) => {
+    const add = (turns: number) =>
+      op('AddModifier', {
+        ModifierName: { Value: 'Effect' },
+        TargetType: alias(retarget ? 'ParamEntity' : 'AbilityTargetEntity'),
+        LifeTime: fixed(turns)
+      });
+    const branch = op('PredicateTaskList', {
+      Predicate: predicate,
+      SuccessTaskList: [add(2)],
+      FailedTaskList: [add(3)]
+    });
+    return parseEnemySkillDetail({
+      skillId: '2',
+      triggerKey: 'Skill01',
+      character: { SkillAbilityList: [{ Skill: 'Skill01', AbilityList: ['Attack'] }] },
+      ability: {
+        AbilityList: [
+          {
+            Name: 'Attack',
+            Modifiers: {
+              First: {},
+              Second: {},
+              Unnamed: {},
+              Effect: { LifeStepMoment: 'ModifierPhase1End' }
+            },
+            OnStart: retarget
+              ? [op('Retarget', { TargetType: alias('AllEnemy'), TaskList: [branch] })]
+              : [branch]
+          }
+        ]
+      },
+      params: new Map(),
+      statusesByModifier: new Map([
+        ['First', '1'],
+        ['Second', '2'],
+        ['Effect', '3']
+      ])
+    })?.statusEffects;
+  };
+  function presence(name: string, target: string, overrides = {}) {
+    return op('ByIsContainModifier', {
+      ModifierName: { Value: name },
+      TargetType: alias(target),
+      ...overrides
+    });
+  }
+  it('preserves the checked status and branch polarity independent of the applied status', () => {
+    for (const [name, id] of [
+      ['First', '1'],
+      ['Second', '2']
+    ]) {
+      const effects = guarded(presence(name, 'Caster'));
+      expect(
+        effects?.map(({ condition, statusId, duration }) => [condition, statusId, duration?.turns])
+      ).toEqual(
+        [false, true].map((negated, i) => [
+          { kind: 'has-status', target: 'self', statusId: id, negated },
+          '3',
+          i + 2
+        ])
+      );
+    }
+    expect(
+      guarded(op('ByNot', { Predicate: presence('First', 'Caster') }))?.[0].condition
+    ).toMatchObject({ kind: 'has-status', negated: true });
+    expect(guarded(presence('First', 'Caster', { Inverse: true }))?.[0].condition).toMatchObject({
+      kind: 'has-status',
+      negated: true
+    });
+  });
+  it('uses the current selection and downgrades ambiguous checks', () => {
+    expect(guarded(presence('First', 'ParamEntity'), true)?.[0]).toMatchObject({
+      target: 'selected-players',
+      condition: { kind: 'has-status', target: 'selected-players' }
+    });
+    for (const predicate of [
+      presence('First', 'AbilityTargetEntity'),
+      presence('First', 'AllEnemy'),
+      presence('Unnamed', 'ParamEntity'),
+      presence('Missing', 'ParamEntity'),
+      presence('First', 'ParamEntity', { CasterFilter: alias('Caster') }),
+      op('ByAnd', {
+        PredicateList: [presence('First', 'ParamEntity'), presence('Second', 'ParamEntity')]
+      })
+    ]) {
+      expect(guarded(predicate, true)?.map(({ condition }) => condition)).toEqual([
+        { kind: 'conditional' },
+        { kind: 'conditional' }
+      ]);
+    }
+  });
+});
+
+describe('periodic modifier slots', () => {
+  const layer = dynamicKeyHash('Layer');
+  const flat = dynamicKeyHash('Flat');
+  const read = (hash: number) => ({
+    IsDynamic: true,
+    PostfixExpr: { OpCodes: 'AQAR', FixedValues: [], DynamicHashes: [hash] }
+  });
+  const multiply = (hash: number) => ({
+    IsDynamic: true,
+    PostfixExpr: { OpCodes: 'AQABAQQR', FixedValues: [], DynamicHashes: [hash, layer] }
+  });
+  function tick({
+    max = 3,
+    application,
+    fixedDefault,
+    args = {},
+    layerFixed = false,
+    receiver = 'None'
+  }: {
+    max?: number;
+    application?: unknown;
+    fixedDefault?: unknown;
+    args?: EnemyTaskRaw;
+    layerFixed?: boolean;
+    receiver?: string;
+  }) {
+    return statusDetail(
+      {
+        MaxLayer: max,
+        LifeStepMoment: 'ModifierPhase1End',
+        UseSnapshotEntity: true,
+        DynamicValues: {
+          Floats: {
+            [flat]: {
+              ReadInfo: { Type: receiver },
+              ...(fixedDefault === undefined ? {} : { DefaultValue: fixedDefault })
+            }
+          }
+        },
+        _CallbackList: [
+          {
+            Event: 'OnPhase1',
+            CallbackConfig: [
+              op('SetDynamicValueByModifierValue', {
+                ReadTargetType: alias('ModifierOwnerEntity'),
+                ValueType: 'Layer',
+                DynamicKey: 'Layer',
+                Multiplier: fixed(1)
+              }),
+              op('DamageByAttackProperty', {
+                TargetType: alias('ModifierOwnerEntity'),
+                AttackProperty: {
+                  AttackType: 'DOT',
+                  DamageType: { DamageType: 'Wind' },
+                  DamagePercentage: fixed(1),
+                  DamageValue: layerFixed ? multiply(flat) : read(flat)
+                }
+              })
+            ]
+          }
+        ]
+      },
+      { DynamicValues: args, ...(application === undefined ? {} : { MaxLayer: application }) }
+    )?.statusEffects?.[0];
+  }
+  it('resolves declared and explicit fixed values without assuming a default for missing slots', () => {
+    expect(tick({ args: { Flat: fixed(0) } })?.periodicDamage?.[0]).toMatchObject({
+      ratio: '1',
+      completeness: 'complete'
+    });
+    expect(tick({ fixedDefault: fixed(0) })?.periodicDamage?.[0].completeness).toBe('complete');
+    expect(tick({ args: { Flat: fixed(4) } })?.periodicDamage?.[0]).toMatchObject({
+      ratio: '1',
+      fixed: '4',
+      completeness: 'complete'
+    });
+    for (const options of [
+      {},
+      { args: { Flat: {} }, fixedDefault: fixed(0) },
+      { args: { Flat: fixed(0) }, receiver: 'TargetProperty' }
+    ])
+      expect(tick(options)?.periodicDamage?.[0]).toMatchObject({
+        completeness: 'attack-component'
+      });
+  });
+  it('only collapses a mixed stack formula with a proven single-layer cap', () => {
+    expect(
+      tick({ max: 1, application: fixed(1), layerFixed: true, args: { Flat: fixed(2) } })
+    ).toMatchObject({
+      layers: { max: 1 },
+      periodicDamage: [{ completeness: 'complete', fixed: '2', granularity: 'per-tick' }]
+    });
+    for (const application of [fixed(3), {}]) {
+      const effect = tick({ max: 1, application, layerFixed: true, args: { Flat: fixed(2) } });
+      expect(effect?.layers?.max).toBeUndefined();
+      expect(effect?.periodicDamage?.[0]).toMatchObject({ completeness: 'attack-component' });
+    }
+  });
+});

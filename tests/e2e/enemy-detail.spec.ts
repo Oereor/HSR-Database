@@ -547,8 +547,14 @@ test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, 
   ).toContainText('90%');
   await expect(shock.locator('[data-status-completeness="attack-component"]')).toContainText('90%');
   await expect(wind.locator('[data-status-fact="duration"]')).toContainText('2');
-  await expect(wind.locator('[data-status-fact="definitionMax"]')).toContainText('5');
-  await expect(shock.locator('[data-status-fact="applicationMax"]')).toContainText('3');
+  await expect(
+    skill.locator('[data-status-fact="max"], [data-status-fact="perStack"]')
+  ).toHaveCount(0);
+  await expect(
+    skill.locator('[data-enemy-fact="status-effect"] .skill-facts__separator')
+  ).toHaveCount(0);
+  await expect(wind.locator('[data-status-fact="chance"]')).toContainText('100%');
+  await expect(shock.locator('[data-status-fact="chance"]')).toContainText('100%');
   const flow = skill.locator('[data-enemy-fact-flow]');
   await expect
     .poll(() => flow.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
@@ -559,7 +565,7 @@ test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, 
   await page.goto(prefix + '/enemies/2004010/');
   await page.locator('[data-enemy-skill-option="200401002"]').click();
   const conditional = page.locator(
-    '[data-status-effect][data-status-target="adjacent"][data-status-condition="primary-shocked"]'
+    '[data-status-effect][data-status-target="adjacent"][data-status-condition="conditional"]'
   );
   await expect(conditional.locator('[data-status-fact="periodic"]')).toContainText('75%');
 });

@@ -154,7 +154,7 @@ describe('enemy skill fact flow', () => {
         granularity: 'per-layer' as const,
         completeness: 'complete' as const
       };
-      const [status] = facts(
+      const status = facts(
         renderSkill({
           ...skill,
           detail: {
@@ -173,7 +173,8 @@ describe('enemy skill fact flow', () => {
                 alternative: 'r1',
                 name: 'Synthetic shock',
                 target: 'adjacent',
-                condition: 'primary-shocked',
+                condition: { kind: 'conditional' },
+                layers: { max: 1 },
                 periodicDamage: [
                   { ...periodic, element: 'Lightning', completeness: 'attack-component' }
                 ]
@@ -181,14 +182,16 @@ describe('enemy skill fact flow', () => {
             ]
           }
         })
-      );
+      ).join('');
       expect(status).toContain('data-enemy-fact="status-effect"');
       expect(status).toContain('data-status-target="primary"');
       expect(status).toContain('data-status-target="adjacent"');
-      expect(status).toContain('data-status-condition="primary-shocked"');
+      expect(status).toContain('data-status-condition="conditional"');
       expect(status).toContain('data-status-completeness="attack-component"');
       expect(status).toContain('data-status-fact="duration"');
       expect(status).toContain(m.enemy_status_damage_basis({ percent: '90%' }));
+      expect(status.match(/data-status-fact="max"/g)).toHaveLength(1);
+      expect(status).not.toContain('skill-facts__separator');
       expect(status.match(/data-status-alternative="r1"/g)).toHaveLength(2);
     }
   );

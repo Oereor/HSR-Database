@@ -258,7 +258,7 @@ export function parseEnemySkillDetail(
   const { bounce, matched } = collectEnemySkillBounce(selectedLoops, values);
   const damage = collectEnemySkillDamage(
     abilities,
-    source.skillId,
+    source.modifierLookup,
     resolve,
     source.onDamageDiagnostic,
     matched
@@ -348,8 +348,8 @@ export function parseEnemySkillDetail(
   );
   const statusEffects: NonNullable<EnemySkillDetailDomain['statusEffects']> = [];
   const seen = new Map<Raw, Set<string>>();
-  for (const { effect, definition } of collected) {
-    const identity = JSON.stringify(effect);
+  for (const { effect, definition, guard } of collected) {
+    const identity = JSON.stringify([effect, guard]);
     const equivalents = seen.get(definition) ?? new Set<string>();
     if (equivalents.has(identity)) continue;
     equivalents.add(identity);

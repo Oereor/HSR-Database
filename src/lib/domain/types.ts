@@ -552,6 +552,10 @@ export interface EnemyStatusPeriodicDamage {
   fixed?: import('./endgame.js').DecimalString;
 }
 
+export type EnemyStatusCondition =
+  | { kind: 'conditional' }
+  | { kind: 'has-status'; target: EnemyStatusTarget; statusId: string; negated: boolean };
+
 export interface EnemyStatusEffect {
   key: string;
   statusId?: string;
@@ -559,7 +563,8 @@ export interface EnemyStatusEffect {
   kind?: 'mind-control';
   target: EnemyStatusTarget;
   selectionLimit?: number;
-  condition?: 'conditional' | 'primary-shocked';
+  condition?: EnemyStatusCondition;
+  conditionName?: string;
   alternative?: string;
   baseChance?: import('./endgame.js').DecimalString;
   properties?: EnemyStatusProperty[];
@@ -569,8 +574,6 @@ export interface EnemyStatusEffect {
     initial?: number;
     max?: number;
     perStack?: number;
-    definitionMax?: number;
-    applicationMax?: number;
   };
 }
 

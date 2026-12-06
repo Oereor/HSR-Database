@@ -12,6 +12,12 @@ import {
   multiplyDecimals,
   parseDecimal
 } from './decimal.js';
+import {
+  lookupEnemyModifier,
+  modifierName,
+  modifierPresence,
+  type ModifierLookup
+} from './enemy-skill-modifiers.js';
 import { decodePostfix, dynamicKeyHash } from './static-postfix.js';
 import {
   childTask,
@@ -86,17 +92,95 @@ function damageTarget(value: unknown): Role | undefined {
   }
 }
 
-/** Preserve the reviewed marker meaning; it grants no numeric or scheduling exception. */
-function reviewedMarker(skillId: string, row: Raw): Marker | undefined {
-  if (skillId !== '406401207' || row.$type !== 'RPG.GameCore.Retarget') return undefined;
-  switch (row.Predicate?.ModifierName?.Value) {
-    case 'MMonster_W4_Serpent_01_Charge02_Target':
-      return 'marked';
-    case 'MMonster_W4_Serpent_01_Charge02_Target_Sub':
-      return 'other-marked';
-    default:
-      return undefined;
+/** Identify complementary marker applications before the corresponding filtered hits. */
+function complementaryMarkers(
+  ability: EnemyTaskNode,
+  lookup?: ModifierLookup
+): ReadonlyMap<Raw, Marker> {
+  if (!ability.row || !lookup) return new Map();
+  const owner = ability.row;
+  const start = childTask(ability, 'OnStart')?.children ?? [];
+  const found = new Map<Raw, Marker>();
+  const isPlayerFilter = (node: EnemyTaskNode, taskType: string) => {
+    const row = node.row;
+    return (
+      row?.$type === taskType &&
+      targetAlias(row.TargetType) === 'AllEnemy' &&
+      !row.ByRandom &&
+      row.MaxNumber === undefined
+    );
+  };
+  for (const [i, [, setup]] of start.entries()) {
+    if (setup.row?.$type !== 'RPG.GameCore.PredicateTaskList') continue;
+    const primary = modifierPresence(setup.row.Predicate, lookup, owner);
+    const marker = primary?.definition.raw;
+    if (
+      !primary ||
+      primary.negated ||
+      primary.casterOnly ||
+      primary.alias !== 'AbilityTargetEntity' ||
+      primary.definition.scope !== 'resource' ||
+      !marker?.BehaviorFlagList?.includes('AttackSign') ||
+      marker.UIConfig?.ModifierUIPriority !== 'Marker' ||
+      marker.UIConfig?.IsShowInAvatarPanel !== true
+    )
+      continue;
+    for (const [, selector] of childTask(setup, 'SuccessTaskList')?.children ?? []) {
+      if (!isPlayerFilter(selector, 'RPG.GameCore.RetargetList')) continue;
+      const exclusion = modifierPresence(selector.row?.Predicate, lookup, owner);
+      if (
+        !exclusion?.negated ||
+        exclusion.casterOnly ||
+        exclusion.alias !== 'ParamEntity' ||
+        exclusion.definition.raw !== marker
+      )
+        continue;
+      const applications = (childTask(selector, 'TaskList')?.children ?? []).filter(
+        ([, node]) =>
+          node.row?.$type === 'RPG.GameCore.AddModifier' &&
+          targetAlias(node.row.TargetType) === 'ParamEntityList'
+      );
+      if (applications.length !== 1) continue;
+      const name = modifierName(applications[0][1].row!);
+      const secondary = name && lookupEnemyModifier(lookup, owner, name);
+      if (
+        !secondary ||
+        !('definition' in secondary) ||
+        secondary.definition.scope !== 'resource' ||
+        secondary.definition.file !== primary.definition.file ||
+        secondary.definition.raw === marker ||
+        !secondary.definition.raw.BehaviorFlagList?.includes('AttackSign') ||
+        secondary.definition.raw.UIConfig?.IsShowInAvatarPanel
+      )
+        continue;
+      const hits = new Map<Raw, Marker>();
+      for (const [, hit] of start.slice(i + 1)) {
+        if (
+          !isPlayerFilter(hit, 'RPG.GameCore.Retarget') ||
+          !(childTask(hit, 'TaskList')?.children ?? []).some(
+            ([, node]) =>
+              node.row?.$type === DAMAGE_TASK && targetAlias(node.row.TargetType) === 'ParamEntity'
+          )
+        )
+          continue;
+        const selection = modifierPresence(hit.row?.Predicate, lookup, owner);
+        if (
+          !selection ||
+          selection.negated ||
+          selection.casterOnly ||
+          selection.alias !== 'ParamEntity'
+        )
+          continue;
+        if (selection.definition.raw === marker) hits.set(hit.row!, 'marked');
+        if (selection.definition.raw === secondary.definition.raw)
+          hits.set(hit.row!, 'other-marked');
+      }
+      if (new Set(hits.values()).size !== 2) continue;
+      if (found.size) return new Map();
+      for (const [hit, role] of hits) found.set(hit, role);
+    }
   }
+  return found;
 }
 
 export function normalizeEnemySkillMultipliers(values: readonly DecimalString[]): DecimalString[] {
@@ -301,7 +385,7 @@ function localCandidates(hits: readonly Hit[], publish: Publish): void {
 /** Each ability/list boundary produces candidates independently, without runtime path expansion. */
 export function collectEnemySkillDamage(
   abilities: readonly EnemyTaskNode[],
-  skillId: string,
+  modifierLookup: ModifierLookup | undefined,
   resolve: Resolve,
   onDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void,
   excluded: ReadonlySet<Raw> = new Set()
@@ -315,6 +399,7 @@ export function collectEnemySkillDamage(
     if (found) found.values.push(value);
     else candidates.set(key, { row, values: [value] });
   };
+  let markers: ReadonlyMap<Raw, Marker>;
   const walk = (
     node: EnemyTaskNode,
     degraded: boolean,
@@ -385,7 +470,7 @@ export function collectEnemySkillDamage(
       );
       return;
     }
-    const nextMarker = reviewedMarker(skillId, row) ?? marker;
+    const nextMarker = markers.get(row);
     const nextDegraded = degraded || row.$type === 'RPG.GameCore.Retarget';
     for (const [key, child] of children) {
       if (['Modifiers', 'GlobalModifiers', '_CallbackList'].includes(key)) continue;
@@ -394,14 +479,17 @@ export function collectEnemySkillDamage(
       walk(
         child,
         nextDegraded || callbackDegraded,
-        nextMarker,
+        key === 'TaskList' ? nextMarker : undefined,
         LINEAR_LISTS.has(key),
         key === 'TaskList' && row.$type === 'RPG.GameCore.Retarget' && !!row.TargetType,
         casterBound
       );
     }
   };
-  for (const ability of abilities) walk(ability, false);
+  for (const ability of abilities) {
+    markers = complementaryMarkers(ability, modifierLookup);
+    walk(ability, false);
+  }
   for (const reason of reasons) onDiagnostic?.(reason);
   return [...candidates.values()].map(({ row, values }) => ({
     ...row,

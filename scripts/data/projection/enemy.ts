@@ -253,6 +253,17 @@ export function projectEnemySkillDescription(
   );
 }
 
+function projectStatusName(id: string | undefined, context: EnemyProjectionContext) {
+  const nameSource = id && context.statusNamesById?.get(id);
+  if (!id || !nameSource) return undefined;
+  return projectText(context.resolver, nameSource, source('enemy-status', id, 'StatusName'), '', {
+    requirement: 'required',
+    visibility: 'emitted',
+    fallbackUsed: true,
+    productRouteReachability: 'reachable'
+  });
+}
+
 function projectSkillDetail(
   detail: EnemySkillDetailDomain,
   context: EnemyProjectionContext
@@ -290,21 +301,16 @@ function projectSkillDetail(
     ...(detail.statusEffects
       ? {
           statusEffects: detail.statusEffects.map((effect) => {
-            const nameSource = effect.statusId && context.statusNamesById?.get(effect.statusId);
-            if (!effect.statusId || !nameSource) return effect;
-            const name = projectText(
-              context.resolver,
-              nameSource,
-              source('enemy-status', effect.statusId, 'StatusName'),
-              '',
-              {
-                requirement: 'required',
-                visibility: 'emitted',
-                fallbackUsed: true,
-                productRouteReachability: 'reachable'
-              }
-            );
-            return name ? { ...effect, name } : effect;
+            const name = projectStatusName(effect.statusId, context);
+            const conditionName =
+              effect.condition?.kind === 'has-status'
+                ? projectStatusName(effect.condition.statusId, context)
+                : undefined;
+            return {
+              ...effect,
+              ...(name ? { name } : {}),
+              ...(conditionName ? { conditionName } : {})
+            };
           })
         }
       : {})

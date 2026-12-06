@@ -44,6 +44,7 @@ export function enemySkillNumericValues(detail?: EnemySkillDetail | EnemySkillDe
     statusEffects: detail?.statusEffects?.map((effect) => {
       const numeric = { ...effect } as import('../../src/lib/domain/types.js').EnemyStatusEffect;
       delete numeric.name;
+      delete numeric.conditionName;
       return numeric;
     })
   };
