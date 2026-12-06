@@ -22,6 +22,7 @@ import {
   type EnemyTaskNode,
   type EnemyTaskRaw as Raw
 } from './enemy-skill-tasks.js';
+import { collectEnemyStatusEffects } from './enemy-skill-status.js';
 import type { ModifierLookup } from './enemy-skill-modifiers.js';
 export type { EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
 
@@ -230,7 +231,7 @@ export function parseEnemySkillDetail(
     .map(abilityTaskTree);
   const tasks: Task[] = [];
   for (const ability of abilities)
-    visitTasks(ability, (raw, conditional) => tasks.push({ raw, conditional }));
+    visitTasks(ability, (raw, conditional) => tasks.push({ raw, conditional }), false, true);
   const floats = source.character.DynamicValues?.Floats ?? {};
   const values = analyzeEnemyStaticValues(
     abilities.flatMap(({ row }) => (row ? [row] : [])),
@@ -263,6 +264,7 @@ export function parseEnemySkillDetail(
     matched
   );
   const statusCandidates: Array<{
+    task: Raw;
     modifierName: string;
     statusId?: string;
     role: EnemySkillDamageTarget | 'self';
@@ -297,6 +299,7 @@ export function parseEnemySkillDetail(
         continue;
       }
       statusCandidates.push({
+        task: raw,
         modifierName,
         ...(source.statusesByModifier.has(modifierName)
           ? { statusId: source.statusesByModifier.get(modifierName)! }
@@ -335,6 +338,24 @@ export function parseEnemySkillDetail(
     )
       distinct.push(candidate);
   }
+  const collected = collectEnemyStatusEffects(
+    abilities,
+    values,
+    source.modifierLookup,
+    source.statusesByModifier,
+    source.mountedAbilities,
+    source.onStaticDiagnostic
+  );
+  const statusEffects: NonNullable<EnemySkillDetailDomain['statusEffects']> = [];
+  const seen = new Map<Raw, Set<string>>();
+  for (const { effect, definition } of collected) {
+    const identity = JSON.stringify(effect);
+    const equivalents = seen.get(definition) ?? new Set<string>();
+    if (equivalents.has(identity)) continue;
+    equivalents.add(identity);
+    seen.set(definition, equivalents);
+    statusEffects.push({ key: 's' + (statusEffects.length + 1), ...effect });
+  }
   const uniqueApplications: NonNullable<EnemySkillDetailDomain['applications']> = [];
   for (const candidate of distinct) {
     const competitors = distinct.filter(
@@ -347,6 +368,24 @@ export function parseEnemySkillDetail(
       source.onChanceDiagnostic?.('chance-ambiguous-application');
       continue;
     }
+    const peers = statusCandidates.filter(
+      ({ modifierName, role, chance }) =>
+        modifierName === candidate.modifierName &&
+        role === candidate.role &&
+        decimalEquals(chance, candidate.chance)
+    );
+    if (
+      peers.every(({ task }) =>
+        collected.some(
+          ({ task: source, effect }) =>
+            source === task &&
+            effect.baseChance !== undefined &&
+            decimalEquals(effect.baseChance, candidate.chance)
+        )
+      ) &&
+      peers.length
+    )
+      continue;
     uniqueApplications.push({
       baseChance: candidate.chance,
       ...(candidate.statusId ? { statusId: candidate.statusId } : {}),
@@ -360,7 +399,8 @@ export function parseEnemySkillDetail(
     !uniqueApplications.length &&
     !actionShifts.length &&
     !healing.length &&
-    !bounce.length
+    !bounce.length &&
+    !statusEffects.length
   )
     return undefined;
   return {
@@ -370,6 +410,7 @@ export function parseEnemySkillDetail(
     ...(uniqueApplications.length ? { applications: uniqueApplications } : {}),
     ...(actionShifts.length ? { actionShifts } : {}),
     ...(healing.length ? { healing } : {}),
-    ...(bounce.length ? { bounce } : {})
+    ...(bounce.length ? { bounce } : {}),
+    ...(statusEffects.length ? { statusEffects } : {})
   };
 }

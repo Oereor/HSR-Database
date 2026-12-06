@@ -583,6 +583,10 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       readTable<Record<string, any>>(root, 'MonsterStatusConfig')
     ]);
     const ids = new Set([
+      '4014010',
+      '4053010',
+      '2002010',
+      '1004032',
       '1002011',
       '1002020',
       '1002041',
@@ -720,35 +724,123 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     ]);
   });
 
-  it('publishes numeric applications with optional status identity', () => {
-    expect(get('3003051', '300305101')?.applications).toEqual([
-      {
-        statusId: '230030501',
-        target: 'primary',
-        baseChance: '1'
-      },
-      {
-        statusId: '230030502',
-        target: 'primary',
-        baseChance: '1'
-      }
+  it('associates configured probabilities with concrete status targets', () => {
+    const figure = get('3003051', '300305101');
+    expect(figure?.applications).toBeUndefined();
+    expect(figure?.statusEffects).toMatchObject([
+      { statusId: '230030501', target: 'primary', baseChance: '1' },
+      { statusId: '230030502', target: 'primary', baseChance: '1' }
     ]);
-    expect(get('1002040', '100204001')?.applications?.[0]).toMatchObject({
+    expect(get('1002040', '100204001')?.statusEffects?.[0]).toMatchObject({
       statusId: '210010101',
-      baseChance: '1'
+      baseChance: '1',
+      duration: { turns: 2 },
+      properties: [{ property: 'defence', unit: 'ratio', value: '-0.5', granularity: 'status' }]
     });
-    expect(get('2004010', '200401004')?.applications).toEqual([
-      { target: 'primary', baseChance: '1.2' }
-    ]);
-    expect(get('2004010', '200401001')?.applications).toEqual([
-      { target: 'primary', baseChance: '1' }
-    ]);
-    expect(get('3003013', '300301301')?.applications).toEqual(
+    expect(get('2004010', '200401004')?.statusEffects?.[0]).toMatchObject({
+      kind: 'mind-control',
+      target: 'primary',
+      baseChance: '1.2',
+      duration: { turns: 3 }
+    });
+    expect(get('300301301', '300301301')?.statusEffects).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ baseChance: '0.8' }),
-        expect.objectContaining({ baseChance: '0.5' })
+        expect.objectContaining({
+          target: 'primary',
+          baseChance: '0.5',
+          properties: [{ property: 'speed', unit: 'ratio', value: '-0.2', granularity: 'status' }]
+        })
       ])
     );
+    expect(get('201201001', '201201001')?.statusEffects).toMatchObject(
+      [2, 1].map((selectionLimit) => ({
+        target: 'selected-players',
+        selectionLimit,
+        condition: 'conditional',
+        baseChance: '0.8',
+        properties: [{ property: 'defence', unit: 'ratio', value: '-0.3', granularity: 'status' }]
+      }))
+    );
+    expect(
+      get('401301001', '401301004')?.statusEffects?.flatMap(({ properties }) => properties ?? []) ??
+        []
+    ).not.toContainEqual(expect.objectContaining({ property: 'damage-taken' }));
+  });
+
+  it('publishes distinct rate, point and mitigation channels from locked status writes', () => {
+    for (const [monster, skill, property, unit, value] of [
+      ['1002020', '100202002', 'attack', 'ratio', '0.3'],
+      ['1004032', '100403205', 'speed', 'points', '50'],
+      ['1004010', '100401005', 'damage-dealt', 'ratio', '0.25'],
+      ['2002010', '200201001', 'damage-taken', 'ratio', '0.25'],
+      ['4014010', '401401009', 'damage-reduction', 'ratio', '0.3'],
+      ['4053010', '405301002', 'resistance', 'ratio', '-0.15']
+    ]) {
+      const properties = get(monster, skill)?.statusEffects?.flatMap(
+        (status) => status.properties ?? []
+      );
+      expect(properties).toContainEqual({ property, unit, value, granularity: 'status' });
+    }
+  });
+
+  it('keeps periodic components, targets, alternatives and overrides associated', () => {
+    const shockComponent = {
+      element: 'Lightning',
+      ratio: '0.75',
+      scaling: 'applier-attack',
+      granularity: 'per-tick',
+      completeness: 'attack-component'
+    };
+    expect(get('200401001', '200401001')?.statusEffects).toMatchObject([
+      {
+        target: 'primary',
+        baseChance: '1',
+        duration: { turns: 3 },
+        layers: { max: 1 },
+        periodicDamage: [shockComponent]
+      }
+    ]);
+    expect(get('200401001', '200401002')?.statusEffects).toMatchObject([
+      {
+        target: 'adjacent',
+        condition: 'primary-shocked',
+        periodicDamage: [shockComponent]
+      }
+    ]);
+    const effects = get('300305101', '300305101')?.statusEffects;
+    expect(effects).toMatchObject([
+      {
+        alternative: 'r1',
+        duration: { turns: 2 },
+        layers: { definitionMax: 5, applicationMax: 3 },
+        periodicDamage: [
+          { element: 'Wind', ratio: '0.9', granularity: 'per-layer', completeness: 'complete' }
+        ]
+      },
+      {
+        alternative: 'r1',
+        duration: { turns: 2 },
+        layers: { definitionMax: 1, applicationMax: 3 },
+        periodicDamage: [
+          {
+            element: 'Lightning',
+            ratio: '0.9',
+            granularity: 'per-layer',
+            completeness: 'attack-component'
+          }
+        ]
+      }
+    ]);
+    expect(effects?.map(({ layers }) => layers?.max)).toEqual([undefined, undefined]);
+    expect(
+      get('300305103', '300305101')?.statusEffects?.map(({ duration, periodicDamage }) => [
+        duration,
+        periodicDamage?.[0].ratio
+      ])
+    ).toEqual([
+      [undefined, '1.2'],
+      [undefined, '1.2']
+    ]);
   });
 
   it('keeps action shifts and omits skills without supported numeric facts', () => {

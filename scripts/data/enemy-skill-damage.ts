@@ -388,6 +388,7 @@ export function collectEnemySkillDamage(
     const nextMarker = reviewedMarker(skillId, row) ?? marker;
     const nextDegraded = degraded || row.$type === 'RPG.GameCore.Retarget';
     for (const [key, child] of children) {
+      if (['Modifiers', 'GlobalModifiers', '_CallbackList'].includes(key)) continue;
       const callbackDegraded =
         !!row.Name && key !== 'OnStart' && !!childTask(node, 'OnStart')?.hasRetarget;
       walk(
@@ -396,7 +397,7 @@ export function collectEnemySkillDamage(
         nextMarker,
         LINEAR_LISTS.has(key),
         key === 'TaskList' && row.$type === 'RPG.GameCore.Retarget' && !!row.TargetType,
-        casterBound && !['Modifiers', 'GlobalModifiers', '_CallbackList'].includes(key)
+        casterBound
       );
     }
   };

@@ -1,3 +1,5 @@
+import type { DecimalString } from '../../../src/lib/domain/endgame.js';
+import { ENEMY_STATUS_PROPERTIES } from '../../../src/lib/domain/types.js';
 import { isElementType } from '../../../src/lib/domain/elements.js';
 import { decimalEquals } from '../../../src/lib/domain/decimal.js';
 import { enemyDetailHref } from '../../../src/lib/domain/enemy-view.js';
@@ -12,8 +14,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && /^[1-9]\d*$/.test(value);
-const isDecimal = (value: unknown): value is string =>
+const isDecimal = (value: unknown): value is DecimalString =>
   typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value);
+const ZERO = '0' as DecimalString;
 const isName = (value: unknown): boolean => typeof value === 'string' && !!value.trim();
 const unique = <T>(values: T[]): boolean => new Set(values).size === values.length;
 
@@ -162,6 +165,151 @@ function isHealing(value: unknown): boolean {
       (row.conditional === undefined || row.conditional === true),
     ({ target, scaling, ratio, conditional }) => [target, scaling, ratio, conditional]
   );
+}
+
+function recordKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+
+const isPositiveInteger = (value: unknown) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+function isStatusEffects(value: unknown): boolean {
+  if (!Array.isArray(value) || !value.length) return false;
+  const groups: string[] = [];
+  for (const effect of value) {
+    if (
+      !isRecord(effect) ||
+      !recordKeys(effect, [
+        'key',
+        'statusId',
+        'name',
+        'kind',
+        'target',
+        'selectionLimit',
+        'condition',
+        'alternative',
+        'baseChance',
+        'properties',
+        'duration',
+        'periodicDamage',
+        'layers'
+      ]) ||
+      typeof effect.key !== 'string' ||
+      !/^s[1-9]\d*$/.test(effect.key) ||
+      (effect.statusId !== undefined && !isId(effect.statusId)) ||
+      (effect.name !== undefined && (!isName(effect.name) || !effect.statusId)) ||
+      (effect.kind !== undefined && effect.kind !== 'mind-control') ||
+      ![
+        'self',
+        'primary',
+        'adjacent',
+        'primary-and-adjacent',
+        'all',
+        'player-team',
+        'enemy-team',
+        'other-enemies',
+        'summons',
+        'selected-enemies',
+        'selected-players'
+      ].includes(String(effect.target)) ||
+      (effect.selectionLimit !== undefined &&
+        (!isPositiveInteger(effect.selectionLimit) || effect.target !== 'selected-players')) ||
+      (effect.condition !== undefined &&
+        !['conditional', 'primary-shocked'].includes(String(effect.condition))) ||
+      (effect.alternative !== undefined &&
+        (typeof effect.alternative !== 'string' || !/^r[1-9]\d*$/.test(effect.alternative))) ||
+      (effect.baseChance !== undefined &&
+        (!isDecimal(effect.baseChance) || effect.baseChance.startsWith('-'))) ||
+      (!effect.properties && !effect.duration && !effect.periodicDamage && !effect.layers)
+    )
+      return false;
+    groups.push(effect.key);
+    if (
+      effect.duration !== undefined &&
+      (!isRecord(effect.duration) ||
+        !recordKeys(effect.duration, ['turns']) ||
+        !isPositiveInteger(effect.duration.turns))
+    )
+      return false;
+    if (
+      effect.layers !== undefined &&
+      (!isRecord(effect.layers) ||
+        !recordKeys(effect.layers, [
+          'initial',
+          'max',
+          'perStack',
+          'definitionMax',
+          'applicationMax'
+        ]) ||
+        !Object.values(effect.layers).length ||
+        !Object.values(effect.layers).every(isPositiveInteger) ||
+        ((effect.layers.definitionMax !== undefined ||
+          effect.layers.applicationMax !== undefined) &&
+          (effect.layers.max !== undefined ||
+            !effect.periodicDamage ||
+            !isPositiveInteger(effect.layers.definitionMax) ||
+            !isPositiveInteger(effect.layers.applicationMax) ||
+            effect.layers.definitionMax === effect.layers.applicationMax)) ||
+        (typeof effect.layers.initial === 'number' &&
+          typeof effect.layers.max === 'number' &&
+          effect.layers.initial > effect.layers.max))
+    )
+      return false;
+    if (
+      effect.properties !== undefined &&
+      (!Array.isArray(effect.properties) ||
+        !effect.properties.length ||
+        !unique(effect.properties.map((row) => JSON.stringify(row))) ||
+        !effect.properties.every(
+          (row) =>
+            isRecord(row) &&
+            recordKeys(row, ['property', 'element', 'unit', 'value', 'granularity']) &&
+            ENEMY_STATUS_PROPERTIES.some((channel) => channel === row.property) &&
+            (row.element === undefined ||
+              (row.property === 'resistance' && isElementType(row.element as string))) &&
+            ['points', 'ratio'].includes(String(row.unit)) &&
+            (row.unit === 'ratio' ||
+              ['attack', 'defence', 'speed', 'max-hp'].includes(String(row.property))) &&
+            isDecimal(row.value) &&
+            !decimalEquals(row.value, ZERO) &&
+            ['status', 'per-layer'].includes(String(row.granularity))
+        ))
+    )
+      return false;
+    if (
+      effect.periodicDamage !== undefined &&
+      (!Array.isArray(effect.periodicDamage) ||
+        !effect.periodicDamage.length ||
+        !unique(effect.periodicDamage.map((row) => JSON.stringify(row))) ||
+        !effect.periodicDamage.every(
+          (row) =>
+            isRecord(row) &&
+            recordKeys(row, [
+              'element',
+              'scaling',
+              'ratio',
+              'granularity',
+              'completeness',
+              'fixed'
+            ]) &&
+            isElementType(row.element as string) &&
+            row.scaling === 'applier-attack' &&
+            isDecimal(row.ratio) &&
+            !row.ratio.startsWith('-') &&
+            !decimalEquals(row.ratio, ZERO) &&
+            ['per-tick', 'per-layer'].includes(String(row.granularity)) &&
+            ['complete', 'attack-component'].includes(String(row.completeness)) &&
+            (row.fixed === undefined ||
+              (row.completeness === 'complete' &&
+                isDecimal(row.fixed) &&
+                !row.fixed.startsWith('-') &&
+                !decimalEquals(row.fixed, ZERO)))
+        ))
+    )
+      return false;
+  }
+  return unique(groups);
 }
 
 function isBounceHit(value: unknown): value is EnemySkillBounceHit {
@@ -337,6 +485,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       'actionShifts' in skill ||
       'healing' in skill ||
       'bounce' in skill ||
+      'statusEffects' in skill ||
       containsRawSkillField(skill)
     )
       throw new Error(`Enemy ${id} has an invalid shared skill definition`);
@@ -418,7 +567,8 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
           (detail.damage !== undefined && !isDamage(detail.damage)) ||
           (detail.actionShifts !== undefined && !isActionShifts(detail.actionShifts)) ||
           (detail.healing !== undefined && !isHealing(detail.healing)) ||
-          (detail.bounce !== undefined && !isBounce(detail.bounce)))
+          (detail.bounce !== undefined && !isBounce(detail.bounce)) ||
+          (detail.statusEffects !== undefined && !isStatusEffects(detail.statusEffects)))
       )
         throw new Error(
           `Monster ${monster.monsterId} skill ${binding.id} has invalid numeric details`

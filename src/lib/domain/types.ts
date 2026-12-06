@@ -519,6 +519,61 @@ export type EnemySkillEffectTarget =
   | 'summons'
   | 'selected-enemies';
 
+export const ENEMY_STATUS_PROPERTIES = [
+  'attack',
+  'defence',
+  'speed',
+  'max-hp',
+  'damage-dealt',
+  'damage-taken',
+  'damage-reduction',
+  'resistance',
+  'critical-rate',
+  'critical-damage',
+  'effect-resistance'
+] as const;
+
+export type EnemyStatusTarget = EnemySkillEffectTarget | 'selected-players';
+
+export interface EnemyStatusProperty {
+  property: (typeof ENEMY_STATUS_PROPERTIES)[number];
+  element?: import('./elements.js').ElementType;
+  unit: 'ratio' | 'points';
+  value: import('./endgame.js').DecimalString;
+  granularity: 'status' | 'per-layer';
+}
+
+export interface EnemyStatusPeriodicDamage {
+  element: import('./elements.js').ElementType;
+  scaling: 'applier-attack';
+  ratio: import('./endgame.js').DecimalString;
+  granularity: 'per-tick' | 'per-layer';
+  completeness: 'complete' | 'attack-component';
+  fixed?: import('./endgame.js').DecimalString;
+}
+
+export interface EnemyStatusEffect {
+  key: string;
+  statusId?: string;
+  name?: string;
+  kind?: 'mind-control';
+  target: EnemyStatusTarget;
+  selectionLimit?: number;
+  condition?: 'conditional' | 'primary-shocked';
+  alternative?: string;
+  baseChance?: import('./endgame.js').DecimalString;
+  properties?: EnemyStatusProperty[];
+  duration?: { turns: number };
+  periodicDamage?: EnemyStatusPeriodicDamage[];
+  layers?: {
+    initial?: number;
+    max?: number;
+    perStack?: number;
+    definitionMax?: number;
+    applicationMax?: number;
+  };
+}
+
 export interface EnemySkillActionShift {
   kind: 'advance' | 'delay';
   ratio: import('./endgame.js').DecimalString;
@@ -567,6 +622,7 @@ export interface EnemySkillDetail {
   actionShifts?: EnemySkillActionShift[];
   healing?: EnemySkillHealing[];
   bounce?: EnemySkillBounceCandidate[];
+  statusEffects?: EnemyStatusEffect[];
 }
 
 export interface EnemySkill {

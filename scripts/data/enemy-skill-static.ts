@@ -332,7 +332,8 @@ export function analyzeEnemyStaticValues(
   function includeCallback(list: EnemyTaskNode, ability: Raw) {
     scan(list, [EMPTY], false, ability, 0);
   }
-  return { resolve, statesAt, inState, includeAbility, includeCallback, choose, decision };
+  const reachableStatesAt = (raw: Raw) => sites.get(raw) ?? [];
+  return { resolve, statesAt, reachableStatesAt, inState, includeAbility, includeCallback, choose };
 }
 
 export type EnemyStaticValues = ReturnType<typeof analyzeEnemyStaticValues>;

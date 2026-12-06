@@ -104,7 +104,7 @@ describe('enemy skill page projection', () => {
     const names: string[] = [];
     for (const locale of ['zh-CN', 'en'] as const) {
       const application = (await skill(locale, '3003051', '3003051', '300305101'))?.detail
-        ?.applications?.[0];
+        ?.statusEffects?.[0];
       expect(application).toMatchObject({
         statusId: '230030501',
         target: 'primary',
@@ -117,15 +117,32 @@ describe('enemy skill page projection', () => {
     expect(names[0]).not.toBe(names[1]);
   });
 
+  it('validates status association and compares all numeric fields across locales', async () => {
+    const zh = await page('zh-CN', '3003051');
+    const en = await page('en', '3003051');
+    assertEnemyArtifact(en, '3003051');
+    assertEnemySkillNumericParity([zh], [en]);
+    const binding = en.monsters
+      .find(({ monsterId }) => monsterId === '300305101')!
+      .skills.find(({ id }) => id === '300305101')!;
+    const [wind, shock] = binding.detail!.statusEffects!;
+    expect(wind.name).toBeTruthy();
+    expect(wind.alternative).toBe(shock.alternative);
+    wind.periodicDamage![0].ratio = parseDecimal('0.91');
+    expect(() => assertEnemySkillNumericParity([zh], [en])).toThrow('3003051:300305101:300305101');
+    shock.key = wind.key;
+    expect(() => assertEnemyArtifact(en, '3003051')).toThrow('invalid numeric details');
+  });
+
   it('projects Kafka damage and anonymous probabilities without exposing parser data', async () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       const first = (await skill(locale, '2004010', '2004010', '200401001'))?.detail;
       const control = (await skill(locale, '2004010', '2004010', '200401004'))?.detail;
-      expect(first?.applications).toEqual([{ target: 'primary', baseChance: '1' }]);
+      expect(first?.statusEffects).toMatchObject([{ target: 'primary', baseChance: '1' }]);
       expect(first?.damage).toEqual([
         { target: 'primary', multipliers: ['2.5'], scaling: 'attack' }
       ]);
-      expect(control?.applications).toEqual([{ target: 'primary', baseChance: '1.2' }]);
+      expect(control?.statusEffects).toMatchObject([{ target: 'primary', baseChance: '1.2' }]);
       expect(control?.actionShifts).toEqual([{ kind: 'advance', ratio: '1', target: 'primary' }]);
       expect(JSON.stringify([first, control])).not.toMatch(
         /MCommon_|AQAAAAQR|DynamicHash|ReadInfo|ModifierName/

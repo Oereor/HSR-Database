@@ -10,7 +10,8 @@ import type {
   EnemySkillEnergyTarget,
   EnemySkillHitEnergy,
   EnemySkillEffectTarget,
-  EnemySkillHealing
+  EnemySkillHealing,
+  EnemyStatusEffect
 } from './types';
 
 type DamageFact = Readonly<{
@@ -66,6 +67,8 @@ type BounceCountFact = Readonly<{
   condition?: BounceCondition;
 }>;
 
+type StatusEffectFact = Readonly<{ kind: 'status-effect'; effect: EnemyStatusEffect }>;
+
 export type EnemySkillFact =
   | DamageFact
   | HitFact
@@ -74,7 +77,8 @@ export type EnemySkillFact =
   | ActionFact
   | HealingFact
   | BounceDamageFact
-  | BounceCountFact;
+  | BounceCountFact
+  | StatusEffectFact;
 
 export type EnemySkillFactGroup =
   | { kind: 'damage'; facts: readonly DamageFact[] }
@@ -84,7 +88,8 @@ export type EnemySkillFactGroup =
   | { kind: 'action-shift'; direction: ActionFact['direction']; facts: readonly ActionFact[] }
   | { kind: 'healing'; facts: readonly HealingFact[] }
   | { kind: 'bounce-damage'; facts: readonly BounceDamageFact[] }
-  | { kind: 'bounce-count'; facts: readonly BounceCountFact[] };
+  | { kind: 'bounce-count'; facts: readonly BounceCountFact[] }
+  | { kind: 'status-effect'; facts: readonly StatusEffectFact[] };
 
 function bounceFacts(candidates: readonly EnemySkillBounceCandidate[]): EnemySkillFact[] {
   if (!candidates.length) return [];
@@ -170,6 +175,10 @@ export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemyS
       operation: kind
     })),
     ...chanceFacts(detail.applications ?? []),
+    ...(detail.statusEffects ?? []).map((effect): StatusEffectFact => ({
+      kind: 'status-effect',
+      effect
+    })),
     ...(detail.actionShifts ?? []).map(({ kind, ratio, target }): ActionFact => ({
       kind: 'action-shift',
       direction: kind,
@@ -256,6 +265,15 @@ export function groupEnemySkillFacts(
       case 'bounce-count':
         if (previous?.kind === 'bounce-count') previous.facts = [...previous.facts, fact];
         else groups.push({ kind: 'bounce-count', facts: [fact] });
+        break;
+      case 'status-effect':
+        if (
+          fact.effect.alternative &&
+          previous?.kind === 'status-effect' &&
+          fact.effect.alternative === previous.facts[0].effect.alternative
+        )
+          previous.facts = [...previous.facts, fact];
+        else groups.push({ kind: 'status-effect', facts: [fact] });
         break;
       default:
         groups.push(fact);

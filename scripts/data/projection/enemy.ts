@@ -286,7 +286,28 @@ function projectSkillDetail(
       : {}),
     ...(detail.actionShifts ? { actionShifts: detail.actionShifts } : {}),
     ...(detail.healing ? { healing: detail.healing } : {}),
-    ...(detail.bounce ? { bounce: detail.bounce } : {})
+    ...(detail.bounce ? { bounce: detail.bounce } : {}),
+    ...(detail.statusEffects
+      ? {
+          statusEffects: detail.statusEffects.map((effect) => {
+            const nameSource = effect.statusId && context.statusNamesById?.get(effect.statusId);
+            if (!effect.statusId || !nameSource) return effect;
+            const name = projectText(
+              context.resolver,
+              nameSource,
+              source('enemy-status', effect.statusId, 'StatusName'),
+              '',
+              {
+                requirement: 'required',
+                visibility: 'emitted',
+                fallbackUsed: true,
+                productRouteReachability: 'reachable'
+              }
+            );
+            return name ? { ...effect, name } : effect;
+          })
+        }
+      : {})
   };
 }
 

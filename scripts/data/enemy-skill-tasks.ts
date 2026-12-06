@@ -67,13 +67,18 @@ export function childTask(node: EnemyTaskNode, key: string): EnemyTaskNode | und
 export function visitTasks(
   node: EnemyTaskNode,
   visit: (row: EnemyTaskRaw, conditional: boolean) => void,
-  conditional = false
+  conditional = false,
+  skipModifierDefinitions = false
 ): void {
   if (typeof node.row?.$type === 'string') visit(node.row, conditional);
-  for (const [key, child] of node.children)
+  for (const [key, child] of node.children) {
+    if (skipModifierDefinitions && ['Modifiers', 'GlobalModifiers', '_CallbackList'].includes(key))
+      continue;
     visitTasks(
       child,
       visit,
-      conditional || key === 'SuccessTaskList' || key === 'FailedTaskList' || key === 'TaskList'
+      conditional || key === 'SuccessTaskList' || key === 'FailedTaskList' || key === 'TaskList',
+      skipModifierDefinitions
     );
+  }
 }

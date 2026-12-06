@@ -143,6 +143,56 @@ describe('enemy skill fact flow', () => {
     }
   );
 
+  it.each(['zh-CN', 'en'] as const)(
+    'preserves periodic status alternatives and units in %s',
+    (locale) => {
+      overwriteGetLocale(() => locale);
+      const periodic = {
+        element: 'Wind' as const,
+        scaling: 'applier-attack' as const,
+        ratio: parseDecimal('0.9'),
+        granularity: 'per-layer' as const,
+        completeness: 'complete' as const
+      };
+      const [status] = facts(
+        renderSkill({
+          ...skill,
+          detail: {
+            statusEffects: [
+              {
+                key: 's1',
+                alternative: 'r1',
+                name: 'Synthetic wind',
+                target: 'primary',
+                duration: { turns: 2 },
+                periodicDamage: [periodic],
+                layers: { max: 5 }
+              },
+              {
+                key: 's2',
+                alternative: 'r1',
+                name: 'Synthetic shock',
+                target: 'adjacent',
+                condition: 'primary-shocked',
+                periodicDamage: [
+                  { ...periodic, element: 'Lightning', completeness: 'attack-component' }
+                ]
+              }
+            ]
+          }
+        })
+      );
+      expect(status).toContain('data-enemy-fact="status-effect"');
+      expect(status).toContain('data-status-target="primary"');
+      expect(status).toContain('data-status-target="adjacent"');
+      expect(status).toContain('data-status-condition="primary-shocked"');
+      expect(status).toContain('data-status-completeness="attack-component"');
+      expect(status).toContain('data-status-fact="duration"');
+      expect(status).toContain(m.enemy_status_damage_basis({ percent: '90%' }));
+      expect(status.match(/data-status-alternative="r1"/g)).toHaveLength(2);
+    }
+  );
+
   it('renders named statuses with GameText and retains overlapping chance associations', () => {
     overwriteGetLocale(() => 'en');
     const html = renderSkill({

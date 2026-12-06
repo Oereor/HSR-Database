@@ -506,7 +506,7 @@ test('Skill Browser 显示已有的数值伤害、概率和行动变化', async 
   await page.goto('/enemies/2004010/');
   await page.locator('[data-enemy-skill-option="200401001"]').click();
   await expect(
-    page.locator('[data-enemy-skill-detail="200401001"] [data-base-chance]')
+    page.locator('[data-enemy-skill-detail="200401001"] [data-status-fact="chance"]')
   ).toContainText('100%');
   await expect(
     page.locator('[data-enemy-skill-detail="200401001"] [data-enemy-skill-damage]')
@@ -515,18 +515,53 @@ test('Skill Browser 显示已有的数值伤害、概率和行动变化', async 
   await expect(page.locator('[data-damage-target="primary"]')).toContainText('300%');
   await expect(page.locator('[data-damage-target="adjacent"]')).toContainText('200%');
   await page.locator('[data-enemy-skill-option="200401004"]').click();
-  await expect(page.locator('[data-base-chance]')).toContainText('120%');
+  await expect(page.locator('[data-status-fact="chance"]')).toContainText('120%');
   await expect(page.locator('[data-action-shift="advance"]')).toContainText('100%');
 
   await page.goto('/enemies/3003051/');
   const statuses = page.locator('[data-enemy-skill-detail="300305101"]');
-  await expect(statuses.locator('[data-base-chance]')).toHaveCount(2);
+  await expect(statuses.locator('[data-status-fact="chance"]')).toHaveCount(2);
   for (const id of ['230030501', '230030502']) {
-    const application = statuses.locator(`[data-base-chance][data-status-id="${id}"]`);
-    await expect(application.locator('[data-chance-target="primary"]')).toContainText('100%');
+    const application = statuses.locator(
+      `[data-status-effect][data-status-target="primary"][data-status-id="${id}"]`
+    );
+    await expect(application.locator('[data-status-fact="chance"]')).toContainText('100%');
   }
   await page.locator('[data-enemy-skill-option="300305105"]').click();
   await expect(page.locator('[data-enemy-skill-facts]')).toHaveCount(0);
+});
+
+test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.setViewportSize({ width: prefix ? 320 : 390, height: 850 });
+  await page.goto(prefix + '/enemies/3003051/');
+  await selectMonster(page, '300305101');
+  await page.locator('[data-enemy-skill-option="300305101"]').click();
+  const skill = page.locator('[data-enemy-skill-detail="300305101"]');
+  const wind = skill.locator('[data-status-effect][data-status-id="230030501"]');
+  const shock = skill.locator('[data-status-effect][data-status-id="230030502"]');
+  await expect(wind).toHaveAttribute('data-status-alternative', 'r1');
+  await expect(shock).toHaveAttribute('data-status-alternative', 'r1');
+  await expect(
+    wind.locator('[data-status-fact="periodic"][data-status-granularity="per-layer"]')
+  ).toContainText('90%');
+  await expect(shock.locator('[data-status-completeness="attack-component"]')).toContainText('90%');
+  await expect(wind.locator('[data-status-fact="duration"]')).toContainText('2');
+  await expect(wind.locator('[data-status-fact="definitionMax"]')).toContainText('5');
+  await expect(shock.locator('[data-status-fact="applicationMax"]')).toContainText('3');
+  const flow = skill.locator('[data-enemy-fact-flow]');
+  await expect
+    .poll(() => flow.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
+    .toBe(true);
+  await selectMonster(page, '300305103');
+  await expect(wind.locator('[data-status-fact="duration"]')).toHaveCount(0);
+  await expect(shock.locator('[data-status-fact="periodic"]')).toContainText('120%');
+  await page.goto(prefix + '/enemies/2004010/');
+  await page.locator('[data-enemy-skill-option="200401002"]').click();
+  const conditional = page.locator(
+    '[data-status-effect][data-status-target="adjacent"][data-status-condition="primary-shocked"]'
+  );
+  await expect(conditional.locator('[data-status-fact="periodic"]')).toContainText('75%');
 });
 
 test('Skill Browser 随技能与变体切换更新能量数值', async ({ page }, testInfo) => {
