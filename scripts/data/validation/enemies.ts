@@ -172,14 +172,21 @@ function isMagnitude(amount: unknown, scaling: ReadonlySet<string>, allowZero = 
 }
 
 function isHealing(value: unknown): boolean {
-  return isDistinctNumericRows(
-    value,
-    ({ target, conditional, ...amount }) =>
-      typeof target === 'string' &&
-      effectTargets.has(target) &&
-      (conditional === undefined || conditional === true) &&
-      isMagnitude(amount, healingScaling),
-    ({ target, scaling, ratio, fixed, conditional }) => [target, scaling, ratio, fixed, conditional]
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((row) => {
+      if (!isRecord(row)) return false;
+      const { target, conditional, alternativeGroup, ...amount } = row;
+      return (
+        typeof target === 'string' &&
+        effectTargets.has(target) &&
+        (conditional === undefined || conditional === true) &&
+        (alternativeGroup === undefined ||
+          (conditional === true && isPositiveInteger(alternativeGroup))) &&
+        isMagnitude(amount, healingScaling)
+      );
+    })
   );
 }
 
@@ -198,11 +205,38 @@ function isEnergyAmount(row: Record<string, unknown>) {
 }
 
 function isResources(value: unknown): boolean {
-  if (!Array.isArray(value) || !value.length || !unique(value.map((item) => JSON.stringify(item))))
-    return false;
+  if (!Array.isArray(value) || !value.length) return false;
+  const shared = new Map<number, Array<Record<string, unknown>>>();
+  for (const row of value) {
+    if (!isRecord(row) || row.sharedOperation === undefined) continue;
+    if (typeof row.sharedOperation !== 'number' || !isPositiveInteger(row.sharedOperation))
+      return false;
+    const family = shared.get(row.sharedOperation) ?? [];
+    family.push(row);
+    shared.set(row.sharedOperation, family);
+  }
+  for (const family of shared.values()) {
+    const self = family.find(({ target }) => target === 'self');
+    const summons = family.find(({ target }) => target === 'summons');
+    if (
+      family.length !== 2 ||
+      !self ||
+      !summons ||
+      JSON.stringify({ ...self, target: 'summons' }) !== JSON.stringify(summons)
+    )
+      return false;
+  }
   return value.every((row) => {
     if (!isRecord(row)) return false;
     const { kind, target, trigger, condition, ...data } = row;
+    delete data.sharedOperation;
+    const alternative = data.alternativeGroup;
+    if (
+      alternative !== undefined &&
+      (!isPositiveInteger(alternative) || !isRecord(condition) || condition.kind !== 'conditional')
+    )
+      return false;
+    delete data.alternativeGroup;
     if (
       !isStatusTarget(target) ||
       (trigger !== undefined &&
@@ -276,6 +310,15 @@ function isResources(value: unknown): boolean {
             (typeof data.scaling === 'string' && hpScaling.has(data.scaling))) &&
           positiveDecimal(data.ratio)
         );
+      case 'dot-trigger':
+        return (
+          optionalFields(data, ['ratio', 'count'], ['element']) &&
+          positiveDecimal(data.ratio) &&
+          data.count === 1 &&
+          (data.element === undefined || isElementType(data.element as string)) &&
+          target === 'selected-players' &&
+          trigger === undefined
+        );
       case 'shared-damage':
         return (
           exactFields(data, ['totalRatio']) && target === 'all' && positiveDecimal(data.totalRatio)
@@ -332,6 +375,69 @@ function isStatusCondition(condition: unknown): boolean {
   );
 }
 
+const periodicScalings = new Set([
+  'applier-attack',
+  'applier-defence',
+  'applier-max-hp',
+  'target-max-hp'
+]);
+const periodicGranularity = (value: unknown) => value === 'per-layer' || value === 'per-tick';
+
+function isPeriodicDamage(row: unknown): boolean {
+  if (
+    !isRecord(row) ||
+    !optionalFields(
+      row,
+      ['element', 'granularity'],
+      ['scaling', 'ratio', 'fixed', 'fixedGranularity', 'extra', 'cap']
+    ) ||
+    !isElementType(row.element as string) ||
+    !periodicGranularity(row.granularity)
+  )
+    return false;
+  const validRatio =
+    typeof row.scaling === 'string' &&
+    periodicScalings.has(row.scaling) &&
+    positiveDecimal(row.ratio);
+  if (
+    !validRatio &&
+    (row.ratio !== undefined || row.scaling !== undefined || !positiveDecimal(row.fixed))
+  )
+    return false;
+  if (row.fixed !== undefined && !positiveDecimal(row.fixed)) return false;
+  if (
+    row.fixedGranularity !== undefined &&
+    (!validRatio ||
+      row.fixed === undefined ||
+      !periodicGranularity(row.fixedGranularity) ||
+      row.fixedGranularity === row.granularity)
+  )
+    return false;
+  if (row.cap !== undefined) {
+    return (
+      validRatio &&
+      row.scaling === 'target-max-hp' &&
+      row.fixed === undefined &&
+      row.extra === undefined &&
+      isRecord(row.cap) &&
+      exactFields(row.cap, ['scaling', 'ratio', 'granularity']) &&
+      row.cap.scaling === 'applier-attack' &&
+      row.cap.granularity === row.granularity &&
+      positiveDecimal(row.cap.ratio)
+    );
+  }
+  return (
+    row.extra === undefined ||
+    (validRatio &&
+      isRecord(row.extra) &&
+      exactFields(row.extra, ['scaling', 'ratio', 'granularity']) &&
+      row.extra.scaling === 'applier-defence' &&
+      row.scaling !== row.extra.scaling &&
+      positiveDecimal(row.extra.ratio) &&
+      periodicGranularity(row.extra.granularity))
+  );
+}
+
 function isStatusEffects(value: unknown): boolean {
   if (!Array.isArray(value) || !value.length) return false;
   const groups: string[] = [];
@@ -348,6 +454,7 @@ function isStatusEffects(value: unknown): boolean {
         'condition',
         'conditionName',
         'alternative',
+        'equivalentApplication',
         'baseChance',
         'properties',
         'duration',
@@ -372,6 +479,8 @@ function isStatusEffects(value: unknown): boolean {
         (typeof effect.alternative !== 'string' || !/^r[1-9]\d*$/.test(effect.alternative))) ||
       (effect.baseChance !== undefined &&
         (!isDecimal(effect.baseChance) || effect.baseChance.startsWith('-'))) ||
+      (effect.equivalentApplication !== undefined &&
+        !isPositiveInteger(effect.equivalentApplication)) ||
       (effect.resources !== undefined && !isResources(effect.resources)) ||
       (!effect.properties &&
         !effect.duration &&
@@ -425,30 +534,7 @@ function isStatusEffects(value: unknown): boolean {
       (!Array.isArray(effect.periodicDamage) ||
         !effect.periodicDamage.length ||
         !unique(effect.periodicDamage.map((row) => JSON.stringify(row))) ||
-        !effect.periodicDamage.every(
-          (row) =>
-            isRecord(row) &&
-            recordKeys(row, [
-              'element',
-              'scaling',
-              'ratio',
-              'granularity',
-              'completeness',
-              'fixed'
-            ]) &&
-            isElementType(row.element as string) &&
-            row.scaling === 'applier-attack' &&
-            isDecimal(row.ratio) &&
-            !row.ratio.startsWith('-') &&
-            !decimalEquals(row.ratio, ZERO) &&
-            ['per-tick', 'per-layer'].includes(String(row.granularity)) &&
-            ['complete', 'attack-component'].includes(String(row.completeness)) &&
-            (row.fixed === undefined ||
-              (row.completeness === 'complete' &&
-                isDecimal(row.fixed) &&
-                !row.fixed.startsWith('-') &&
-                !decimalEquals(row.fixed, ZERO)))
-        ))
+        !effect.periodicDamage.every(isPeriodicDamage))
     )
       return false;
   }

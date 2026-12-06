@@ -1,3 +1,4 @@
+import { dotDispatchFilters } from './enemy-skill-dot-trigger.js';
 import type { ResourceAudit } from './enemy-skill-resources.js';
 import { access, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -178,6 +179,12 @@ export async function buildEnemySkillDetails(
         if (!executionAbilities.has(row.Name)) executionAbilities.set(row.Name, row);
     }
     const modifierLookup = scopedEnemyModifiers(resources, [...mounted.values()], common);
+    const dotFilters = dotDispatchFilters([
+      ...common.flatMap(({ config }) => Object.values<Raw>(config.ModifierMap ?? {})),
+      ...[...mounted.values()].flatMap(({ config }) =>
+        Object.values<Raw>(config.GlobalModifiers ?? {})
+      )
+    ]);
     for (const monster of monstersByTemplate.get(String(template.MonsterTemplateID)) ?? []) {
       const monsterId = String(monster.MonsterID);
       const skillRows = (Array.isArray(monster.SkillList) ? monster.SkillList : [])
@@ -220,6 +227,7 @@ export async function buildEnemySkillDetails(
           targetAliasesByAbility,
           executionAbilities,
           modifierLookup,
+          dotFilters,
           mountedAbilities: imported,
           hitEnergyBase: row.SPHitBase,
           onEnergyAudit: onEnergyAudit

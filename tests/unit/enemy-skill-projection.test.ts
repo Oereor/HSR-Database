@@ -201,6 +201,12 @@ describe('enemy skill page projection', () => {
     healing.scaling = 'target-max-hp';
     expect(() => assertEnemySkillNumericParity([chinese], [english])).toThrow('101201002');
     binding.detail!.healing!.push({ ...healing });
+    assertEnemyArtifact(english, '1012010');
+    binding.detail!.healing!.push({
+      target: healing.target,
+      scaling: 'target-max-hp',
+      ratio: parseDecimal('-0.25')
+    });
     expect(() => assertEnemyArtifact(english, '1012010')).toThrow('invalid numeric details');
   });
 

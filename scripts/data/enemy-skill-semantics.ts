@@ -52,6 +52,7 @@ interface SkillSemanticSource {
   hitEnergyBase?: unknown;
   executionAbilities?: ReadonlyMap<string, Raw>;
   modifierLookup?: ModifierLookup;
+  dotFilters?: ReadonlySet<string>;
   mountedAbilities?: ReadonlyMap<string, Raw>;
   onEnergyAudit?: (audit: EnemySkillEnergyAudit) => void;
   statusesByModifier: ReadonlyMap<string, string>;
@@ -129,7 +130,8 @@ function collectDirectEffects(
 ) {
   const { resolve } = values;
   const actions = new Map<string, EnemySkillActionShift>();
-  const healing = new Map<string, EnemySkillHealing>();
+  const healing: EnemySkillHealing[] = [];
+  let alternativeGroup = 0;
   const targetIsLocal = (target: EnemySkillEffectTarget) =>
     target === 'primary' || target === 'adjacent' || target === 'primary-and-adjacent';
   const record = (raw: Raw, aliases: Raw, conditional: boolean, retargeted: boolean) => {
@@ -152,7 +154,7 @@ function collectDirectEffects(
       ...amount,
       ...(conditional ? { conditional: true } : {})
     };
-    healing.set(JSON.stringify(fact), fact);
+    healing.push(fact);
     source.onResourceAudit?.('HealHP', 'resolved');
     source.onResourceAudit?.('HealHP', 'published');
   };
@@ -164,10 +166,25 @@ function collectDirectEffects(
       record(raw, aliases, conditional, retargeted);
       if (raw.$type === 'RPG.GameCore.PredicateTaskList') {
         const success = values.choose(raw);
+        const first = healing.length;
+        let boundary = first;
         for (const key of ['SuccessTaskList', 'FailedTaskList']) {
           if (success !== undefined && success !== (key === 'SuccessTaskList')) continue;
           const branch = childTask(task, key);
           if (branch) walk(branch, aliases, true, retargeted);
+          if (key === 'SuccessTaskList') boundary = healing.length;
+        }
+        if (
+          success === undefined &&
+          boundary === first + 1 &&
+          healing.length === boundary + 1 &&
+          healing[first].target === healing[boundary].target &&
+          healing[first].scaling === healing[boundary].scaling &&
+          !healing[first].alternativeGroup &&
+          !healing[boundary].alternativeGroup
+        ) {
+          const group = ++alternativeGroup;
+          healing[first].alternativeGroup = healing[boundary].alternativeGroup = group;
         }
       }
       if (task.hasRetarget) retargeted = true;
@@ -181,7 +198,7 @@ function collectDirectEffects(
       if (list) walk(list, aliases, false, callback !== 'OnStart' && !!onStart?.hasRetarget);
     }
   }
-  return { actionShifts: [...actions.values()], healing: [...healing.values()] };
+  return { actionShifts: [...actions.values()], healing };
 }
 
 function target(value: unknown): EnemySkillDamageTarget | 'self' | undefined {
@@ -387,6 +404,7 @@ export function parseEnemySkillDetail(
           ? skillValues(hash)
           : undefined,
       primary: targetAlias(skill?.TargetInfo?.TargetType),
+      dotFilters: source.dotFilters,
       stanceBase: source.stanceBase,
       audit: source.onResourceAudit,
       ambient,

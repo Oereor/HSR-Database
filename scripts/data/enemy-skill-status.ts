@@ -1,3 +1,5 @@
+import { dotTrigger, selectedDotFilter } from './enemy-skill-dot-trigger.js';
+import { resourceCandidateKey } from '../../src/lib/domain/enemy-skill-facts.js';
 import { selectedDamageMultiplier } from './enemy-skill-damage.js';
 import { isElementType, normalizeElementType } from '../../src/lib/domain/elements.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
@@ -15,6 +17,7 @@ import {
   modifierName,
   modifierPresence,
   type ModifierDefinition,
+  type ModifierArgumentReader,
   type ModifierLookup
 } from './enemy-skill-modifiers.js';
 import { analyzeEnemyStaticValues, type EnemyStaticValues } from './enemy-skill-static.js';
@@ -37,6 +40,12 @@ import {
   type ResourceAudit
 } from './enemy-skill-resources.js';
 import type { ResourceExpression } from './enemy-skill-resource-expression.js';
+import {
+  cappedPeriodicDamage,
+  externalDotWrites,
+  layerProduct,
+  periodicDamage
+} from './enemy-skill-periodic.js';
 import { decodePostfix, dynamicKeyHash, type StaticValueReader } from './static-postfix.js';
 
 type StatusEffect = Omit<EnemyStatusEffect, 'name' | 'conditionName'>;
@@ -54,11 +63,16 @@ type Execution = {
   ambient?: boolean;
   resourceSelected?: EnemyStatusTarget;
   activeProtection?: string;
+  dotFilter?: string;
+  proofPath?: string;
+  viaCall?: true;
+  summonRelation?: true;
   resource?: {
     caster?: EnemyStatusTarget;
     owner: EnemyStatusTarget;
     name: string;
     output: EnemySkillResourceFact[];
+    event: string;
     trigger?: EnemySkillResourceFact['trigger'];
     summonEvent?: boolean;
     ownedRead: (value: unknown) => boolean;
@@ -158,83 +172,6 @@ function layerWrite(row: Raw | undefined, resolve: Resolve): number | undefined 
     return dynamicKeyHash(row.DynamicKey);
 }
 
-function layerProduct(value: Raw | undefined, symbol: number) {
-  if (value?.IsDynamic !== true) return false;
-  const decoded = decodePostfix(value.PostfixExpr);
-  if ('reason' in decoded) return false;
-  return (
-    decoded.instructions.every(({ kind }) => ['read', 'fixed', 'multiply'].includes(kind)) &&
-    decoded.instructions.filter((entry) => entry.kind === 'read' && entry.hash === symbol)
-      .length === 1
-  );
-}
-
-function periodicDamage(
-  row: Raw,
-  resolve: (value: unknown, symbol?: number) => DecimalString | undefined,
-  symbol: number | undefined,
-  max: number | undefined,
-  diagnostic: Diagnose
-): EnemyStatusPeriodicDamage | undefined {
-  const data = row.AttackProperty;
-  if (
-    taskKind(row) !== 'DamageByAttackProperty' ||
-    data?.AttackType !== 'DOT' ||
-    targetAlias(row.TargetType) !== 'ModifierOwnerEntity'
-  )
-    return undefined;
-  const element = normalizeElementType(data.DamageType?.DamageType);
-  if (
-    !isElementType(element) ||
-    row.OverrideAttacker ||
-    row.OverrideDamagePropertySource ||
-    data.OverrideDamagePropertySource ||
-    data.OverrideAttacker ||
-    ![undefined, 'ByAttack'].includes(data.FormulaType) ||
-    data.ExtraFormulaType !== undefined ||
-    data.FinalFormulaType !== undefined ||
-    data.HitSplitRatio !== undefined ||
-    data.ExtraDamagePercentage !== undefined ||
-    data.BreakDamagePercentage !== undefined ||
-    data.DefenceDamagePercentage !== undefined
-  ) {
-    diagnostic('modifier-periodic-formula');
-    return undefined;
-  }
-  const layer =
-    symbol !== undefined && layerProduct(data.DamagePercentage, symbol) ? symbol : undefined;
-  const ratio = resolve(data.DamagePercentage, layer);
-  if (ratio === undefined || compareDecimals(ratio, ZERO) <= 0) {
-    diagnostic('modifier-periodic-ratio');
-    return undefined;
-  }
-  const hasFixed = Object.hasOwn(data, 'DamageValue');
-  const fixedLayer =
-    symbol !== undefined && layerProduct(data.DamageValue, symbol) ? symbol : undefined;
-  const fixed = hasFixed ? resolve(data.DamageValue, fixedLayer) : undefined;
-  const compatibleFixed =
-    fixed !== undefined &&
-    compareDecimals(fixed, ZERO) >= 0 &&
-    (decimalEquals(fixed, ZERO) || max === 1 || fixedLayer === layer);
-  const completeness = hasFixed && !compatibleFixed ? 'attack-component' : 'complete';
-  if (completeness === 'attack-component') {
-    diagnostic('modifier-periodic-attack-component');
-    diagnostic(
-      fixed === undefined
-        ? 'modifier-periodic-fixed-unknown'
-        : 'modifier-periodic-fixed-incompatible'
-    );
-  }
-  return {
-    element,
-    scaling: 'applier-attack',
-    ratio: canonicalDecimal(ratio),
-    granularity: layer !== undefined && max !== 1 ? 'per-layer' : 'per-tick',
-    completeness,
-    ...(compatibleFixed && !decimalEquals(fixed, ZERO) ? { fixed: canonicalDecimal(fixed) } : {})
-  };
-}
-
 function initialLifetimeMutation(row: Raw, name: string) {
   const kind = taskKind(row);
   if (kind === 'Remodifier' || kind === 'InfectModifier') return true;
@@ -324,7 +261,8 @@ function readInstance(
   name: string,
   binding: ModifierDefinition,
   resolve: Resolve,
-  parameters: StaticValueReader,
+  parameters: ModifierArgumentReader<DecimalString>,
+  externalWrites: () => ReadonlySet<number | undefined>,
   statusId: string | undefined,
   initializationWrite: boolean,
   startsAbsent: boolean,
@@ -351,6 +289,7 @@ function readInstance(
   );
   const properties: EnemyStatusProperty[] = [];
   const ticks: EnemyStatusPeriodicDamage[] = [];
+  let periodicOwner = false;
   const active = callbacks.filter(({ Event }: Raw) =>
     ['OnCreate', 'OnStack', 'OnPhase1'].includes(Event)
   );
@@ -418,8 +357,36 @@ function readInstance(
         definition.TickInterval === undefined &&
         task.TickInterval === undefined
       ) {
-        const tick = periodicDamage(row, read, freeSymbol, max, diagnostic);
-        if (tick) ticks.push(tick);
+        const capped = cappedPeriodicDamage(
+          row,
+          list.children.slice(0, i).flatMap(([, prior]) => (prior.row ? [prior.row] : [])),
+          freeSymbol ??
+            (stackLayer !== undefined && parameters(stackLayer) === undefined
+              ? stackLayer
+              : undefined),
+          max,
+          (hash) => values.hashAt(hash, row)
+        );
+        if (capped) diagnostic('modifier-periodic-proven-cap');
+        const tick =
+          capped ??
+          periodicDamage(
+            row,
+            read,
+            freeSymbol,
+            max,
+            definition,
+            parameters,
+            externalWrites,
+            diagnostic,
+            () => {
+              periodicOwner = true;
+            }
+          );
+        if (tick) {
+          periodicOwner = true;
+          ticks.push(tick);
+        }
       }
     }
   }
@@ -429,16 +396,16 @@ function readInstance(
     definition.UIConfig?.IsShowInAvatarPanel === true
       ? ('mind-control' as const)
       : undefined;
-  if (!statusId && !properties.length && !ticks.length && !kind) return undefined;
+  if (!statusId && !properties.length && !periodicOwner && !kind) return undefined;
   const time = duration(task, definition, resolve, scalar.resolve, initialMutation, diagnostic);
   const count = typeof task.Count === 'object' ? resolve(task.Count) : task.Count;
   const initial = startsAbsent && max !== undefined && max > 1 ? int(count) : undefined;
   const layers = {
     ...(initial !== undefined && max !== undefined && initial <= max ? { initial } : {}),
-    ...(max !== undefined && (max > 1 || ticks.length) ? { max } : {}),
+    ...(max !== undefined && (max > 1 || periodicOwner) ? { max } : {}),
     ...(perStack !== undefined &&
     (max === undefined || max > 1) &&
-    (properties.length || ticks.length)
+    (properties.length || periodicOwner)
       ? { perStack }
       : {})
   };
@@ -458,6 +425,7 @@ interface ResourceOptions {
   audit?: ResourceAudit;
   ambient: ReadonlySet<Raw>;
   extraRoots: readonly Raw[];
+  dotFilters?: ReadonlySet<string>;
 }
 
 const RESOURCE_CALLBACKS: Record<string, EnemySkillResourceFact['trigger']> = {
@@ -469,7 +437,6 @@ const RESOURCE_CALLBACKS: Record<string, EnemySkillResourceFact['trigger']> = {
   OnAfterBeingAttacked: 'when-hit',
   OnAfterBeingAttackedEnd: 'when-hit'
 };
-const distinctResources = (facts: EnemySkillResourceFact[]) => distinct(facts);
 
 export function collectEnemyStatusEffects(
   abilities: readonly EnemyTaskNode[],
@@ -489,6 +456,120 @@ export function collectEnemyStatusEffects(
     options?.primary ?? ''
   );
   const callbackStack = new Set<Raw>();
+  type ResourceWitness = { task: Raw; path?: string };
+  type ListenerApplication = {
+    definition: Raw;
+    arguments: string;
+    target: 'self' | 'summons';
+    facts: EnemySkillResourceFact[];
+  };
+  const operationWitnesses = new WeakMap<EnemySkillResourceFact, ResourceWitness>();
+  const calledResources = new WeakMap<Raw, Set<string>>();
+  const directResourceOrigins = new WeakMap<EnemySkillResourceFact, { task: Raw; key: string }>();
+  const predicateIds = new WeakMap<Raw, number>();
+  const listenerApplications = new WeakMap<EnemySkillResourceFact[], ListenerApplication[]>();
+  let predicateCount = 0;
+  let sharedOperation = 0;
+  let equivalentApplication = 0;
+  let alternativeResource = 0;
+
+  function appendResource(fact: EnemySkillResourceFact, task: Raw, frame: Execution) {
+    operationWitnesses.set(fact, { task, path: frame.proofPath });
+    if (!frame.resource) {
+      const key = JSON.stringify(fact);
+      if (frame.viaCall) {
+        const known = calledResources.get(task) ?? new Set<string>();
+        known.add(key);
+        calledResources.set(task, known);
+      } else {
+        directResourceOrigins.set(fact, { task, key });
+      }
+    }
+    (frame.resource?.output ?? resources).push(fact);
+  }
+
+  function markSharedOperations(output: EnemySkillResourceFact[]) {
+    const applications = listenerApplications.get(output) ?? [];
+    for (const self of applications.filter(({ target }) => target === 'self')) {
+      const matching = applications.filter(
+        (candidate) =>
+          candidate.definition === self.definition && candidate.arguments === self.arguments
+      );
+      if (matching.length !== 2) continue;
+      const summons = matching.find((candidate) => candidate.target === 'summons');
+      if (!summons || self.facts.length !== summons.facts.length) continue;
+      for (const [index, fact] of self.facts.entries()) {
+        const other = summons.facts[index];
+        const sameTask = operationWitnesses.get(fact);
+        const otherTask = operationWitnesses.get(other);
+        if (
+          !sameTask ||
+          sameTask.task !== otherTask?.task ||
+          sameTask.path !== otherTask.path ||
+          fact.target !== 'self' ||
+          other.target !== 'summons' ||
+          JSON.stringify(fact) !== JSON.stringify({ ...other, target: 'self' })
+        )
+          continue;
+        fact.sharedOperation = other.sharedOperation = ++sharedOperation;
+      }
+    }
+  }
+
+  function recordListenerApplication(
+    task: Raw,
+    definition: Raw,
+    alias: string | undefined,
+    target: EnemyStatusTarget,
+    facts: EnemySkillResourceFact[],
+    frame: Execution,
+    read: (value: unknown) => ResourceExpression | undefined
+  ) {
+    const owner = frame.resource;
+    if (
+      !owner ||
+      !facts.length ||
+      owner.owner !== 'self' ||
+      owner.caster !== 'self' ||
+      frame.retargeted ||
+      !(
+        (owner.event === 'OnCreate' &&
+          !frame.guard &&
+          alias === 'ModifierOwnerEntity' &&
+          target === 'self') ||
+        (owner.summonEvent &&
+          frame.summonRelation &&
+          alias === 'ParamEntity' &&
+          target === 'summons')
+      )
+    )
+      return;
+    // Keep all non-target application options, including inheritance and polarity.
+    const fields = Object.fromEntries(Object.entries(task).filter(([key]) => key !== 'TargetType'));
+    const bindings = Object.entries(asTaskRecord(task.DynamicValues) ?? {}).map(
+      ([name, value]) => [name, read(value)] as const
+    );
+    if (bindings.some(([, value]) => value === undefined)) return;
+    const applications = listenerApplications.get(owner.output) ?? [];
+    applications.push({ definition, target, arguments: JSON.stringify([fields, bindings]), facts });
+    listenerApplications.set(owner.output, applications);
+  }
+
+  let dotWrites: ReadonlySet<number | undefined> | undefined;
+  const allDotWrites = () =>
+    (dotWrites ??= externalDotWrites(
+      [
+        ...abilities.flatMap(({ row }) => (row ? [row] : [])),
+        ...(options?.extraRoots ?? []),
+        ...(mounted?.values() ?? [])
+      ],
+      (ability, row) => {
+        const name = modifierName(row);
+        if (!name) return undefined;
+        const bound = lookupEnemyModifier(lookup, ability, name);
+        return 'definition' in bound ? bound.definition.raw : undefined;
+      }
+    ));
   const resourceTarget = (
     alias: string | undefined,
     frame: Execution
@@ -672,7 +753,16 @@ export function collectEnemyStatusEffects(
           condition: frame.condition,
           ambient: frame.ambient,
           ...(frame.phaseTransition ? { phaseTransition: true } : {}),
-          resource: { caster, owner: target, name, output, trigger, summonEvent, ownedRead }
+          resource: {
+            caster,
+            owner: target,
+            name,
+            output,
+            event: callback.Event,
+            trigger,
+            summonEvent,
+            ownedRead
+          }
         },
         depth + 1,
         scoped
@@ -710,7 +800,8 @@ export function collectEnemyStatusEffects(
       }
     }
     callbackStack.delete(definition.raw);
-    return distinctResources(output);
+    markSharedOperations(output);
+    return output;
   }
 
   function walk(
@@ -790,7 +881,7 @@ export function collectEnemyStatusEffects(
           candidate &&
           candidates.every((item) => JSON.stringify(item) === JSON.stringify(candidate))
         ) {
-          (frame.resource?.output ?? resources).push(candidate);
+          appendResource(candidate, row, frame);
           options.audit?.(resourceAuditOperation(row) ?? operation, 'published');
         }
       }
@@ -808,13 +899,17 @@ export function collectEnemyStatusEffects(
         if (candidate) {
           options.audit?.('TriggeredDamage', 'resolved');
           options.audit?.('TriggeredDamage', 'published');
-          frame.resource.output.push({
-            kind: 'triggered-damage',
-            ...candidate,
-            target: frame.resource.owner,
-            trigger: frame.resource.trigger,
-            condition: frame.condition ?? CONDITIONAL
-          });
+          appendResource(
+            {
+              kind: 'triggered-damage',
+              ...candidate,
+              target: frame.resource.owner,
+              trigger: frame.resource.trigger,
+              condition: frame.condition ?? CONDITIONAL
+            },
+            row,
+            frame
+          );
         }
       }
       if (
@@ -855,6 +950,28 @@ export function collectEnemyStatusEffects(
           }
         }
       }
+      if (
+        options &&
+        !frame.ambient &&
+        !frame.resource &&
+        taskKind(row) === 'TriggerModifierCustomEvent'
+      ) {
+        const fact = dotTrigger(
+          row,
+          resourceTarget(targetAlias(row.TargetType), frame),
+          frame.dotFilter,
+          options.dotFilters,
+          (value) => scoped.resolve(value, row)
+        );
+        if (fact) {
+          appendResource(
+            { ...fact, ...(frame.condition ? { condition: frame.condition } : {}) },
+            row,
+            frame
+          );
+          diagnostic('dot-trigger-published');
+        }
+      }
       switch (taskKind(row)) {
         case 'AddModifier': {
           const absence = frame.absent;
@@ -874,23 +991,36 @@ export function collectEnemyStatusEffects(
               ? resourceTarget(alias, frame)
               : statusTarget(alias, frame);
           if (frame.resource) {
-            if (target)
+            if (target) {
+              const seen = new Set<string>();
               for (const state of states) {
                 const read = (value: unknown) => scoped.resourceInState(state, value);
-                protectionConsumption(row, name, resolved.definition.raw, target, frame, read);
-                frame.resource.output.push(
-                  ...resourceCallbacks(
-                    row,
-                    name,
-                    resolved.definition,
-                    ability,
-                    target,
-                    read,
-                    frame,
-                    depth
-                  )
+                const facts = resourceCallbacks(
+                  row,
+                  name,
+                  resolved.definition,
+                  ability,
+                  target,
+                  read,
+                  frame,
+                  depth
                 );
+                const key = JSON.stringify(facts);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                protectionConsumption(row, name, resolved.definition.raw, target, frame, read);
+                recordListenerApplication(
+                  row,
+                  resolved.definition.raw,
+                  alias,
+                  target,
+                  facts,
+                  frame,
+                  read
+                );
+                frame.resource.output.push(...facts);
               }
+            }
             break;
           }
           const startsAbsent =
@@ -936,6 +1066,7 @@ export function collectEnemyStatusEffects(
                   resolved.definition,
                   resolve,
                   params,
+                  allDotWrites,
                   localized,
                   writesLifetime,
                   startsAbsent,
@@ -982,6 +1113,35 @@ export function collectEnemyStatusEffects(
           const presence =
             established ?? modifierPresence(row.Predicate, lookup, ability, statuses);
           const guardId = ++guards;
+          let predicateId = predicateIds.get(row);
+          if (predicateId === undefined) {
+            predicateId = ++predicateCount;
+            predicateIds.set(row, predicateId);
+          }
+          const singleton = (key: string) => {
+            const children = childTask(node, key)?.children;
+            return children?.length === 1 && taskKind(children[0][1].row ?? {}) === 'AddModifier'
+              ? children[0][1].row
+              : undefined;
+          };
+          const successTask = singleton('SuccessTaskList');
+          const failureTask = singleton('FailedTaskList');
+          const applicationSemantics = (task: Raw) => {
+            const fields = { ...task };
+            delete fields.ShowUIMessageDelayTime;
+            return fields;
+          };
+          const equivalent =
+            !frame.resource &&
+            choice === undefined &&
+            successTask &&
+            failureTask &&
+            JSON.stringify(applicationSemantics(successTask)) ===
+              JSON.stringify(applicationSemantics(failureTask));
+          const before = result.length;
+          const resourceOutput = frame.resource?.output ?? resources;
+          const firstResource = resourceOutput.length;
+          let boundary = firstResource;
           for (const success of [true, false]) {
             if (choice !== undefined && success !== choice) continue;
             const negated = presence ? success === presence.negated : undefined;
@@ -1020,10 +1180,15 @@ export function collectEnemyStatusEffects(
               targetAlias(row.Predicate.SummonerType) === 'ModifierOwnerEntity' &&
               targetAlias(row.Predicate.ServantType) === 'ParamEntity' &&
               !row.Predicate.Inverse &&
+              Object.keys(row.Predicate).every((key) =>
+                ['$type', 'SummonerType', 'ServantType', 'Inverse'].includes(key)
+              ) &&
               frame.resource.owner === 'self';
             descend(success ? 'SuccessTaskList' : 'FailedTaskList', {
               ...frame,
               ...(summon ? { resourceSelected: 'summons' as const } : {}),
+              summonRelation: summon && !frame.guard ? true : undefined,
+              proofPath: (frame.proofPath ?? '') + '/' + predicateId + (success ? 't' : 'f'),
               ...(success && frame.resource
                 ? { activeProtection: countedProtection(row.Predicate) ?? frame.activeProtection }
                 : {}),
@@ -1034,6 +1199,43 @@ export function collectEnemyStatusEffects(
                   ? (frame.guard ?? '') + '/' + guardId + (success ? 't' : 'f')
                   : frame.guard
             });
+            if (success) boundary = resourceOutput.length;
+          }
+          const successfulResources = resourceOutput.slice(firstResource, boundary);
+          const failedResources = resourceOutput.slice(boundary);
+          if (
+            choice === undefined &&
+            successfulResources.length &&
+            JSON.stringify(successfulResources) === JSON.stringify(failedResources)
+          ) {
+            resourceOutput.splice(boundary);
+          } else if (
+            choice === undefined &&
+            boundary === firstResource + 1 &&
+            resourceOutput.length === boundary + 1
+          ) {
+            const left = resourceOutput[firstResource];
+            const right = resourceOutput[boundary];
+            if (
+              left.condition?.kind === 'conditional' &&
+              right.condition?.kind === 'conditional' &&
+              !left.alternativeGroup &&
+              !right.alternativeGroup &&
+              resourceCandidateKey(left) === resourceCandidateKey(right)
+            ) {
+              left.alternativeGroup = right.alternativeGroup = ++alternativeResource;
+            }
+          }
+          if (equivalent) {
+            const copies = result.slice(before);
+            if (
+              copies.length === 2 &&
+              copies[0].definition === copies[1].definition &&
+              JSON.stringify(copies[0].effect) === JSON.stringify(copies[1].effect)
+            ) {
+              const group = ++equivalentApplication;
+              for (const { effect } of copies) effect.equivalentApplication = group;
+            }
           }
           frame = { ...frame, absent: undefined };
           break;
@@ -1063,6 +1265,7 @@ export function collectEnemyStatusEffects(
             retargeted: true as const,
             selected,
             resourceSelected,
+            dotFilter: playerPool ? selectedDotFilter(row) : undefined,
             selectionLimit: selected === 'selected-players' ? limit : undefined
           };
           descend('TaskList', next);
@@ -1119,7 +1322,9 @@ export function collectEnemyStatusEffects(
                 condition: frame.condition,
                 alternative: frame.alternative,
                 guard: frame.guard,
-                resourcesOnly: frame.resourcesOnly
+                resourcesOnly: frame.resourcesOnly,
+                proofPath: frame.proofPath,
+                viaCall: true
               },
               depth + 1
             );
@@ -1184,5 +1389,11 @@ export function collectEnemyStatusEffects(
       );
     }
   }
-  return { statuses: result, resources: distinctResources(resources) };
+  return {
+    statuses: result,
+    resources: resources.filter((fact) => {
+      const origin = directResourceOrigins.get(fact);
+      return !origin || !calledResources.get(origin.task)?.has(origin.key);
+    })
+  };
 }

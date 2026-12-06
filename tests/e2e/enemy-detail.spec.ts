@@ -528,7 +528,8 @@ test('Skill Browser 显示已有的数值伤害、概率和行动变化', async 
     await expect(application.locator('[data-status-fact="chance"]')).toContainText('100%');
   }
   await page.locator('[data-enemy-skill-option="300305105"]').click();
-  await expect(page.locator('[data-enemy-skill-facts]')).toHaveCount(0);
+  await expect(page.locator('[data-status-effect]')).toHaveCount(0);
+  await expect(page.locator('[data-resource-kind="dot-trigger"] strong')).toHaveText('100%');
 });
 
 test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, testInfo) => {
@@ -545,13 +546,12 @@ test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, 
   await expect(
     wind.locator('[data-status-fact="periodic"][data-status-granularity="per-layer"]')
   ).toContainText('90%');
-  await expect(shock.locator('[data-status-completeness="attack-component"]')).toContainText('90%');
+  await expect(
+    shock.locator('[data-status-fact="periodic"][data-status-granularity="per-layer"]')
+  ).toContainText('90%');
   await expect(wind.locator('[data-status-fact="duration"]')).toContainText('2');
   await expect(
     skill.locator('[data-status-fact="max"], [data-status-fact="perStack"]')
-  ).toHaveCount(0);
-  await expect(
-    skill.locator('[data-enemy-fact="status-effect"] .skill-facts__separator')
   ).toHaveCount(0);
   await expect(wind.locator('[data-status-fact="chance"]')).toContainText('100%');
   await expect(shock.locator('[data-status-fact="chance"]')).toContainText('100%');
@@ -568,6 +568,44 @@ test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, 
     '[data-status-effect][data-status-target="adjacent"][data-status-condition="conditional"]'
   );
   await expect(conditional.locator('[data-status-fact="periodic"]')).toContainText('75%');
+  await expect(conditional.locator('[data-fact-qualifier]')).toHaveCount(1);
+  await page.locator('[data-enemy-skill-option="200401001"]').click();
+  const numeric = page.locator('[data-enemy-fact-flow]');
+  await expect(numeric.locator('[data-status-fact="periodic"]')).toContainText('75%');
+  await expect(numeric).not.toContainText('·');
+});
+
+test('持续伤害引爆保持独立倍率、目标和窄屏间距', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'mobile-chromium';
+  const prefix = mobile ? '/en' : '';
+  await page.setViewportSize({ width: mobile ? 320 : 390, height: 850 });
+  for (const [id, skillId, ratio] of [
+    ['3003051', '300305105', '100%'],
+    ['3003052', '300305205', '125%']
+  ]) {
+    await page.goto(prefix + '/enemies/' + id + '/');
+    await page.locator('[data-enemy-skill-option="' + skillId + '"]').click();
+    const fact = page.locator('[data-resource-kind="dot-trigger"]');
+    await expect(fact).toHaveAttribute('data-resource-target', 'selected-players');
+    await expect(fact.locator('strong')).toHaveText(ratio);
+    await expect(
+      page.locator('[data-enemy-fact="damage"], [data-status-fact="periodic"]')
+    ).toHaveCount(0);
+    const flow = page.locator('[data-enemy-fact-flow]');
+    expect(await flow.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+      1
+    );
+  }
+});
+
+test('非等值受击回能保留各自目标且无人工点号', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(prefix + '/enemies/8003011/');
+  await page.locator('[data-enemy-skill-option="800301106"]').click();
+  const hit = page.locator('[data-enemy-skill-hit-energy="cast"]');
+  await expect(hit.locator('[data-hit-energy-target="primary"] strong')).toHaveText('15');
+  await expect(hit.locator('[data-hit-energy-target="adjacent"] strong')).toHaveText('7.5');
+  await expect(hit).not.toContainText('·');
 });
 
 test('Skill Browser 随技能与变体切换更新能量数值', async ({ page }, testInfo) => {
@@ -622,7 +660,6 @@ test('多目标行动和直接治疗随选择更新并适配双语视口', async
   await expect(shift).toHaveCount(1);
   await expect(shift.locator('[data-action-target="player-team"] strong')).toHaveText('20%');
   await expect(shift.locator('[data-action-target="other-enemies"] strong')).toHaveText('30%');
-  await expect(shift.locator('.skill-facts__separator')).toHaveCount(0);
 
   await page.goto(`${prefix}/enemies/1012010/`);
   await page.locator('[data-enemy-skill-option="101201002"]').click();
@@ -701,16 +738,18 @@ test('资源事实保留状态、条件和实际受影响目标', async ({ page 
   const toughness = page.locator(
     '[data-resource-kind="toughness"][data-resource-trigger="when-hit"]'
   );
-  await expect(toughness).toHaveCount(2);
-  await expect(toughness.locator('strong')).toHaveText(['15', '15']);
-  await expect(toughness.nth(1)).toHaveAttribute('data-resource-target', 'summons');
+  await expect(toughness).toHaveCount(1);
+  await expect(toughness.locator('strong')).toHaveText('15');
+  await expect(toughness).toHaveAttribute('data-resource-target', 'self-and-summons');
   await expect(
-    page.locator('[data-resource-kind="triggered-damage"][data-resource-target="summons"] strong')
+    page.locator(
+      '[data-resource-kind="triggered-damage"][data-resource-target="self-and-summons"] strong'
+    )
   ).toContainText('0.5%');
   await selectMonster(page, '406401201');
   await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
   await listener.click();
-  await expect(toughness).toHaveCount(2);
+  await expect(toughness).toHaveCount(1);
   expect(await overflow()).toBeLessThanOrEqual(1);
   await page.locator('[data-enemy-skill-option="406401211"]').click();
   await expect(toughness).toHaveCount(0);
@@ -781,7 +820,6 @@ test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度
         const part = flow.locator(`[data-damage-target="${target}"]`);
         await expect(part.locator('strong')).toContainText(new RegExp(`^${percent}\\s+\\S`));
         await expect(part.locator('strong + [data-fact-qualifier]')).toBeVisible();
-        await expect(part.locator('.skill-facts__separator')).toHaveCount(0);
       }
       await expect(primary.locator('[data-fact-qualifier]')).toBeVisible();
       const geometry = await flow.evaluate((element) => {

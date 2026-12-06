@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseDecimal } from '../../scripts/data/decimal';
-import { buildEnemySkillFacts, groupEnemySkillFacts } from '../../src/lib/domain/enemy-skill-facts';
+import {
+  buildEnemySkillFacts,
+  groupEnemySkillFacts,
+  presentEnemySkillResources
+} from '../../src/lib/domain/enemy-skill-facts';
 import type { EnemySkillDetail } from '../../src/lib/domain/types';
 
 const n = (value: string) => parseDecimal(value);
@@ -221,5 +225,45 @@ describe('enemy skill fact presentation', () => {
     expect(groups({ damage: [], applications: [], actionShifts: [], energyChanges: [] })).toEqual(
       []
     );
+  });
+});
+
+describe('resource display equivalence', () => {
+  const value = parseDecimal('15');
+  const reduction = {
+    kind: 'toughness',
+    operation: 'reduce',
+    target: 'self',
+    value,
+    unit: 'points',
+    condition: { kind: 'conditional' },
+    trigger: 'when-hit',
+    sharedOperation: 1
+  } as const;
+  it('combines a proved per-target operation once without summing or losing sequential reads', () => {
+    const summon = { ...reduction, target: 'summons' } as const;
+    expect(presentEnemySkillResources([summon, reduction]).map(({ target }) => target)).toEqual([
+      'self-and-summons'
+    ]);
+    const readings = presentEnemySkillResources([
+      reduction,
+      summon,
+      { ...reduction, sharedOperation: undefined }
+    ]);
+    expect(
+      readings.map(({ fact, target }) => [fact.kind, target, 'value' in fact && fact.value])
+    ).toEqual([
+      ['toughness', 'self-and-summons', '15'],
+      ['toughness', 'self', '15']
+    ]);
+    expect(
+      presentEnemySkillResources([reduction, { ...summon, sharedOperation: undefined }])
+    ).toHaveLength(2);
+    expect(
+      presentEnemySkillResources([reduction, { ...summon, trigger: 'on-stack' }])
+    ).toHaveLength(2);
+    expect(
+      presentEnemySkillResources([reduction, { ...summon, operation: 'restore' }])
+    ).toHaveLength(2);
   });
 });

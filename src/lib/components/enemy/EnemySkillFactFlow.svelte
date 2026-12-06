@@ -5,6 +5,9 @@
   import {
     buildEnemySkillFacts,
     groupEnemySkillFacts,
+    presentEnemySkillResources,
+    type EnemyResourceDisplayTarget,
+    type EnemyResourceReading,
     type EnemySkillFactGroup
   } from '$lib/domain/enemy-skill-facts';
   import {
@@ -20,7 +23,7 @@
     EnemySkillResourceFact,
     EnemyStatusEffect,
     EnemyStatusProperty,
-    EnemyStatusTarget
+    EnemyStatusPeriodicDamage
   } from '$lib/domain/types';
   import type { ElementType } from '$lib/domain/elements';
   import * as m from '$lib/paraglide/messages.js';
@@ -28,7 +31,7 @@
   export let detail: EnemySkillDetail | undefined;
 
   const SLOT = '\uE000';
-  type Target = EnemySkillDamageTarget | EnemyStatusTarget;
+  type Target = EnemySkillDamageTarget | EnemyResourceDisplayTarget;
   interface Reading {
     value: string;
     target?: Target;
@@ -61,6 +64,7 @@
     'enemy-team': m.enemy_skill_target_enemy_team,
     'other-enemies': m.enemy_skill_target_other_enemies,
     summons: m.enemy_skill_target_summons,
+    'self-and-summons': m.enemy_skill_target_self_and_summons,
     'selected-enemies': m.enemy_skill_target_selected_enemies,
     'selected-players': m.enemy_status_selected_players
   } satisfies Record<Target, () => string>;
@@ -79,10 +83,10 @@
     'target-defence': m.enemy_resource_target_defence
   };
 
-  function amountText(amount: EnemyResourceAmount): string {
+  function amountText(amount: EnemyResourceAmount, ratios?: string): string {
     if (!amount.scaling) return formatExactDecimal(amount.fixed);
     const scaled = resourceScalings[amount.scaling]({
-      percent: formatEnemySkillPercent(amount.ratio)
+      percent: ratios ?? formatEnemySkillPercent(amount.ratio)
     });
     if (amount.fixed === undefined) return scaled;
     const subtract = amount.fixed.startsWith('-');
@@ -102,6 +106,7 @@
   }
 
   const triggerLabels = {
+    'on-apply': m.enemy_resource_on_apply,
     'on-stack': m.enemy_resource_on_stack,
     'on-expire': m.enemy_resource_on_expire,
     'when-hit': m.enemy_resource_when_hit,
@@ -137,20 +142,14 @@
     return left ? m.enemy_skill_bounce_qualifier_pair({ left, right }) : right;
   }
 
-  function resourcePresentation(fact: EnemySkillResourceFact, status?: EnemyStatusEffect) {
+  function resourcePresentation(
+    fact: EnemySkillResourceFact,
+    display: EnemyResourceReading = { fact, target: fact.target },
+    showTarget = true
+  ) {
     let qualifier: string | undefined =
-      status?.target === fact.target || fact.kind === 'skill-points'
-        ? undefined
-        : targetLabels[fact.target]();
-    if (fact.condition && JSON.stringify(fact.condition) !== JSON.stringify(status?.condition))
-      qualifier = joinQualifier(qualifier, m.enemy_skill_bounce_conditional());
-    if (
-      fact.trigger &&
-      fact.trigger !== 'on-apply' &&
-      !(fact.kind === 'healing' && fact.trigger === 'per-turn') &&
-      fact.kind !== 'protection'
-    )
-      qualifier = joinQualifier(qualifier, triggerLabels[fact.trigger]());
+      showTarget && fact.kind !== 'skill-points' ? targetLabels[display.target]() : undefined;
+    if (display.timing) qualifier = joinQualifier(qualifier, triggerLabels[display.timing]());
     let label: string;
     let value: string;
     switch (fact.kind) {
@@ -206,7 +205,20 @@
         break;
       case 'triggered-damage':
         label = m.enemy_skill_damage_multiplier();
-        value = scalingLabels[fact.scaling]({ percent: formatEnemySkillPercent(fact.ratio) });
+        value = (
+          fact.scaling === 'caster-max-hp'
+            ? m.enemy_resource_source_hp_ratio
+            : scalingLabels[fact.scaling]
+        )({
+          percent: formatEnemySkillPercent(fact.ratio)
+        });
+        break;
+      case 'dot-trigger':
+        label = m.enemy_skill_dot_trigger();
+        value = formatEnemySkillPercent(fact.ratio);
+        qualifier = fact.element
+          ? m.enemy_skill_dot_element_target({ element: elementLabels[fact.element]() })
+          : m.enemy_skill_dot_target();
         break;
       case 'shared-damage':
         label = m.enemy_resource_shared_damage();
@@ -224,13 +236,20 @@
     }
     const scaling =
       'amount' in fact ? fact.amount.scaling : 'scaling' in fact ? fact.scaling : undefined;
-    return { label, value, target: fact.target, qualifier, scaling };
+    if (display.alternatives) {
+      value = [
+        ...new Set([
+          value,
+          ...display.alternatives.map((other) => resourcePresentation(other).value)
+        ])
+      ].join(' / ');
+    }
+    return { label, value, target: display.target, qualifier, scaling };
   }
 
   const bounceConditions = {
     standard: m.enemy_skill_bounce_standard,
-    'special-action': m.enemy_skill_bounce_special,
-    conditional: m.enemy_skill_bounce_conditional
+    'special-action': m.enemy_skill_bounce_special
   };
 
   function bounceQualifier(
@@ -239,7 +258,7 @@
     attackCount?: number
   ): string | undefined {
     const parts: (string | undefined)[] = [
-      condition && bounceConditions[condition](),
+      condition && condition !== 'conditional' ? bounceConditions[condition]() : undefined,
       timing === 'initial'
         ? m.enemy_skill_bounce_initial()
         : timing === 'subsequent'
@@ -290,15 +309,84 @@
     Physical: m.enemy_status_bleed
   };
 
+  const periodicScalings = {
+    'applier-attack': m.enemy_status_damage_basis,
+    'applier-defence': m.enemy_status_defence_basis,
+    'applier-max-hp': m.enemy_status_applier_hp_basis,
+    'target-max-hp': m.enemy_skill_target_hp_ratio
+  };
+
+  function periodicPresentation(tick: EnemyStatusPeriodicDamage) {
+    const { ratio, scaling, fixed, extra, cap, granularity, fixedGranularity } = tick;
+    const mixed =
+      fixedGranularity !== undefined || (extra !== undefined && extra.granularity !== granularity);
+    const layerTerm = (value: string, layer: boolean) =>
+      mixed && layer ? m.enemy_status_periodic_layer_term({ value }) : value;
+    const parts: string[] = [];
+    if (ratio !== undefined && scaling !== undefined)
+      parts.push(
+        layerTerm(
+          periodicScalings[scaling]({ percent: formatEnemySkillPercent(ratio) }),
+          granularity === 'per-layer'
+        )
+      );
+    if (extra)
+      parts.push(
+        layerTerm(
+          periodicScalings[extra.scaling]({ percent: formatEnemySkillPercent(extra.ratio) }),
+          extra.granularity === 'per-layer'
+        )
+      );
+    if (fixed !== undefined)
+      parts.push(
+        layerTerm(formatExactDecimal(fixed), (fixedGranularity ?? granularity) === 'per-layer')
+      );
+    const amount = parts.reduce(
+      (scaled, value) =>
+        scaled ? m.enemy_status_damage_with_fixed({ scaled, fixed: value }) : value,
+      ''
+    );
+    return {
+      kind: 'periodic',
+      label:
+        granularity === 'per-layer' && !mixed
+          ? m.enemy_status_periodic_per_layer()
+          : m.enemy_status_periodic(),
+      value: cap
+        ? m.enemy_status_periodic_cap({
+            value: amount,
+            cap: periodicScalings[cap.scaling]({ percent: formatEnemySkillPercent(cap.ratio) })
+          })
+        : amount,
+      granularity: mixed ? 'mixed' : granularity,
+      scaling
+    };
+  }
+
   function statusPresentation(effect: EnemyStatusEffect, showConditionName: boolean) {
     const name =
       effect.name ??
       (effect.kind === 'mind-control'
         ? m.enemy_status_mind_control()
         : effect.periodicDamage?.[0] && periodicNames[effect.periodicDamage[0].element]?.());
+    const resources = presentEnemySkillResources(effect.resources ?? []);
+    const firstResource = resources[0]?.target;
+    const hasOtherReadings =
+      effect.properties?.length ||
+      effect.periodicDamage?.length ||
+      effect.duration ||
+      effect.layers ||
+      effect.baseChance !== undefined;
+    const displayTarget =
+      !hasOtherReadings &&
+      effect.selectionLimit === undefined &&
+      firstResource &&
+      resources.every(({ target }) => target === firstResource)
+        ? firstResource
+        : effect.target;
     const target =
       effect.selectionLimit === undefined
-        ? targetLabels[effect.target]()
+        ? targetLabels[displayTarget]()
         : m.enemy_status_selection_limit({ count: String(effect.selectionLimit) });
     const condition =
       effect.condition?.kind === 'has-status' && showConditionName && effect.conditionName
@@ -308,9 +396,7 @@
             target: targetLabels[effect.condition.target](),
             status: effect.conditionName
           })
-        : effect.condition
-          ? m.enemy_skill_bounce_conditional()
-          : undefined;
+        : undefined;
     const qualifier = condition
       ? m.enemy_skill_bounce_qualifier_pair({ left: target, right: condition })
       : target;
@@ -336,32 +422,7 @@
             : m.enemy_status_points({ value: formatExactDecimal(magnitude as DecimalString) })
       };
     });
-    const periodic = (effect.periodicDamage ?? []).map(
-      ({ ratio, fixed, completeness, granularity }) => {
-        const perLayer = granularity === 'per-layer';
-        const label =
-          completeness === 'attack-component'
-            ? perLayer
-              ? m.enemy_status_periodic_layer_component()
-              : m.enemy_status_periodic_component()
-            : perLayer
-              ? m.enemy_status_periodic_per_layer()
-              : m.enemy_status_periodic();
-        const scaled = m.enemy_status_damage_basis({ percent: formatEnemySkillPercent(ratio) });
-        const value =
-          fixed === undefined
-            ? scaled
-            : m.enemy_status_damage_with_fixed({ scaled, fixed: formatExactDecimal(fixed) });
-        return {
-          kind: 'periodic',
-          label,
-          value,
-          completeness,
-          granularity,
-          scaling: 'applier-attack'
-        };
-      }
-    );
+    const periodic = (effect.periodicDamage ?? []).map(periodicPresentation);
     const layers = effect.layers;
     return {
       name,
@@ -369,11 +430,16 @@
       readings: [
         ...readings,
         ...periodic,
-        ...(effect.resources ?? []).map((fact) => ({
-          ...resourcePresentation(fact, effect),
-          kind: fact.kind,
-          resource: fact
-        })),
+        ...resources.map((entry, index) => {
+          const previous = resources[index - 1];
+          const showTarget = entry.target !== displayTarget && previous?.target !== entry.target;
+          const display =
+            previous?.target === entry.target && previous.timing === entry.timing
+              ? { ...entry, timing: undefined }
+              : entry;
+          const reading = resourcePresentation(entry.fact, display, showTarget);
+          return { ...reading, kind: entry.fact.kind, resource: entry.fact };
+        }),
         ...(effect.baseChance === undefined
           ? []
           : [
@@ -428,21 +494,23 @@
       case 'bounce-damage':
         return {
           label: m.enemy_skill_bounce_damage_per_hit(),
-          readings: group.facts.map(({ ratio, scaling, timing, condition, attackCount }) => ({
-            value: scalingLabels[scaling]({ percent: formatEnemySkillPercent(ratio) }),
-            scaling,
-            timing,
-            bounceCondition: condition,
-            qualifier: bounceQualifier(condition, timing, attackCount)
-          }))
+          readings: group.facts.map(
+            ({ ratio, scaling, timing, condition, showCondition, attackCount }) => ({
+              value: scalingLabels[scaling]({ percent: formatEnemySkillPercent(ratio) }),
+              scaling,
+              timing,
+              bounceCondition: condition,
+              qualifier: bounceQualifier(showCondition ? condition : undefined, timing, attackCount)
+            })
+          )
         };
       case 'bounce-count':
         return {
           label: m.enemy_skill_bounce_attack_count(),
-          readings: group.facts.map(({ attackCount, condition }) => ({
+          readings: group.facts.map(({ attackCount, condition, showCondition }) => ({
             value: String(attackCount),
             bounceCondition: condition,
-            qualifier: bounceQualifier(condition)
+            qualifier: bounceQualifier(showCondition ? condition : undefined)
           }))
         };
       case 'hit-energy': {
@@ -545,8 +613,16 @@
           string,
           { fact: (typeof group.facts)[number]; ratios: DecimalString[] }
         >();
-        for (const fact of group.facts) {
-          const key = JSON.stringify([fact.target, fact.scaling, fact.conditional, fact.fixed]);
+        for (const [index, fact] of group.facts.entries()) {
+          const key = JSON.stringify([
+            fact.target,
+            fact.scaling,
+            fact.fixed,
+            fact.alternativeGroup === undefined
+              ? ['occurrence', index]
+              : ['candidate', fact.alternativeGroup]
+          ]);
+
           const existing = candidates.get(key);
           if (existing && fact.ratio !== undefined) existing.ratios.push(fact.ratio);
           else candidates.set(key, { fact, ratios: fact.ratio === undefined ? [] : [fact.ratio] });
@@ -554,23 +630,25 @@
         return {
           label: m.enemy_skill_healing(),
           readings: [...candidates.values()].map(({ fact, ratios }) => {
-            const { target, scaling, conditional } = fact;
+            const { target, scaling } = fact;
             return {
               target,
               scaling,
-              qualifier: conditional
-                ? m.enemy_skill_conditional_target({ target: targetLabels[target]() })
-                : targetLabels[target](),
-              value:
-                scaling && ratios.length > 1
-                  ? resourceScalings[scaling]({ percent: formatEnemySkillMultipliers(ratios) })
-                  : amountText(fact)
+              qualifier: targetLabels[target](),
+              value: amountText(
+                fact,
+                ratios.length > 1 ? formatEnemySkillMultipliers(ratios) : undefined
+              )
             };
           })
         };
       }
       case 'resource': {
-        const { label, ...reading } = resourcePresentation(group.fact);
+        const { label, ...reading } = resourcePresentation(group.fact, {
+          fact: group.fact,
+          target: group.fact.target,
+          alternatives: group.alternatives
+        });
         return { label, readings: [reading] };
       }
     }
@@ -605,15 +683,12 @@
                 class="skill-facts__part"
                 data-status-fact={reading.kind}
                 data-resource-kind={'resource' in reading ? reading.resource.kind : undefined}
-                data-resource-target={'resource' in reading ? reading.resource.target : undefined}
+                data-resource-target={'resource' in reading ? reading.target : undefined}
                 data-resource-trigger={'resource' in reading ? reading.resource.trigger : undefined}
                 data-resource-condition={'resource' in reading
                   ? reading.resource.condition?.kind
                   : undefined}
                 data-status-property={'property' in reading ? reading.property : undefined}
-                data-status-completeness={'completeness' in reading
-                  ? reading.completeness
-                  : undefined}
                 data-status-granularity={'granularity' in reading ? reading.granularity : undefined}
                 data-fact-scaling={'scaling' in reading ? reading.scaling : undefined}
               >
@@ -681,10 +756,6 @@
                       {presentation.label}
                     {/if}
                   </span>
-                {:else if group.kind === 'hit-energy' || group.kind === 'base-chance'}
-                  <span class="skill-facts__separator" aria-hidden="true"
-                    >{m.enemy_skill_fact_separator()}</span
-                  >
                 {/if}
                 <span class="skill-facts__reading" data-fact-reading>
                   {#if before}<span data-fact-qualifier>{before}</span

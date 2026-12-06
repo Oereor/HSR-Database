@@ -12,7 +12,8 @@ import type {
   EnemySkillEffectTarget,
   EnemySkillHealing,
   EnemySkillResourceFact,
-  EnemyStatusEffect
+  EnemyStatusEffect,
+  EnemyStatusTarget
 } from './types';
 
 type DamageFact = Readonly<{
@@ -58,6 +59,7 @@ type BounceDamageFact = Readonly<
   EnemySkillBounceHit & {
     kind: 'bounce-damage';
     condition?: BounceCondition;
+    showCondition?: boolean;
     attackCount?: number;
     timing?: 'initial' | 'subsequent';
   }
@@ -66,6 +68,7 @@ type BounceCountFact = Readonly<{
   kind: 'bounce-count';
   attackCount: number;
   condition?: BounceCondition;
+  showCondition?: boolean;
 }>;
 
 type StatusEffectFact = Readonly<{
@@ -93,10 +96,88 @@ export type EnemySkillFactGroup =
   | EnergyFact
   | { kind: 'action-shift'; direction: ActionFact['direction']; facts: readonly ActionFact[] }
   | { kind: 'healing'; facts: readonly HealingFact[] }
-  | { kind: 'resource'; fact: EnemySkillResourceFact }
+  | { kind: 'resource'; fact: EnemySkillResourceFact; alternatives?: EnemySkillResourceFact[] }
   | { kind: 'bounce-damage'; facts: readonly BounceDamageFact[] }
   | { kind: 'bounce-count'; facts: readonly BounceCountFact[] }
   | StatusEffectFact;
+
+export type EnemyResourceDisplayTarget = EnemyStatusTarget | 'self-and-summons';
+
+export function resourceCandidateKey(fact: EnemySkillResourceFact) {
+  const semantics = 'operation' in fact ? fact.operation : undefined;
+  return JSON.stringify([
+    fact.kind,
+    fact.target,
+    fact.trigger,
+    semantics,
+    'scaling' in fact ? fact.scaling : 'amount' in fact ? fact.amount.scaling : undefined,
+    'unit' in fact ? fact.unit : undefined,
+    'floor' in fact ? fact.floor : undefined,
+    'consumesShield' in fact && fact.consumesShield,
+    'recipient' in fact ? fact.recipient : undefined,
+    'perLayer' in fact && fact.perLayer,
+    'element' in fact ? fact.element : undefined
+  ]);
+}
+
+export type EnemyResourceReading = {
+  fact: EnemySkillResourceFact;
+  target: EnemyResourceDisplayTarget;
+  timing?: NonNullable<EnemySkillResourceFact['trigger']>;
+  alternatives?: EnemySkillResourceFact[];
+};
+
+export function presentEnemySkillResources(
+  facts: readonly EnemySkillResourceFact[]
+): EnemyResourceReading[] {
+  const consumed = new Set<EnemySkillResourceFact>();
+  const readings: EnemyResourceReading[] = [];
+  for (const fact of facts) {
+    if (consumed.has(fact)) continue;
+    let target: EnemyResourceDisplayTarget = fact.target;
+    if (
+      (fact.target === 'self' || fact.target === 'summons') &&
+      fact.sharedOperation !== undefined
+    ) {
+      const counterpart = fact.target === 'self' ? 'summons' : 'self';
+      const peer = facts.find(
+        (other) =>
+          other.target === counterpart &&
+          other.sharedOperation === fact.sharedOperation &&
+          JSON.stringify(other) === JSON.stringify({ ...fact, target: counterpart })
+      );
+      if (peer) {
+        target = 'self-and-summons';
+        consumed.add(peer);
+      }
+    }
+    const member =
+      fact.alternativeGroup === undefined
+        ? undefined
+        : facts.find(
+            (other) =>
+              other !== fact &&
+              other.alternativeGroup === fact.alternativeGroup &&
+              resourceCandidateKey(other) === resourceCandidateKey(fact)
+          );
+    if (member) consumed.add(member);
+    readings.push({ fact, target, ...(member ? { alternatives: [member] } : {}) });
+  }
+  for (const reading of readings) {
+    const { fact, target } = reading;
+    if (!fact.trigger || (fact.kind === 'healing' && fact.trigger === 'per-turn')) continue;
+    if (
+      readings.some(
+        (other) =>
+          other.target === target &&
+          other.fact.kind === fact.kind &&
+          other.fact.trigger !== fact.trigger
+      )
+    )
+      reading.timing = fact.trigger;
+  }
+  return readings;
+}
 
 function bounceFacts(candidates: readonly EnemySkillBounceCandidate[]): EnemySkillFact[] {
   if (!candidates.length) return [];
@@ -105,9 +186,15 @@ function bounceFacts(candidates: readonly EnemySkillBounceCandidate[]): EnemySki
   );
   const damage: BounceDamageFact[] = [];
   const counts: BounceCountFact[] = [];
-  for (const { attackCount, condition, damage: hit } of candidates) {
+  for (const candidate of candidates) {
+    const { attackCount, damage: hit } = candidate;
+    const varies = candidates.some(
+      (other) =>
+        other.attackCount !== attackCount || JSON.stringify(other.damage) !== JSON.stringify(hit)
+    );
+    const { condition } = candidate;
     if (hit) {
-      const scope = { condition, ...(!commonCount ? { attackCount } : {}) };
+      const scope = { condition, showCondition: varies, ...(!commonCount ? { attackCount } : {}) };
       damage.push({
         ...hit.initial,
         ...scope,
@@ -116,7 +203,8 @@ function bounceFacts(candidates: readonly EnemySkillBounceCandidate[]): EnemySki
       });
       if (hit.subsequent)
         damage.push({ ...hit.subsequent, ...scope, kind: 'bounce-damage', timing: 'subsequent' });
-    } else if (!commonCount) counts.push({ kind: 'bounce-count', attackCount, condition });
+    } else if (!commonCount)
+      counts.push({ kind: 'bounce-count', attackCount, condition, showCondition: varies });
   }
   if (commonCount) counts.push({ kind: 'bounce-count', attackCount: candidates[0].attackCount });
   return [...damage, ...counts];
@@ -190,8 +278,9 @@ function statusFacts(effects: readonly EnemyStatusEffect[]): StatusEffectFact[] 
   const displayed = new Set<string>();
   return visible
     .filter((effect) => {
-      if (!effect.statusId || !effect.resources?.length) return true;
+      if (effect.equivalentApplication === undefined) return true;
       const key = JSON.stringify([
+        effect.equivalentApplication,
         effect.statusId,
         effect.kind,
         effect.target,
@@ -328,6 +417,16 @@ export function groupEnemySkillFacts(
         if (previous?.kind === 'action-shift' && previous.direction === fact.direction)
           previous.facts = [...previous.facts, fact];
         else groups.push({ kind: 'action-shift', direction: fact.direction, facts: [fact] });
+        break;
+      case 'resource':
+        if (
+          previous?.kind === 'resource' &&
+          fact.fact.alternativeGroup !== undefined &&
+          previous.fact.alternativeGroup === fact.fact.alternativeGroup &&
+          resourceCandidateKey(previous.fact) === resourceCandidateKey(fact.fact)
+        )
+          previous.alternatives = [...(previous.alternatives ?? []), fact.fact];
+        else groups.push(fact);
         break;
       case 'healing':
         if (previous?.kind === 'healing') previous.facts = [...previous.facts, fact];

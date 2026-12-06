@@ -12,7 +12,6 @@
   "enemy_status_damage_with_fixed": ["scaled", "fixed"],
   "enemy_skill_named_chance": ["status"],
   "enemy_skill_qualified_fact": ["value", "qualifier"],
-  "enemy_skill_fact_separator": [],
   "enemy_skill_target_primary_and_adjacent": [],
   "site_name": [],
   "skill_exclusive": [],

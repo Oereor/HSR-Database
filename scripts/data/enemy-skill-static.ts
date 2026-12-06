@@ -148,6 +148,18 @@ export function analyzeEnemyStaticValues(
     });
   };
   const statesAt = (raw?: Raw) => (raw && sites.get(raw)) ?? [EMPTY];
+  const hashAt = (hash: number, raw: Raw): DecimalString | undefined => {
+    const states = statesAt(raw);
+    const first = states.length ? reader(states[0])(hash) : undefined;
+    if (typeof first !== 'string') return;
+    if (
+      states.slice(1).every((state) => {
+        const value = reader(state)(hash);
+        return typeof value === 'string' && decimalEquals(value, first);
+      })
+    )
+      return first;
+  };
   const resolve = (value: unknown, raw?: Raw, symbol?: number) => {
     const states = statesAt(raw);
     if (!states.length) return undefined;
@@ -454,6 +466,7 @@ export function analyzeEnemyStaticValues(
   const reachableStatesAt = (raw: Raw) => sites.get(raw) ?? [];
   return {
     resolve,
+    hashAt,
     statesAt,
     reachableStatesAt,
     inState,

@@ -348,6 +348,37 @@ describe('static damage multiplier candidates', () => {
     SuccessTaskList: success,
     FailedTaskList: failed
   });
+
+  it('counts called resource tasks once per call and preserves sequential equal tasks', () => {
+    const point = {
+      $type: 'RPG.GameCore.ModifyTeamBoostPoint',
+      ModifyFunction: 'Add',
+      ModifyValue: { IsDynamic: false, FixedValue: { Value: '1' } }
+    };
+    const call = {
+      $type: 'RPG.GameCore.TriggerAbility',
+      TargetType: { Alias: 'Caster' },
+      AbilityName: { Value: 'Other0' }
+    };
+    const fixture = source([call, call], [[point]]);
+    const called = fixture.ability.AbilityList[1];
+    expect(
+      parseEnemySkillDetail({
+        ...fixture,
+        mountedAbilities: new Map([[called.Name, called]])
+      })?.resources
+    ).toMatchObject([
+      { kind: 'skill-points', value: '1' },
+      { kind: 'skill-points', value: '1' }
+    ]);
+    expect(
+      parseEnemySkillDetail(source([branch([point, { ...point }], [{ ...point }, { ...point }])]))
+        ?.resources
+    ).toMatchObject([
+      { kind: 'skill-points', value: '1', condition: { kind: 'conditional' } },
+      { kind: 'skill-points', value: '1', condition: { kind: 'conditional' } }
+    ]);
+  });
   const unknownHit = {
     ...hit('2'),
     AttackProperty: { DamagePercentage: { IsDynamic: true, PostfixExpr: { OpCodes: 'AQABAQQR' } } }
@@ -594,6 +625,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '1002011',
       '1002020',
       '1002041',
+      '1002050',
       '1003010',
       '1004010',
       '1012010',
@@ -606,6 +638,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '2023021',
       '2024016',
       '3024010',
+      '3024034',
       '3021042',
       '5012020',
       '8015030',
@@ -617,13 +650,20 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
       '3002012',
       '3002014',
       '3002015',
+      '3002022',
+      '3002023',
       '1004020',
       '2012010',
       '3003051',
+      '3003052',
+      '3003053',
       '4013010',
       '4014012',
+      '4014013',
       '4014018',
+      '4014021',
       '4014030',
+      '4053020',
       '2034010',
       '8003050',
       '8003011',
@@ -645,6 +685,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     const statusResources = (monster: string, skill: string) =>
       get(monster, skill)?.statusEffects?.flatMap((status) => status.resources ?? []);
     const stance = statusResources('4064012', '406401210');
+    expect(stance?.map(({ sharedOperation }) => sharedOperation)).toEqual([1, 2, 1, 2]);
     expect(stance?.filter(({ kind }) => kind === 'toughness')).toMatchObject([
       { target: 'self', value: '15', unit: 'points', trigger: 'when-hit' },
       { target: 'summons', value: '15', unit: 'points', trigger: 'when-hit' }
@@ -705,6 +746,54 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     });
     expect(get('4035010', '403501001')?.energyChanges).toBeUndefined();
     expect(get('4035010', '403501007')?.resources).toBeUndefined();
+  });
+
+  it('retains independent normal, inserted, and state-specific resource paths', () => {
+    for (const [monster, skill] of [
+      ['3002022', '300202201'],
+      ['3002023', '300202301']
+    ]) {
+      expect(get(monster, skill)?.resources).toMatchObject(
+        Array.from({ length: 2 }, () => ({
+          kind: 'skill-points',
+          operation: 'recovery',
+          target: 'player-team',
+          value: '2'
+        }))
+      );
+    }
+    expect(get('4053020', '405302005')?.resources).toMatchObject(
+      Array.from({ length: 2 }, () => ({
+        kind: 'hp',
+        operation: 'lose',
+        target: 'self',
+        amount: { scaling: 'target-max-hp', ratio: '0.05' }
+      }))
+    );
+    expect(get('3024034', '302403404')?.healing).toEqual(
+      Array.from({ length: 2 }, () => ({
+        scaling: 'target-max-hp',
+        target: 'summons',
+        ratio: '1'
+      }))
+    );
+    for (const [monster, skill, statusCount] of [
+      ['4014013', '401401311', 2],
+      ['4014021', '401402101', 1]
+    ] as const) {
+      const effects = get(monster, skill)?.statusEffects ?? [];
+      expect(effects).toHaveLength(statusCount);
+      for (const effect of effects) {
+        expect(effect.resources).toMatchObject(
+          Array.from({ length: 3 }, () => ({
+            kind: 'skill-points',
+            value: '1',
+            trigger: 'when-hit',
+            condition: { kind: 'conditional' }
+          }))
+        );
+      }
+    }
   });
 
   it('uses the concrete Monster overrides for damage', () => {
@@ -877,13 +966,12 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     );
   });
 
-  it('keeps periodic components, targets, alternatives and overrides associated', () => {
+  it('keeps complete periodic formulas, targets, alternatives and overrides associated', () => {
     const shockComponent = {
       element: 'Lightning',
       ratio: '0.75',
       scaling: 'applier-attack',
-      granularity: 'per-tick',
-      completeness: 'attack-component'
+      granularity: 'per-tick'
     };
     expect(get('200401001', '200401001')?.statusEffects).toMatchObject([
       {
@@ -907,9 +995,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
         alternative: 'r1',
         duration: { turns: 2 },
         layers: { perStack: 1 },
-        periodicDamage: [
-          { element: 'Wind', ratio: '0.9', granularity: 'per-layer', completeness: 'complete' }
-        ]
+        periodicDamage: [{ element: 'Wind', ratio: '0.9', granularity: 'per-layer' }]
       },
       {
         alternative: 'r1',
@@ -919,8 +1005,7 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
           {
             element: 'Lightning',
             ratio: '0.9',
-            granularity: 'per-layer',
-            completeness: 'attack-component'
+            granularity: 'per-layer'
           }
         ]
       }
@@ -937,6 +1022,18 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     ]);
   });
 
+  it('reads both branches of the HP-scaled bleed cap from pinned parameters', () => {
+    expect(get('1002050', '100205001')?.statusEffects?.[0]?.periodicDamage).toEqual([
+      {
+        element: 'Physical',
+        scaling: 'target-max-hp',
+        ratio: '0.15',
+        granularity: 'per-tick',
+        cap: { scaling: 'applier-attack', ratio: '5', granularity: 'per-tick' }
+      }
+    ]);
+  });
+
   it('keeps action shifts and omits skills without supported numeric facts', () => {
     expect(get('1022010', '102201001')?.actionShifts).toEqual([
       { kind: 'delay', ratio: '0.5', target: 'primary' }
@@ -944,7 +1041,21 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     expect(get('2004010', '200401004')?.actionShifts).toEqual([
       { kind: 'advance', ratio: '1', target: 'primary' }
     ]);
-    expect(get('3003051', '300305105')).toBeUndefined();
+    for (const [monster, id, ratio] of [
+      ['3003051', '300305105', '1'],
+      ['300305103', '300305105', '1'],
+      ['3003052', '300305205', '1.25'],
+      ['3003053', '300305305', '1']
+    ]) {
+      const detail = get(monster, id);
+      expect(detail?.resources).toEqual([
+        { kind: 'dot-trigger', target: 'selected-players', count: 1, ratio }
+      ]);
+      expect(detail?.damage).toBeUndefined();
+      expect(detail?.statusEffects?.flatMap((effect) => effect.periodicDamage ?? []) ?? []).toEqual(
+        []
+      );
+    }
     expect(get('4013010', '401301005')).toBeUndefined();
     expect(get('4064012', '406401202')).toBeUndefined();
     expect(get('4064012', '406401201')?.applications).toBeUndefined();

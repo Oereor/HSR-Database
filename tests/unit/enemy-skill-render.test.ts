@@ -123,7 +123,6 @@ describe('enemy skill fact flow', () => {
           textOf(value)
         )
       ).toEqual(['130%', '100%'].map((percent) => m.enemy_skill_attack_ratio({ percent })));
-      expect(blast).not.toContain('skill-facts__separator');
       expect(candidates).not.toContain('data-damage-target');
       expect(candidates).not.toContain('data-fact-qualifier');
       expect(textOf(candidates)).toContain(
@@ -151,8 +150,7 @@ describe('enemy skill fact flow', () => {
         element: 'Wind' as const,
         scaling: 'applier-attack' as const,
         ratio: parseDecimal('0.9'),
-        granularity: 'per-layer' as const,
-        completeness: 'complete' as const
+        granularity: 'per-layer' as const
       };
       const status = facts(
         renderSkill({
@@ -175,9 +173,7 @@ describe('enemy skill fact flow', () => {
                 target: 'adjacent',
                 condition: { kind: 'conditional' },
                 layers: { max: 1 },
-                periodicDamage: [
-                  { ...periodic, element: 'Lightning', completeness: 'attack-component' }
-                ]
+                periodicDamage: [{ ...periodic, element: 'Lightning' }]
               }
             ]
           }
@@ -187,11 +183,10 @@ describe('enemy skill fact flow', () => {
       expect(status).toContain('data-status-target="primary"');
       expect(status).toContain('data-status-target="adjacent"');
       expect(status).toContain('data-status-condition="conditional"');
-      expect(status).toContain('data-status-completeness="attack-component"');
+      expect(status.match(/data-status-granularity="per-layer"/g)).toHaveLength(2);
       expect(status).toContain('data-status-fact="duration"');
       expect(status).toContain(m.enemy_status_damage_basis({ percent: '90%' }));
       expect(status.match(/data-status-fact="max"/g)).toHaveLength(1);
-      expect(status).not.toContain('skill-facts__separator');
       expect(status.match(/data-status-alternative="r1"/g)).toHaveLength(2);
     }
   );
@@ -255,7 +250,6 @@ describe('enemy skill fact flow', () => {
       expect(action).toContain('data-action-target="other-enemies"');
       expect(textOf(action)).toContain('20% / 40%');
       expect(textOf(action)).toContain('30%');
-      expect(action).not.toContain('skill-facts__separator');
       expect(healing).toContain('data-healing-target="enemy-team"');
       expect(healing).toContain('data-fact-scaling="caster-max-hp"');
       expect(textOf(healing)).toContain(m.enemy_skill_caster_hp_ratio({ percent: '25%' }));
@@ -339,6 +333,35 @@ describe('enemy skill fact flow', () => {
     expect(status).not.toContain('data-status-fact="max"');
   });
 
+  it('preserves the fixed addend while showing compound healing alternatives', () => {
+    const reading = {
+      target: 'self',
+      scaling: 'caster-max-hp',
+      fixed: parseDecimal('500'),
+      conditional: true,
+      alternativeGroup: 1
+    } as const;
+    const html = renderSkill({
+      ...skill,
+      detail: {
+        healing: [
+          { ...reading, ratio: parseDecimal('0.2') },
+          { ...reading, ratio: parseDecimal('0.3') },
+          {
+            ...reading,
+            alternativeGroup: undefined,
+            fixed: parseDecimal('400'),
+            ratio: parseDecimal('0.1')
+          }
+        ]
+      }
+    });
+    const [healing] = facts(html);
+    expect(textOf(healing)).toMatch(/20% \/ 30%.*500/);
+    expect(textOf(healing)).toMatch(/10%.*400/);
+    expect(healing.match(/data-healing-target=/g)).toHaveLength(2);
+  });
+
   it('renders identical periodic readings for the same localized status once', () => {
     const tick = {
       statusId: '280150203',
@@ -357,11 +380,21 @@ describe('enemy skill fact flow', () => {
       ...skill,
       detail: {
         statusEffects: [
+          { ...tick, equivalentApplication: 1, key: 's1', resources: [...tick.resources] },
+          { ...tick, equivalentApplication: 1, key: 's2', resources: [...tick.resources] }
+        ]
+      }
+    });
+    const unrelated = renderSkill({
+      ...skill,
+      detail: {
+        statusEffects: [
           { ...tick, key: 's1', resources: [...tick.resources] },
           { ...tick, key: 's2', resources: [...tick.resources] }
         ]
       }
     });
+    expect(facts(unrelated)).toHaveLength(2);
     expect(facts(html)).toHaveLength(1);
     expect(html).toContain('data-resource-trigger="per-turn"');
   });

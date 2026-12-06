@@ -157,12 +157,19 @@ export function scopedEnemyModifiers(
   };
 }
 
+type ModifierArgumentOrigin = 'explicit' | 'default' | 'omitted' | 'unknown' | 'invalid';
+
+export type ModifierArgumentReader<T> = {
+  (hash: number): T | StaticValueFailure | undefined;
+  origin(hash: number): ModifierArgumentOrigin | undefined;
+};
+
 export function bindModifierArguments<T>(
   definition: ModifierDefinition,
   args: unknown,
   resolve: (value: unknown) => T | undefined,
   diagnostic?: (reason: string) => void
-): (hash: number) => T | StaticValueFailure | undefined {
+): ModifierArgumentReader<T> {
   const declarations = asTaskRecord(definition.raw.DynamicValues?.Floats) ?? {};
   const explicit = new Map<number, unknown[]>();
   for (const [name, value] of Object.entries(asTaskRecord(args) ?? {})) {
@@ -171,14 +178,17 @@ export function bindModifierArguments<T>(
     explicit.set(hash, [...(explicit.get(hash) ?? []), value]);
   }
   const slots = new Map<number, T | StaticValueFailure>();
+  const origins = new Map<number, ModifierArgumentOrigin>();
   for (const [hash, provided] of explicit) {
     const receiver = declarations[String(hash)];
     if (provided.length !== 1 || receiver?.ReadInfo?.Type !== 'None') {
+      origins.set(hash, 'invalid');
       diagnostic?.('modifier-argument-binding');
       slots.set(hash, { reason: 'modifier-argument-binding', hash });
       continue;
     }
     const value = resolve(provided[0]);
+    origins.set(hash, value === undefined ? 'unknown' : 'explicit');
     if (value === undefined) diagnostic?.('modifier-argument-unknown');
     else diagnostic?.('modifier-argument-resolved');
     slots.set(hash, value ?? { reason: 'modifier-argument-unknown', hash });
@@ -190,9 +200,19 @@ export function bindModifierArguments<T>(
     if (receiver?.ReadInfo?.Type === 'None' && Object.hasOwn(receiver, 'DefaultValue')) {
       const fixed = asTaskRecord(receiver.DefaultValue);
       const value = fixed?.IsDynamic === false ? resolve(fixed) : undefined;
+      origins.set(hash, value === undefined ? 'unknown' : 'default');
       diagnostic?.(value === undefined ? 'modifier-default-unknown' : 'modifier-default-resolved');
       slots.set(hash, value ?? { reason: 'modifier-default-unknown', hash });
+    } else if (
+      receiver?.ReadInfo?.Type === 'None' &&
+      Object.keys(receiver).length === 1 &&
+      Object.keys(receiver.ReadInfo).every((key) => key === 'Type' || key === 'Index') &&
+      (args === undefined || asTaskRecord(args))
+    ) {
+      origins.set(hash, 'omitted');
     }
   }
-  return (hash) => slots.get(hash);
+  return Object.assign((hash: number) => slots.get(hash), {
+    origin: (hash: number) => origins.get(hash)
+  });
 }

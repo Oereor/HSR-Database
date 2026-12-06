@@ -543,14 +543,32 @@ export interface EnemyStatusProperty {
   granularity: 'status' | 'per-layer';
 }
 
-export interface EnemyStatusPeriodicDamage {
-  element: import('./elements.js').ElementType;
-  scaling: 'applier-attack';
+export type EnemyPeriodicDamageScaling =
+  'applier-attack' | 'applier-defence' | 'applier-max-hp' | 'target-max-hp';
+
+export type EnemyPeriodicGranularity = 'per-tick' | 'per-layer';
+
+export type EnemyPeriodicRatio = {
+  scaling: EnemyPeriodicDamageScaling;
   ratio: import('./endgame.js').DecimalString;
-  granularity: 'per-tick' | 'per-layer';
-  completeness: 'complete' | 'attack-component';
+  granularity: EnemyPeriodicGranularity;
+};
+
+export type EnemyStatusPeriodicDamage = {
+  element: import('./elements.js').ElementType;
+  extra?: EnemyPeriodicRatio;
+  cap?: EnemyPeriodicRatio;
+  fixedGranularity?: EnemyPeriodicGranularity;
   fixed?: import('./endgame.js').DecimalString;
-}
+} & (
+  | EnemyPeriodicRatio
+  | {
+      scaling?: never;
+      ratio?: never;
+      granularity: EnemyPeriodicGranularity;
+      fixed: import('./endgame.js').DecimalString;
+    }
+);
 
 export type EnemyStatusCondition =
   | { kind: 'conditional' }
@@ -566,6 +584,7 @@ export interface EnemyStatusEffect {
   condition?: EnemyStatusCondition;
   conditionName?: string;
   alternative?: string;
+  equivalentApplication?: number;
   baseChance?: import('./endgame.js').DecimalString;
   properties?: EnemyStatusProperty[];
   duration?: { turns: number };
@@ -598,6 +617,7 @@ export type EnemyResourceAmount<Scaling extends EnemyResourceScaling = EnemyReso
 export type EnemySkillHealing = {
   target: EnemySkillEffectTarget;
   conditional?: true;
+  alternativeGroup?: number;
 } & EnemyResourceAmount<EnemyHealingScaling>;
 
 type EnemyResourceTrigger = 'on-apply' | 'on-stack' | 'per-turn' | 'on-expire' | 'when-hit';
@@ -606,6 +626,9 @@ export type EnemySkillResourceFact = {
   target: EnemyStatusTarget;
   trigger?: EnemyResourceTrigger;
   condition?: EnemyStatusCondition;
+  /** Same callback operation for each member of a verified target family. */
+  sharedOperation?: number;
+  alternativeGroup?: number;
 } & (
   | {
       kind: 'toughness';
@@ -639,6 +662,12 @@ export type EnemySkillResourceFact = {
     }
   | { kind: 'protection'; operation: 'blocks' | 'consumption' | 'threshold'; count: number }
   | { kind: 'triggered-damage'; ratio: EnemyResourceDecimal; scaling: EnemySkillDamageScaling }
+  | {
+      kind: 'dot-trigger';
+      ratio: EnemyResourceDecimal;
+      count: 1;
+      element?: import('./elements.js').ElementType;
+    }
   | { kind: 'shared-damage'; totalRatio: EnemyResourceDecimal }
   | { kind: 'damage-transfer'; ratio: EnemyResourceDecimal; recipient: EnemyStatusTarget }
 );

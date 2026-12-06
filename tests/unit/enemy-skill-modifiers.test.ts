@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnemySkillDetail } from '../../scripts/data/enemy-skill-semantics.js';
+import {
+  dotDispatchFilters,
+  dotTrigger,
+  provesDotDispatch
+} from '../../scripts/data/enemy-skill-dot-trigger.js';
 import { parseDecimal } from '../../scripts/data/decimal.js';
 import {
   bindModifierArguments,
@@ -69,6 +74,14 @@ describe('enemy Modifier binding', () => {
       const result = evaluateStaticExpression(raw, () => undefined);
       return 'value' in result ? result.value : undefined;
     };
+    expect(bindModifierArguments(definition, {}, evaluate).origin(Hash)).toBe('default');
+    expect(bindModifierArguments(definition, { Input: fixed(0) }, evaluate).origin(Hash)).toBe(
+      'explicit'
+    );
+    expect(bindModifierArguments(definition, { Input: {} }, evaluate).origin(Hash)).toBe('unknown');
+    expect(
+      bindModifierArguments(definition, { OtherScope: fixed(4) }, evaluate).origin(scoped)
+    ).toBe('invalid');
     expect(bindModifierArguments(definition, {}, evaluate)(Hash)).toBe('2');
     expect(bindModifierArguments(definition, { Input: fixed(0) }, evaluate)(Hash)).toBe('0');
     expect(bindModifierArguments(definition, { Input: {} }, evaluate)(Hash)).toMatchObject({
@@ -302,7 +315,13 @@ describe('periodic modifier slots', () => {
     fixedDefault,
     args = {},
     layerFixed = false,
-    receiver = 'None'
+    receiver = 'None',
+    optional = true,
+    omitsFixedField = false,
+    internalWrite = false,
+    externalWrite = false,
+    fixedOnly = false,
+    defence = false
   }: {
     max?: number;
     application?: unknown;
@@ -310,12 +329,19 @@ describe('periodic modifier slots', () => {
     args?: EnemyTaskRaw;
     layerFixed?: boolean;
     receiver?: string;
+    optional?: boolean;
+    omitsFixedField?: boolean;
+    internalWrite?: boolean;
+    externalWrite?: boolean | 'modifier' | 'unknown';
+    fixedOnly?: boolean;
+    defence?: boolean;
   }) {
     return statusDetail(
       {
         MaxLayer: max,
         LifeStepMoment: 'ModifierPhase1End',
         UseSnapshotEntity: true,
+        ...(optional ? { BehaviorFlagList: ['STAT_DOT'] } : {}),
         DynamicValues: {
           Floats: {
             [flat]: {
@@ -325,6 +351,14 @@ describe('periodic modifier slots', () => {
           }
         },
         _CallbackList: [
+          ...(internalWrite
+            ? [
+                {
+                  Event: 'OnStack',
+                  CallbackConfig: [op('SetDynamicValue', { DynamicKey: 'Flat', Value: fixed(13) })]
+                }
+              ]
+            : []),
           {
             Event: 'OnPhase1',
             CallbackConfig: [
@@ -339,48 +373,174 @@ describe('periodic modifier slots', () => {
                 AttackProperty: {
                   AttackType: 'DOT',
                   DamageType: { DamageType: 'Wind' },
-                  DamagePercentage: fixed(1),
-                  DamageValue: layerFixed ? multiply(flat) : read(flat)
+                  ...(fixedOnly ? {} : { DamagePercentage: fixed(1) }),
+                  ...(omitsFixedField
+                    ? {}
+                    : { DamageValue: layerFixed ? multiply(flat) : read(flat) }),
+                  ...(defence
+                    ? {
+                        ExtraFormulaType: 'ByDefence',
+                        ExtraDamagePercentage: { IsDynamic: false, FixedValue: { Value: '0.33' } }
+                      }
+                    : {})
                 }
               })
             ]
           }
         ]
       },
-      { DynamicValues: args, ...(application === undefined ? {} : { MaxLayer: application }) }
+      {
+        DynamicValues: args,
+        LifeTime: fixed(2),
+        ...(application === undefined ? {} : { MaxLayer: application })
+      },
+      externalWrite
+        ? [
+            op(externalWrite === 'modifier' ? 'SetModifierDynamicValue' : 'SetDynamicValue', {
+              DynamicKey: externalWrite === 'unknown' ? {} : 'Flat',
+              ContextScope: 'ContextModifier',
+              Value: fixed(17)
+            })
+          ]
+        : []
     )?.statusEffects?.[0];
   }
-  it('resolves declared and explicit fixed values without assuming a default for missing slots', () => {
-    expect(tick({ args: { Flat: fixed(0) } })?.periodicDamage?.[0]).toMatchObject({
-      ratio: '1',
-      completeness: 'complete'
-    });
-    expect(tick({ fixedDefault: fixed(0) })?.periodicDamage?.[0].completeness).toBe('complete');
+  it('defaults only a proved omitted DoT addend and preserves all other status fields', () => {
+    for (const options of [
+      { args: { Flat: fixed(0) } },
+      { fixedDefault: fixed(0) },
+      {},
+      { omitsFixedField: true }
+    ])
+      expect(tick(options)?.periodicDamage?.[0]).toEqual({
+        element: 'Wind',
+        scaling: 'applier-attack',
+        ratio: '1',
+        granularity: 'per-tick'
+      });
     expect(tick({ args: { Flat: fixed(4) } })?.periodicDamage?.[0]).toMatchObject({
       ratio: '1',
-      fixed: '4',
-      completeness: 'complete'
+      fixed: '4'
     });
     for (const options of [
-      {},
+      { optional: false },
       { args: { Flat: {} }, fixedDefault: fixed(0) },
-      { args: { Flat: fixed(0) }, receiver: 'TargetProperty' }
-    ])
-      expect(tick(options)?.periodicDamage?.[0]).toMatchObject({
-        completeness: 'attack-component'
-      });
+      { args: { Flat: fixed(0) }, receiver: 'TargetProperty' },
+      { receiver: 'TargetProperty' },
+      { fixedDefault: {} },
+      { internalWrite: true },
+      { externalWrite: true },
+      { externalWrite: 'modifier' as const },
+      { externalWrite: 'unknown' as const }
+    ]) {
+      const effect = tick(options);
+      expect(effect?.periodicDamage).toBeUndefined();
+      expect(effect?.duration).toEqual({ turns: 2 });
+    }
   });
-  it('only collapses a mixed stack formula with a proven single-layer cap', () => {
+
+  it('retains fixed-only and verified DEF terms and both sides of a mixed stack formula', () => {
+    expect(tick({ fixedOnly: true, args: { Flat: fixed(40) } })?.periodicDamage?.[0]).toEqual({
+      element: 'Wind',
+      fixed: '40',
+      granularity: 'per-tick'
+    });
+    expect(tick({ defence: true, args: { Flat: fixed(4) } })?.periodicDamage?.[0]).toMatchObject({
+      ratio: '1',
+      fixed: '4',
+      extra: { scaling: 'applier-defence', ratio: '0.33', granularity: 'per-tick' }
+    });
     expect(
       tick({ max: 1, application: fixed(1), layerFixed: true, args: { Flat: fixed(2) } })
     ).toMatchObject({
       layers: { max: 1 },
-      periodicDamage: [{ completeness: 'complete', fixed: '2', granularity: 'per-tick' }]
+      periodicDamage: [{ fixed: '2', granularity: 'per-tick' }]
     });
     for (const application of [fixed(3), {}]) {
       const effect = tick({ max: 1, application, layerFixed: true, args: { Flat: fixed(2) } });
       expect(effect?.layers?.max).toBeUndefined();
-      expect(effect?.periodicDamage?.[0]).toMatchObject({ completeness: 'attack-component' });
+      expect(effect?.periodicDamage?.[0]).toMatchObject({
+        fixed: '2',
+        granularity: 'per-tick',
+        fixedGranularity: 'per-layer'
+      });
     }
+  });
+});
+
+describe('DoT custom dispatch', () => {
+  const event = dynamicKeyHash('DOT_TriggerRatio');
+  const attack = dynamicKeyHash('Ratio');
+  const flat = dynamicKeyHash('Fixed');
+  const expr = (hash: number, includeEvent: boolean) => ({
+    IsDynamic: true,
+    PostfixExpr: includeEvent
+      ? { OpCodes: 'AQABAQQR', FixedValues: [], DynamicHashes: [hash, event] }
+      : { OpCodes: 'AQAR', FixedValues: [], DynamicHashes: [hash] }
+  });
+  const hit = (extra: boolean, fixedPart: boolean) =>
+    op('DamageByAttackProperty', {
+      TargetType: alias('ModifierOwnerEntity'),
+      AttackProperty: {
+        AttackType: 'DOT',
+        DamageType: { DamageType: 'Thunder' },
+        DamagePercentage: expr(attack, extra),
+        DamageValue: expr(flat, fixedPart)
+      }
+    });
+  const receiver = (second: EnemyTaskRaw[]) => ({
+    UseSnapshotEntity: true,
+    BehaviorFlagList: ['STAT_DOT'],
+    DynamicValues: { Floats: { [event]: { ReadInfo: { Type: 'None' } } } },
+    _CallbackList: [
+      { Event: 'OnPhase1', CallbackConfig: [hit(false, false)] },
+      { Event: 'OnCustomEvent', CallbackConfig: second }
+    ]
+  });
+
+  it('proves one custom hit and requires the scalar on every necessary term', () => {
+    expect(provesDotDispatch(receiver([hit(true, false)]))).toBe(false);
+    expect(provesDotDispatch(receiver([hit(true, true), hit(true, true)]))).toBe(false);
+    expect(
+      provesDotDispatch(
+        receiver([op('SetDynamicValueByModifierValue', { DynamicKey: 'Layer' }), hit(true, true)])
+      )
+    ).toBe(false);
+    expect(
+      provesDotDispatch(
+        receiver([
+          hit(true, true),
+          op('PredicateTaskList', {
+            SuccessTaskList: [hit(true, true)]
+          })
+        ])
+      )
+    ).toBe(false);
+    const filters = dotDispatchFilters([receiver([hit(true, true)])]);
+    expect([...filters]).toEqual(['STAT_DOT']);
+    const task = op('TriggerModifierCustomEvent', {
+      DynamicKey: 'DOT_TriggerRatio',
+      EventType: { EnumIndex: 4, Value: '1' },
+      TargetType: alias('ParamEntity'),
+      Value: fixed(1)
+    });
+    const read = () => parseDecimal('1.25');
+    expect(dotTrigger(task, 'selected-players', 'STAT_DOT', filters, read)).toEqual({
+      kind: 'dot-trigger',
+      target: 'selected-players',
+      count: 1,
+      ratio: '1.25'
+    });
+    expect(dotTrigger(task, 'all', 'STAT_DOT', filters, read)).toBeUndefined();
+    expect(dotTrigger(task, 'selected-players', undefined, filters, read)).toBeUndefined();
+    expect(
+      dotTrigger(
+        { ...task, EventType: { EnumIndex: 4, Value: '2' } },
+        'selected-players',
+        'STAT_DOT',
+        filters,
+        read
+      )
+    ).toBeUndefined();
   });
 });
