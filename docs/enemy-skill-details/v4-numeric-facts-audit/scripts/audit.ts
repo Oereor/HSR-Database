@@ -1,3 +1,4 @@
+import { resolveHistoricalSkillValue } from './legacy-skill-value.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -14,8 +15,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { buildEnemySkillDetails } from '../../../../scripts/data/enemy-skill-details.js';
 import {
   effectiveSkillParams,
-  normalizedActionShift,
-  resolveSkillValue
+  normalizedActionShift
 } from '../../../../scripts/data/enemy-skill-params.js';
 import {
   abilityTaskTree,
@@ -557,7 +557,7 @@ for (const monster of tables.MonsterConfig) {
               const operand = address + prefix + '|' + chain.join('|') + '|' + flags.join(',');
               if (seenOperands.has(operand)) return;
               seenOperands.add(operand);
-              const baseline = resolveSkillValue(value, params, floats);
+              const baseline = resolveHistoricalSkillValue(value, params, floats);
               const single = evaluateStaticExpression(value, readHash, 'single-hash');
               const multi =
                 'value' in single
@@ -721,7 +721,8 @@ for (const monster of tables.MonsterConfig) {
           if (type(raw) !== 'ModifyActionDelay') return;
           hasTask = true;
           conditionalTask ||= conditional;
-          const value = !conditional && resolveSkillValue(raw.AddNormalizedValue, params, floats);
+          const value =
+            !conditional && resolveHistoricalSkillValue(raw.AddNormalizedValue, params, floats);
           const shift = value ? normalizedActionShift(value) : undefined;
           if (!shift) return;
           const identity = shift.kind + ':' + shift.ratio;
