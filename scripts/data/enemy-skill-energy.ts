@@ -83,7 +83,15 @@ interface EnergySource {
   base: unknown;
   abilities: ReadonlyMap<string, Raw>;
   modifiers?: ReadonlyMap<string, Raw>;
-  resolve: (value: unknown) => DecimalString | undefined;
+  resolve: (value: unknown, task?: Raw) => DecimalString | undefined;
+  prepareAbility?: (ability: Raw) => void;
+  choose?: (task: Raw) => boolean | undefined;
+}
+
+export interface SelectedHitLoop {
+  ability: EnemyTaskNode;
+  loop: EnemyTaskNode;
+  damageTasks: readonly Raw[];
 }
 
 const EMPTY: Trace = { hits: [], changes: [] };
@@ -281,21 +289,27 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
   hitEnergy?: EnemySkillHitEnergy;
   energyChanges?: EnemySkillEnergyChange[];
   audit: EnemySkillEnergyAudit;
+  selectedLoops: readonly SelectedHitLoop[];
 } {
   const hitReasons = new Set<HitReason>();
   const changeReasons = new Set<ChangeReason>();
   const reached = new Set<string>();
+  const calls = new Map<EnemyTaskNode, number>();
+  const selectedLoops: SelectedHitLoop[] = [];
+  const selectedDamage = new WeakSet<Raw>();
   const stack = new Set<EnemyTaskNode>();
   const base = skillDecimal(source.base);
   let ordinaryHit = false;
   let visits = 0;
 
-  const resolve = (raw: unknown, frame: Frame): DecimalString | undefined =>
-    frame.localParams && (raw as Raw | undefined)?.IsDynamic ? undefined : source.resolve(raw);
+  const resolve = (raw: unknown, frame: Frame, task: Raw): DecimalString | undefined =>
+    frame.localParams && (raw as Raw | undefined)?.IsDynamic
+      ? undefined
+      : source.resolve(raw, task);
 
-  const field = (raw: unknown, frame: Frame): ResolvedField => {
+  const field = (raw: unknown, frame: Frame, task: Raw): ResolvedField => {
     if (raw === undefined) return { state: 'missing' };
-    const value = resolve(raw, frame);
+    const value = resolve(raw, frame, task);
     return value !== undefined && compareDecimals(value, ZERO) >= 0
       ? { state: 'value', value }
       : { state: 'unresolved' };
@@ -331,8 +345,9 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
       return EMPTY;
     }
     ordinaryHit = true;
-    const ratio = field(row.AttackProperty.SPHitRatio, frame);
-    const split = field(row.AttackProperty.HitSplitRatio, frame);
+    if (target === 'selected') selectedDamage.add(row);
+    const ratio = field(row.AttackProperty.SPHitRatio, frame, row);
+    const split = field(row.AttackProperty.HitSplitRatio, frame, row);
     if (ratio.state !== 'value')
       hitReasons.add(ratio.state === 'missing' ? 'ratio-missing' : 'ratio-unresolved');
     if (split.state === 'unresolved') hitReasons.add('split-unresolved');
@@ -410,6 +425,8 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
       localParams: next.localParams || !!edge?.DynamicValues || !!raw.DynamicValues
     };
     stack.add(node);
+    calls.set(node, (calls.get(node) ?? 0) + 1);
+    if (!frame.localParams) source.prepareAbility?.(raw);
     const trace = runList(childTask(node, 'OnStart'), frame, node);
     for (const [key, child] of node.children)
       if (
@@ -447,7 +464,7 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
   }
 
   function runLoop(task: EnemyTaskNode, row: Raw, frame: Frame, ability: EnemyTaskNode): Trace {
-    const count = resolve(row.MaxLoopCount, frame) ?? skillDecimal(row.MaxLoopCount);
+    const count = resolve(row.MaxLoopCount, frame, row) ?? skillDecimal(row.MaxLoopCount);
     const times = count === undefined ? undefined : canonicalDecimal(count);
     if (times === ZERO) return EMPTY;
     const body = childTask(task, 'TaskList');
@@ -456,11 +473,22 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
       ['$type', 'MaxLoopCount', 'TaskList'].includes(key)
     );
     let unsafeIteration = !fixedShape;
+    const damageTasks: Raw[] = [];
     if (body)
       visitTasks(body, (entry) => {
         if (/(?:BreakLoop|LoopCondition|StopTimeline|AbortAbility|ForceKill)$/.test(entry.$type))
           unsafeIteration = true;
+        if (selectedDamage.has(entry)) damageTasks.push(entry);
       });
+    if (
+      damageTasks.length &&
+      !unsafeIteration &&
+      !trace.mayStop &&
+      !frame.localParams &&
+      body?.children.length === 1 &&
+      body.children[0][1].row?.$type === TYPE_PREFIX + 'Retarget'
+    )
+      selectedLoops.push({ ability, loop: task, damageTasks });
     if (trace.hits.length === 1 && trace.hits[0].target === 'selected' && fixedShape) {
       if (trace.changes.length) changeReasons.add('loop-count');
       return {
@@ -516,7 +544,7 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
       if (setting) return EMPTY;
       return {
         hits: [],
-        changes: normalizedChange(row, target, (value) => resolve(value, frame), changeReasons)
+        changes: normalizedChange(row, target, (value) => resolve(value, frame, row), changeReasons)
       };
     }
     if (kind === 'TriggerAbility' || kind === 'TurnInsertAbility') {
@@ -536,7 +564,7 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
     if (kind === 'LoopExecuteTaskList') return runLoop(task, row, frame, ability);
     if (kind === 'Retarget') {
       const alias = targetAlias(row.TargetType) ?? '';
-      const one = resolve(row.MaxNumber, frame) ?? skillDecimal(row.MaxNumber);
+      const one = resolve(row.MaxNumber, frame, row) ?? skillDecimal(row.MaxNumber);
       const randomPlayer =
         (wholePlayerSide.has(alias) || playerSingle.has(alias)) &&
         row.ByRandom === true &&
@@ -556,6 +584,13 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
       );
     }
     if (kind === 'PredicateTaskList') {
+      const choice = frame.localParams ? undefined : source.choose?.(row);
+      if (choice !== undefined)
+        return runList(
+          childTask(task, choice ? 'SuccessTaskList' : 'FailedTaskList'),
+          frame,
+          ability
+        );
       return alternatives(
         runList(childTask(task, 'SuccessTaskList'), frame, ability),
         runList(childTask(task, 'FailedTaskList'), frame, ability),
@@ -601,6 +636,7 @@ export function resolveEnemySkillEnergy(source: EnergySource): {
   return {
     ...(hitEnergy ? { hitEnergy } : {}),
     ...(trace.changes.length ? { energyChanges: trace.changes } : {}),
+    selectedLoops: selectedLoops.filter(({ ability }) => calls.get(ability) === 1),
     audit: {
       ordinaryHit,
       hitStatus,

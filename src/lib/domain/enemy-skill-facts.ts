@@ -1,6 +1,8 @@
 import { decimalEquals } from './decimal';
 import type { DecimalString } from './endgame';
 import type {
+  EnemySkillBounceCandidate,
+  EnemySkillBounceHit,
   EnemySkillDamageTarget,
   EnemySkillDamageScaling,
   EnemySkillDetail,
@@ -49,8 +51,30 @@ type ActionFact = Readonly<{
 
 type HealingFact = Readonly<EnemySkillHealing & { kind: 'healing' }>;
 
+type BounceCondition = EnemySkillBounceCandidate['condition'];
+type BounceDamageFact = Readonly<
+  EnemySkillBounceHit & {
+    kind: 'bounce-damage';
+    condition?: BounceCondition;
+    attackCount?: number;
+    timing?: 'initial' | 'subsequent';
+  }
+>;
+type BounceCountFact = Readonly<{
+  kind: 'bounce-count';
+  attackCount: number;
+  condition?: BounceCondition;
+}>;
+
 export type EnemySkillFact =
-  DamageFact | HitFact | ChanceFact | EnergyFact | ActionFact | HealingFact;
+  | DamageFact
+  | HitFact
+  | ChanceFact
+  | EnergyFact
+  | ActionFact
+  | HealingFact
+  | BounceDamageFact
+  | BounceCountFact;
 
 export type EnemySkillFactGroup =
   | { kind: 'damage'; facts: readonly DamageFact[] }
@@ -58,7 +82,33 @@ export type EnemySkillFactGroup =
   | { kind: 'base-chance'; facts: readonly ChanceFact[] }
   | EnergyFact
   | { kind: 'action-shift'; direction: ActionFact['direction']; facts: readonly ActionFact[] }
-  | { kind: 'healing'; facts: readonly HealingFact[] };
+  | { kind: 'healing'; facts: readonly HealingFact[] }
+  | { kind: 'bounce-damage'; facts: readonly BounceDamageFact[] }
+  | { kind: 'bounce-count'; facts: readonly BounceCountFact[] };
+
+function bounceFacts(candidates: readonly EnemySkillBounceCandidate[]): EnemySkillFact[] {
+  if (!candidates.length) return [];
+  const commonCount = candidates.every(
+    ({ attackCount }) => attackCount === candidates[0].attackCount
+  );
+  const damage: BounceDamageFact[] = [];
+  const counts: BounceCountFact[] = [];
+  for (const { attackCount, condition, damage: hit } of candidates) {
+    if (hit) {
+      const scope = { condition, ...(!commonCount ? { attackCount } : {}) };
+      damage.push({
+        ...hit.initial,
+        ...scope,
+        kind: 'bounce-damage',
+        ...(hit.subsequent ? { timing: 'initial' } : {})
+      });
+      if (hit.subsequent)
+        damage.push({ ...hit.subsequent, ...scope, kind: 'bounce-damage', timing: 'subsequent' });
+    } else if (!commonCount) counts.push({ kind: 'bounce-count', attackCount, condition });
+  }
+  if (commonCount) counts.push({ kind: 'bounce-count', attackCount: candidates[0].attackCount });
+  return [...damage, ...counts];
+}
 
 function hitFacts(energy: EnemySkillHitEnergy | undefined): HitFact[] {
   if (!energy) return [];
@@ -112,6 +162,7 @@ export function buildEnemySkillFacts(detail?: EnemySkillDetail): readonly EnemyS
         scaling,
         ...(granularity ? { granularity } : {})
       })),
+    ...bounceFacts(detail.bounce ?? []),
     ...hitFacts(detail.hitEnergy),
     ...(detail.energyChanges ?? []).map(({ kind, ...rest }): EnergyFact => ({
       ...rest,
@@ -197,6 +248,14 @@ export function groupEnemySkillFacts(
       case 'healing':
         if (previous?.kind === 'healing') previous.facts = [...previous.facts, fact];
         else groups.push({ kind: 'healing', facts: [fact] });
+        break;
+      case 'bounce-damage':
+        if (previous?.kind === 'bounce-damage') previous.facts = [...previous.facts, fact];
+        else groups.push({ kind: 'bounce-damage', facts: [fact] });
+        break;
+      case 'bounce-count':
+        if (previous?.kind === 'bounce-count') previous.facts = [...previous.facts, fact];
+        else groups.push({ kind: 'bounce-count', facts: [fact] });
         break;
       default:
         groups.push(fact);

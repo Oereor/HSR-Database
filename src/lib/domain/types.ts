@@ -496,6 +496,17 @@ export interface EnemySkillDamage {
   granularity?: 'per-hit';
 }
 
+export interface EnemySkillBounceHit {
+  scaling: EnemySkillDamageScaling;
+  ratio: import('./endgame.js').DecimalString;
+}
+
+export interface EnemySkillBounceCandidate {
+  attackCount: number;
+  condition?: 'standard' | 'special-action' | 'conditional';
+  damage?: { initial: EnemySkillBounceHit; subsequent?: EnemySkillBounceHit };
+}
+
 export type EnemySkillEffectTarget =
   | 'self'
   | 'primary'
@@ -555,6 +566,7 @@ export interface EnemySkillDetail {
   }>;
   actionShifts?: EnemySkillActionShift[];
   healing?: EnemySkillHealing[];
+  bounce?: EnemySkillBounceCandidate[];
 }
 
 export interface EnemySkill {

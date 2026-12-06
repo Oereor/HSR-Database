@@ -285,7 +285,8 @@ function projectSkillDetail(
         }
       : {}),
     ...(detail.actionShifts ? { actionShifts: detail.actionShifts } : {}),
-    ...(detail.healing ? { healing: detail.healing } : {})
+    ...(detail.healing ? { healing: detail.healing } : {}),
+    ...(detail.bounce ? { bounce: detail.bounce } : {})
   };
 }
 

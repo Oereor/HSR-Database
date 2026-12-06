@@ -39,7 +39,8 @@ export function enemySkillNumericValues(detail?: EnemySkillDetail | EnemySkillDe
       target
     })),
     actionShifts: detail?.actionShifts,
-    healing: detail?.healing
+    healing: detail?.healing,
+    bounce: detail?.bounce
   };
 }
 

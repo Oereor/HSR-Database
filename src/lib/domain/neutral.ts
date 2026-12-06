@@ -278,6 +278,7 @@ export interface EnemySkillDetailDomain {
   }>;
   actionShifts?: import('./types.js').EnemySkillActionShift[];
   healing?: import('./types.js').EnemySkillHealing[];
+  bounce?: import('./types.js').EnemySkillBounceCandidate[];
 }
 
 export interface EnemySkillBindingDomain {

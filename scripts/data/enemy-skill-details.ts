@@ -4,6 +4,7 @@ import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import type { EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import { readRaw } from './raw.js';
+import { decimalEquals } from './decimal.js';
 import { effectiveSkillParams } from './enemy-skill-params.js';
 import {
   parseEnemySkillDetail,
@@ -44,7 +45,8 @@ export async function buildEnemySkillDetails(
     skillId: string,
     reason: EnemySkillChanceDiagnostic
   ) => void,
-  onEnergyAudit?: (monsterId: string, skillId: string, audit: EnemySkillEnergyAudit) => void
+  onEnergyAudit?: (monsterId: string, skillId: string, audit: EnemySkillEnergyAudit) => void,
+  onStaticDiagnostic?: (monsterId: string, skillId: string, reason: string) => void
 ): Promise<Map<string, Map<string, EnemySkillDetailDomain>>> {
   const templates = tables.MonsterTemplateConfig ?? [];
   const monsters = tables.MonsterConfig ?? [];
@@ -132,12 +134,17 @@ export async function buildEnemySkillDetails(
         if (!trigger) continue;
         const values = effectiveSkillParams(row, monster);
         const previous = params.get(trigger);
-        params.set(
-          trigger,
-          previous && JSON.stringify(previous) !== JSON.stringify(values)
-            ? []
-            : (previous ?? values)
-        );
+        const sameValues =
+          previous &&
+          previous.length === values.length &&
+          previous.every(
+            (value, index) =>
+              value === values[index] ||
+              (value !== undefined &&
+                values[index] !== undefined &&
+                decimalEquals(value, values[index]!))
+          );
+        params.set(trigger, previous && !sameValues ? [] : (previous ?? values));
       }
       const details = new Map<string, EnemySkillDetailDomain>();
       for (const row of skillRows) {
@@ -159,6 +166,9 @@ export async function buildEnemySkillDetails(
             ? (audit) => onEnergyAudit(monsterId, skillId, audit)
             : undefined,
           statusesByModifier,
+          onStaticDiagnostic: onStaticDiagnostic
+            ? (reason) => onStaticDiagnostic(monsterId, skillId, reason)
+            : undefined,
           ...(onDamageDiagnostic
             ? {
                 onDamageDiagnostic: (reason: EnemySkillDamageDiagnostic) =>

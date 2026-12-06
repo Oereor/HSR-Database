@@ -12,6 +12,7 @@ import {
   multiplyDecimals,
   parseDecimal
 } from './decimal.js';
+import { decodePostfix, dynamicKeyHash } from './static-postfix.js';
 import {
   childTask,
   DAMAGE_TASK,
@@ -23,7 +24,7 @@ import {
 type Role = EnemySkillDamageTarget | 'sweep-left' | 'sweep-right';
 type Marker = 'marked' | 'other-marked';
 type DamageRow = Omit<EnemySkillDamage, 'multipliers'>;
-type Resolve = (value: unknown) => DecimalString | undefined;
+type Resolve = (value: unknown, task?: Raw, symbol?: number) => DecimalString | undefined;
 type Publish = (row: DamageRow, value: DecimalString) => void;
 
 export type EnemySkillDamageDiagnostic =
@@ -134,17 +135,6 @@ function damageScaling(row: Raw, resolve: Resolve): EnemySkillDamageScaling | un
   }
 }
 
-/** The signed hash used by named dynamic-value slots in the locked config. */
-function dynamicKeyHash(key: string): number {
-  let even = 5381;
-  let odd = 5381;
-  for (let index = 0; index < key.length; index++) {
-    if (index % 2 === 0) even = Math.imul(even, 33) ^ key.charCodeAt(index);
-    else odd = Math.imul(odd, 33) ^ key.charCodeAt(index);
-  }
-  return (even + Math.imul(odd, 1566083941)) | 0;
-}
-
 /** Read a coefficient from an adjacent MaxHP read followed by a pure product. */
 function targetHpProduct(previous: Raw | undefined, row: Raw, resolve: Resolve) {
   const attack = row.AttackProperty;
@@ -169,25 +159,16 @@ function targetHpProduct(previous: Raw | undefined, row: Raw, resolve: Resolve) 
     attack.DamageValue?.IsDynamic !== true
   )
     return undefined;
-  const expression = attack.DamageValue.PostfixExpr;
+  const expression = decodePostfix(attack.DamageValue.PostfixExpr);
+  const symbol = dynamicKeyHash(previous.DynamicKey);
   if (
-    expression?.OpCodes !== 'AQABAQQAAAQR' ||
-    Object.keys(expression).length !== 3 ||
-    !Array.isArray(expression.DynamicHashes) ||
-    expression.DynamicHashes.length !== 2 ||
-    expression.DynamicHashes[0] !== dynamicKeyHash(previous.DynamicKey) ||
-    !Array.isArray(expression.FixedValues) ||
-    expression.FixedValues.length !== 1
+    'reason' in expression ||
+    expression.instructions.filter((item) => item.kind === 'read' && item.hash === symbol)
+      .length !== 1 ||
+    !expression.instructions.every(({ kind }) => ['read', 'fixed', 'multiply'].includes(kind))
   )
     return undefined;
-  const value = resolve({
-    IsDynamic: true,
-    PostfixExpr: {
-      OpCodes: 'AQAAAAQR',
-      DynamicHashes: [expression.DynamicHashes[1]],
-      FixedValues: expression.FixedValues
-    }
-  });
+  const value = resolve(attack.DamageValue, row, symbol);
   return value !== undefined && compareDecimals(value, ZERO) >= 0
     ? canonicalDecimal(value)
     : undefined;
@@ -209,9 +190,9 @@ function extractHit(
   const resolved = scaling ? resolve(percentage) : undefined;
   let value = resolved;
   if (scaling && resolved === undefined) {
-    const opcode = percentage?.PostfixExpr?.OpCodes;
+    const decoded = decodePostfix(percentage?.PostfixExpr);
     diagnostic(
-      opcode && !['AQAR', 'AQAAAAQR', 'AQAOEQ=='].includes(opcode)
+      percentage?.IsDynamic === true && 'reason' in decoded
         ? 'damage-unsupported-expression'
         : 'damage-unresolved-value'
     );
@@ -235,11 +216,17 @@ function extractHit(
     role = undefined;
     if (value) diagnostic('damage-target-degraded');
   } else if (!role && value) diagnostic('damage-target-unmapped');
+  const decoded =
+    percentage?.IsDynamic === true ? decodePostfix(percentage.PostfixExpr) : undefined;
   return {
     role,
     scaling,
     value,
-    product: percentage?.PostfixExpr?.OpCodes === 'AQAAAAQR' || hasSplit,
+    product:
+      hasSplit ||
+      (!!decoded &&
+        'instructions' in decoded &&
+        decoded.instructions.some(({ kind }) => kind === 'multiply')),
     settlement: attack
       ? JSON.stringify([
           attack.AttackType === 'Normal' ? undefined : attack.AttackType,
@@ -250,6 +237,14 @@ function extractHit(
         ])
       : undefined
   };
+}
+
+/** Per-impact reading for a caller that has verified the selected target and loop. */
+export function selectedDamageMultiplier(row: Raw, resolve: Resolve) {
+  const hit = extractHit(row, resolve, true, undefined, true, () => {});
+  return hit.scaling && hit.value !== undefined
+    ? { scaling: hit.scaling, ratio: canonicalDecimal(hit.value) }
+    : undefined;
 }
 
 /** Aggregate only direct, resolved hits with a trusted role in one local linear segment. */
@@ -307,8 +302,9 @@ function localCandidates(hits: readonly Hit[], publish: Publish): void {
 export function collectEnemySkillDamage(
   abilities: readonly EnemyTaskNode[],
   skillId: string,
-  resolve: (value: unknown) => DecimalString | undefined,
-  onDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void
+  resolve: Resolve,
+  onDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void,
+  excluded: ReadonlySet<Raw> = new Set()
 ): EnemySkillDamage[] {
   const candidates = new Map<string, { row: DamageRow; values: DecimalString[] }>();
   const reasons = new Set<EnemySkillDamageDiagnostic>();
@@ -342,6 +338,10 @@ export function collectEnemySkillDamage(
       for (const [index, [, child]] of children.entries()) {
         const row = child.row;
         if (row?.$type === DAMAGE_TASK) {
+          if (excluded.has(row)) {
+            flush();
+            continue;
+          }
           const hpRatio = retargetList
             ? targetHpProduct(children[index - 1]?.[1].row, row, resolve)
             : undefined;
@@ -353,7 +353,14 @@ export function collectEnemySkillDamage(
             );
             continue;
           }
-          const hit = extractHit(row, resolve, targetDegraded, marker, casterBound, diagnostic);
+          const hit = extractHit(
+            row,
+            (value) => resolve(value, row),
+            targetDegraded,
+            marker,
+            casterBound,
+            diagnostic
+          );
           // An unmapped target must not bridge two trusted hits into one sum.
           if (!hit.role) {
             flush();
@@ -369,8 +376,11 @@ export function collectEnemySkillDamage(
       return;
     }
     if (row.$type === DAMAGE_TASK) {
+      if (excluded.has(row)) return;
       localCandidates(
-        [extractHit(row, resolve, degraded, marker, casterBound, diagnostic)],
+        [
+          extractHit(row, (value) => resolve(value, row), degraded, marker, casterBound, diagnostic)
+        ],
         publish
       );
       return;

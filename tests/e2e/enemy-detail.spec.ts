@@ -607,6 +607,35 @@ test('多目标行动和直接治疗随选择更新并适配双语视口', async
   ).toBeLessThanOrEqual(1);
 });
 
+test('弹射事实随具体 Monster 和技能阶段更新', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(`${prefix}/enemies/4014012/`);
+  await page.locator('[data-enemy-skill-option="401401207"]').click();
+  const count = page.locator('[data-enemy-fact="bounce-count"] strong');
+  const damage = page.locator('[data-enemy-fact="bounce-damage"]');
+  const energy = page.locator('[data-enemy-skill-hit-energy="per-hit"] strong');
+  await expect(count).toHaveText('5');
+  await expect(damage.locator('[data-bounce-condition="standard"] strong')).toContainText('90%');
+  await expect(damage.locator('[data-bounce-condition="special-action"]')).toHaveCount(0);
+  await expect(energy).toHaveText('5');
+  await selectMonster(page, '401401201');
+  await expect(count).toHaveText('5');
+  await page.locator('[data-enemy-skill-option="401401208"]').click();
+  await expect(count).toHaveText('10');
+
+  await page.goto(`${prefix}/enemies/4014018/`);
+  await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
+  await page.locator('[data-enemy-skill-option="401401808"]').click();
+  await expect(count).toHaveText('10');
+  await expect(damage.locator('[data-bounce-condition="standard"] strong')).toContainText('120%');
+  await expect(damage.locator('[data-bounce-condition="special-action"] strong')).toContainText(
+    '60%'
+  );
+  expect(await damage.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+    1
+  );
+});
+
 test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
   test.setTimeout(60_000);
   for (const prefix of ['', '/en']) {

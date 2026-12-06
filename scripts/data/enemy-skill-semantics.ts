@@ -9,7 +9,9 @@ import type {
   EnemySkillEffectTarget,
   EnemySkillHealing
 } from '../../src/lib/domain/types.js';
-import { normalizedActionShift, resolveSkillValue } from './enemy-skill-params.js';
+import { normalizedActionShift, skillParamReader } from './enemy-skill-params.js';
+import { analyzeEnemyStaticValues, type EnemyStaticValues } from './enemy-skill-static.js';
+import { collectEnemySkillBounce } from './enemy-skill-bounce.js';
 import { collectEnemySkillDamage, type EnemySkillDamageDiagnostic } from './enemy-skill-damage.js';
 import { resolveEnemySkillEnergy, type EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import {
@@ -43,6 +45,7 @@ interface SkillSemanticSource {
   modifiers?: ReadonlyMap<string, Raw>;
   onEnergyAudit?: (audit: EnemySkillEnergyAudit) => void;
   statusesByModifier: ReadonlyMap<string, string>;
+  onStaticDiagnostic?: (reason: string) => void;
   onDamageDiagnostic?: (reason: EnemySkillDamageDiagnostic) => void;
   onChanceDiagnostic?: (reason: EnemySkillChanceDiagnostic) => void;
 }
@@ -113,8 +116,9 @@ function staticSelectedEnemies(alias: string, aliases: Raw): boolean {
 function collectDirectEffects(
   abilities: readonly EnemyTaskNode[],
   source: SkillSemanticSource,
-  resolve: (value: unknown) => DecimalString | undefined
+  values: EnemyStaticValues
 ) {
+  const { resolve } = values;
   const actions = new Map<string, EnemySkillActionShift>();
   const healing = new Map<string, EnemySkillHealing>();
   const targetIsLocal = (target: EnemySkillEffectTarget) =>
@@ -123,7 +127,7 @@ function collectDirectEffects(
     const alias = targetAlias(raw.TargetType);
     const mapped = effectTarget(alias);
     const target = mapped && !(retargeted && targetIsLocal(mapped)) ? mapped : undefined;
-    const shift = actionShift(raw, resolve);
+    const shift = actionShift(raw, (value) => resolve(value, raw));
     if (shift && target)
       actions.set(JSON.stringify([shift.kind, target, shift.ratio]), { ...shift, target });
     if (
@@ -142,7 +146,7 @@ function collectDirectEffects(
           : undefined;
     const recipient =
       target ?? (alias && staticSelectedEnemies(alias, aliases) ? 'selected-enemies' : undefined);
-    const value = resolve(raw.HealPercentage);
+    const value = resolve(raw.HealPercentage, raw);
     if (!scaling || !recipient || value === undefined || compareDecimals(value, ZERO) <= 0) return;
     const ratio = canonicalDecimal(value);
     healing.set(JSON.stringify([recipient, scaling, ratio, conditional]), {
@@ -159,16 +163,7 @@ function collectDirectEffects(
       if (!raw) continue;
       record(raw, aliases, conditional, retargeted);
       if (raw.$type === 'RPG.GameCore.PredicateTaskList') {
-        const predicate = raw.Predicate;
-        const id =
-          predicate?.$type === 'RPG.GameCore.ByCompareMonsterID' &&
-          targetAlias(predicate.TargetType) === 'Caster'
-            ? resolve(predicate.TargetMonsterID)
-            : undefined;
-        const success =
-          id && source.monsterId
-            ? (id === source.monsterId) !== (predicate.Inverse === true)
-            : undefined;
+        const success = values.choose(raw);
         for (const key of ['SuccessTaskList', 'FailedTaskList']) {
           if (success !== undefined && success !== (key === 'SuccessTaskList')) continue;
           const branch = childTask(task, key);
@@ -235,22 +230,35 @@ export function parseEnemySkillDetail(
   for (const ability of abilities)
     visitTasks(ability, (raw, conditional) => tasks.push({ raw, conditional }));
   const floats = source.character.DynamicValues?.Floats ?? {};
-  const resolve = (value: unknown) => resolveSkillValue(value, source.params, floats);
-  const { audit, hitEnergy, energyChanges } = resolveEnemySkillEnergy({
+  const values = analyzeEnemyStaticValues(
+    abilities.flatMap(({ row }) => (row ? [row] : [])),
+    skillParamReader(source.params, floats),
+    {
+      monsterId: source.monsterId,
+      modifiers: source.modifiers,
+      diagnostic: source.onStaticDiagnostic
+    }
+  );
+  const { resolve } = values;
+  const { audit, hitEnergy, energyChanges, selectedLoops } = resolveEnemySkillEnergy({
     entry: typeof skill?.EntryAbility === 'string' ? skill.EntryAbility : undefined,
     declared: names,
     target: skill?.TargetInfo?.TargetType,
     base: source.hitEnergyBase,
     abilities: source.executionAbilities ?? abilitiesByName,
     modifiers: source.modifiers,
+    prepareAbility: values.includeAbility,
+    choose: values.choose,
     resolve
   });
   source.onEnergyAudit?.(audit);
+  const { bounce, matched } = collectEnemySkillBounce(selectedLoops, values);
   const damage = collectEnemySkillDamage(
     abilities,
     source.skillId,
     resolve,
-    source.onDamageDiagnostic
+    source.onDamageDiagnostic,
+    matched
   );
   const statusCandidates: Array<{
     modifierName: string;
@@ -259,12 +267,13 @@ export function parseEnemySkillDetail(
     chance: DecimalString;
   }> = [];
   const invalidApplications = new Set<string>();
-  const { actionShifts, healing } = collectDirectEffects(abilities, source, resolve);
+  const { actionShifts, healing } = collectDirectEffects(abilities, source, values);
   const unqualified = new Map<string, EnemySkillActionShift>();
   for (const { raw, conditional } of tasks) {
+    if (!values.statesAt(raw).length) continue;
     // Keep the established single-value candidate where callback target scope is unproven.
     if (!actionShifts.length && !conditional) {
-      const shift = actionShift(raw, resolve);
+      const shift = actionShift(raw, (value) => resolve(value, raw));
       if (shift) unqualified.set(JSON.stringify([shift.kind, shift.ratio]), shift);
     }
     if (raw.$type === 'RPG.GameCore.AddModifier' && raw.Chance !== undefined) {
@@ -278,7 +287,7 @@ export function parseEnemySkillDetail(
         source.onChanceDiagnostic?.('chance-unsupported-target');
         continue;
       }
-      const chance = resolve(raw.Chance);
+      const chance = resolve(raw.Chance, raw);
       const key = `${modifierName}:${role}`;
       if (!chance || chance.startsWith('-')) {
         invalidApplications.add(key);
@@ -348,7 +357,8 @@ export function parseEnemySkillDetail(
     !damage.length &&
     !uniqueApplications.length &&
     !actionShifts.length &&
-    !healing.length
+    !healing.length &&
+    !bounce.length
   )
     return undefined;
   return {
@@ -357,6 +367,7 @@ export function parseEnemySkillDetail(
     ...(damage.length ? { damage } : {}),
     ...(uniqueApplications.length ? { applications: uniqueApplications } : {}),
     ...(actionShifts.length ? { actionShifts } : {}),
-    ...(healing.length ? { healing } : {})
+    ...(healing.length ? { healing } : {}),
+    ...(bounce.length ? { bounce } : {})
   };
 }

@@ -11,6 +11,7 @@
     formatEnemySkillPercent
   } from '$lib/domain/enemy-skill-format';
   import type {
+    EnemySkillBounceCandidate,
     EnemySkillDamageTarget,
     EnemySkillDamageScaling,
     EnemySkillDetail,
@@ -31,6 +32,7 @@
     unitAfter?: string;
     scaling?: EnemySkillDamageScaling;
     granularity?: 'per-hit';
+    bounceCondition?: EnemySkillBounceCandidate['condition'];
   }
   interface FactView {
     label: string;
@@ -62,6 +64,39 @@
     'target-max-hp': m.enemy_skill_target_hp_ratio
   } satisfies Record<EnemySkillDamageScaling, (args: { percent: string }) => string>;
 
+  const bounceConditions = {
+    standard: m.enemy_skill_bounce_standard,
+    'special-action': m.enemy_skill_bounce_special,
+    conditional: m.enemy_skill_bounce_conditional
+  };
+
+  function bounceQualifier(
+    condition?: EnemySkillBounceCandidate['condition'],
+    timing?: Reading['timing'],
+    attackCount?: number
+  ): string | undefined {
+    const parts: (string | undefined)[] = [
+      condition && bounceConditions[condition](),
+      timing === 'initial'
+        ? m.enemy_skill_bounce_initial()
+        : timing === 'subsequent'
+          ? m.enemy_skill_bounce_subsequent()
+          : undefined,
+      attackCount === undefined
+        ? undefined
+        : m.enemy_skill_bounce_configured_count({ count: String(attackCount) })
+    ];
+    return (
+      parts
+        .filter((part): part is string => part !== undefined)
+        .reduce(
+          (combined, part) =>
+            combined ? m.enemy_skill_bounce_qualifier_pair({ left: combined, right: part }) : part,
+          ''
+        ) || undefined
+    );
+  }
+
   function view(group: EnemySkillFactGroup): FactView {
     switch (group.kind) {
       case 'damage':
@@ -78,6 +113,26 @@
                   : m.enemy_skill_per_hit()
                 : target && targetLabels[target](),
             value: scalingLabels[scaling]({ percent: formatEnemySkillMultipliers(values) })
+          }))
+        };
+      case 'bounce-damage':
+        return {
+          label: m.enemy_skill_bounce_damage_per_hit(),
+          readings: group.facts.map(({ ratio, scaling, timing, condition, attackCount }) => ({
+            value: scalingLabels[scaling]({ percent: formatEnemySkillPercent(ratio) }),
+            scaling,
+            timing,
+            bounceCondition: condition,
+            qualifier: bounceQualifier(condition, timing, attackCount)
+          }))
+        };
+      case 'bounce-count':
+        return {
+          label: m.enemy_skill_bounce_attack_count(),
+          readings: group.facts.map(({ attackCount, condition }) => ({
+            value: String(attackCount),
+            bounceCondition: condition,
+            qualifier: bounceQualifier(condition)
           }))
         };
       case 'hit-energy': {
@@ -241,6 +296,8 @@
               data-damage-target={group.kind === 'damage' ? reading.target : undefined}
               data-damage-granularity={group.kind === 'damage' ? reading.granularity : undefined}
               data-fact-scaling={reading.scaling}
+              data-bounce-condition={reading.bounceCondition}
+              data-bounce-timing={group.kind === 'bounce-damage' ? reading.timing : undefined}
               data-action-target={group.kind === 'action-shift' ? reading.target : undefined}
               data-healing-target={group.kind === 'healing' ? reading.target : undefined}
               data-hit-energy-target={group.kind === 'hit-energy'

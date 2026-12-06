@@ -1,0 +1,326 @@
+import type { DecimalString } from '../../src/lib/domain/endgame.js';
+import { canonicalDecimal, decimalEquals, parseDecimal } from './decimal.js';
+import {
+  abilityTaskTree,
+  asTaskRecord,
+  childTask,
+  targetAlias,
+  type EnemyTaskNode,
+  type EnemyTaskRaw
+} from './enemy-skill-tasks.js';
+import {
+  dynamicKeyHash,
+  evaluateStaticExpression,
+  type StaticValueFailure,
+  type StaticValueReader
+} from './static-postfix.js';
+
+type Raw = EnemyTaskRaw;
+type Branches = ReadonlyMap<Raw, boolean>;
+type Slot = { key: string; owner: 'ability' | 'caster'; value?: DecimalString };
+export interface EnemyStaticState {
+  readonly slots: ReadonlyMap<number, Slot>;
+  readonly branches: Branches;
+}
+
+const EMPTY: EnemyStaticState = { slots: new Map(), branches: new Map() };
+const MAX_STATES = 8;
+const MAX_DEPTH = 32;
+const MAX_VISITS = 4096;
+const WRITE = /^(?:Set|Modify|Reset|Clear|Add|Remove|Define)DynamicValue/;
+const CALL =
+  /^(?:TriggerAbility|TurnInsertAbility|Include.*TaskListTemplate|Trigger.*TaskListTemplate|Fire.*Projectile)$/;
+
+function kind(raw: Raw): string {
+  return typeof raw.$type === 'string' ? raw.$type.replace(/^RPG\.GameCore\./, '') : '';
+}
+
+function keyOf(raw: Raw): string | undefined {
+  const key = asTaskRecord(raw.DynamicKey)?.Value ?? raw.DynamicKey;
+  return typeof key === 'string' && /^[\x20-\x7e]+$/.test(key) ? key : undefined;
+}
+
+function slotKey(state: EnemyStaticState): string {
+  return JSON.stringify([...state.slots].sort(([a], [b]) => a - b));
+}
+
+function join(states: readonly EnemyStaticState[]): readonly EnemyStaticState[] {
+  const byValues = new Map<string, EnemyStaticState>();
+  for (const state of states) {
+    const key = slotKey(state);
+    const prior = byValues.get(key);
+    byValues.set(
+      key,
+      prior
+        ? {
+            slots: state.slots,
+            branches: new Map(
+              [...prior.branches].filter(([row, choice]) => state.branches.get(row) === choice)
+            )
+          }
+        : state
+    );
+  }
+  if (byValues.size <= MAX_STATES) return [...byValues.values()];
+  // Shadow every tracked name at a truncated join, including names present on only one path.
+  return [
+    {
+      branches: EMPTY.branches,
+      slots: new Map(
+        states.flatMap(({ slots }) =>
+          [...slots].map(([hash, slot]) => [hash, { ...slot, value: undefined }] as const)
+        )
+      )
+    }
+  ];
+}
+
+export function compatibleEnemyBranches(left: Branches, right: Branches): boolean {
+  return [...left].every(
+    ([predicate, chosen]) => !right.has(predicate) || right.get(predicate) === chosen
+  );
+}
+
+export function analyzeEnemyStaticValues(
+  abilities: Iterable<Raw>,
+  base: StaticValueReader,
+  options: {
+    monsterId?: string;
+    modifiers?: ReadonlyMap<string, Raw>;
+    diagnostic?: (reason: StaticValueFailure['reason']) => void;
+  } = {}
+) {
+  const sites = new WeakMap<Raw, readonly EnemyStaticState[]>();
+  let visits = 0;
+  const reader =
+    (state: EnemyStaticState, symbol?: number): StaticValueReader =>
+    (hash) => {
+      if (hash === symbol) return parseDecimal('1');
+      if (state.slots.has(hash)) {
+        if (base(hash) !== undefined) return { reason: 'ambiguous-local-read' };
+        return state.slots.get(hash)!.value ?? { reason: 'unknown-local-value' };
+      }
+      return base(hash);
+    };
+  const inState = (state: EnemyStaticState, value: unknown, symbol?: number) => {
+    if (value === undefined) return undefined;
+    const result = evaluateStaticExpression(value, reader(state, symbol), 'multi-hash', false);
+    if ('value' in result) return result.value;
+    options.diagnostic?.(result.reason);
+    return undefined;
+  };
+  const statesAt = (raw?: Raw) => (raw && sites.get(raw)) ?? [EMPTY];
+  const resolve = (value: unknown, raw?: Raw, symbol?: number) => {
+    const states = statesAt(raw);
+    if (!states.length) return undefined;
+    const first = inState(states[0], value, symbol);
+    if (first === undefined) return undefined;
+    return states.slice(1).every((state) => {
+      const candidate = inState(state, value, symbol);
+      return candidate !== undefined && decimalEquals(first, candidate);
+    })
+      ? first
+      : undefined;
+  };
+
+  type Writes = Set<number> | 'unknown';
+  const cache = new WeakMap<EnemyTaskNode, Writes>();
+  function writes(node: EnemyTaskNode, ability: Raw, depth = 0): Writes {
+    if (depth >= MAX_DEPTH) return 'unknown';
+    const cached = cache.get(node);
+    if (cached) return cached;
+    const keys = new Set<number>();
+    const raw = node.row;
+    const operation = raw && kind(raw);
+    if (raw && operation && CALL.test(operation)) return 'unknown';
+    if (raw && operation && WRITE.test(operation)) {
+      const key = keyOf(raw);
+      if (!key) return 'unknown';
+      keys.add(dynamicKeyHash(key));
+    }
+
+    const children = node.children.map(([, child]) => child);
+    if (
+      raw &&
+      operation &&
+      /^(?:AddModifier|RemoveModifier|TriggerModifierCustomEvent)$/.test(operation)
+    ) {
+      const name =
+        asTaskRecord(raw.ModifierName ?? raw.ModifierKey)?.Value ??
+        raw.ModifierName ??
+        raw.ModifierKey;
+      const modifier =
+        typeof name === 'string'
+          ? (ability.Modifiers?.[name] ?? options.modifiers?.get(name))
+          : undefined;
+      if (modifier) children.push(abilityTaskTree(modifier));
+      else if (
+        raw.TargetType === undefined ||
+        ['Caster', 'AllDarkTeam', 'AllTeamMember'].includes(targetAlias(raw.TargetType) ?? '')
+      )
+        return 'unknown';
+    }
+    for (const child of children) {
+      const affected = writes(child, ability, depth + 1);
+      if (affected === 'unknown') return affected;
+      for (const hash of affected) keys.add(hash);
+    }
+    cache.set(node, keys);
+    return keys;
+  }
+
+  function invalidate(state: EnemyStaticState, affected: Writes): EnemyStaticState {
+    if (!state.slots.size || (affected !== 'unknown' && !affected.size)) return state;
+    return {
+      ...state,
+      slots: new Map(
+        [...state.slots].map(([hash, slot]) => [
+          hash,
+          affected === 'unknown' || affected.has(hash) ? { ...slot, value: undefined } : slot
+        ])
+      )
+    };
+  }
+
+  function update(state: EnemyStaticState, raw: Raw, retargeted: boolean): EnemyStaticState {
+    const key = keyOf(raw);
+    if (!key) return invalidate(state, 'unknown');
+    const hash = dynamicKeyHash(key);
+    const prior = state.slots.get(hash);
+    const target = targetAlias(raw.TargetType);
+    const scope = raw.ContextScope;
+    const operation = kind(raw);
+    if (prior && prior.key !== key) {
+      const slots = new Map(state.slots).set(hash, { key: '', owner: 'ability' });
+      return { ...state, slots };
+    }
+    const casterDeclaration =
+      operation === 'DefineDynamicValue' && scope === 'TargetEntity' && target === 'Caster';
+    const abilityWrite =
+      scope === 'ContextAbility' && (raw.TargetType === undefined || target === 'Caster');
+    const casterWrite =
+      prior?.owner === 'caster' && scope === 'TargetEntity' && target === 'Caster';
+    const implicitWrite = scope === undefined && raw.TargetType === undefined && !retargeted;
+    const owner =
+      casterDeclaration || casterWrite || (implicitWrite && prior?.owner === 'caster')
+        ? 'caster'
+        : 'ability';
+    const value =
+      operation === 'SetDynamicValue' &&
+      (abilityWrite || casterWrite || implicitWrite) &&
+      (!prior || prior.owner === owner)
+        ? inState(state, raw.Value)
+        : undefined;
+    return {
+      ...state,
+      slots: new Map(state.slots).set(hash, {
+        key,
+        owner,
+        ...(value !== undefined ? { value: canonicalDecimal(value) } : {})
+      })
+    };
+  }
+
+  function decision(raw: Raw, state: EnemyStaticState): boolean | undefined {
+    const predicate = raw.Predicate;
+    if (targetAlias(predicate?.TargetType) !== 'Caster') return undefined;
+    let equal: boolean | undefined;
+    if (predicate.$type === 'RPG.GameCore.ByCompareMonsterID' && options.monsterId) {
+      const id = inState(state, predicate.TargetMonsterID);
+      if (id !== undefined) equal = decimalEquals(id, parseDecimal(options.monsterId));
+    }
+    if (
+      predicate.$type === 'RPG.GameCore.ByCompareDynamicValue' &&
+      predicate.CompareType === 'Equal'
+    ) {
+      const key = keyOf(predicate);
+      const slot = key && state.slots.get(dynamicKeyHash(key));
+      const sameScope =
+        slot &&
+        (slot.owner === 'ability'
+          ? predicate.ContextScope === 'ContextAbility'
+          : predicate.ContextScope === 'TargetEntity');
+      const right = inState(state, predicate.CompareValue);
+      if (sameScope && slot.value !== undefined && right !== undefined)
+        equal = decimalEquals(slot.value, right);
+    }
+    return equal === undefined ? undefined : equal !== (predicate.Inverse === true);
+  }
+
+  function choose(raw: Raw): boolean | undefined {
+    const states = statesAt(raw);
+    if (!states.length) return undefined;
+    const first = decision(raw, states[0]);
+    return first !== undefined && states.every((state) => decision(raw, state) === first)
+      ? first
+      : undefined;
+  }
+
+  function scan(
+    list: EnemyTaskNode | undefined,
+    input: readonly EnemyStaticState[],
+    retargeted: boolean,
+    ability: Raw,
+    depth: number
+  ): readonly EnemyStaticState[] {
+    let states = input;
+    if (depth >= MAX_DEPTH || visits >= MAX_VISITS) {
+      options.diagnostic?.('task-traversal-limit');
+      return states.map((state) => invalidate(state, 'unknown'));
+    }
+    for (const [, node] of list?.children ?? []) {
+      if (++visits > MAX_VISITS) return states.map((state) => invalidate(state, 'unknown'));
+      const raw = node.row;
+      if (!raw) continue;
+      sites.set(raw, states);
+      const operation = kind(raw);
+      if (operation === 'PredicateTaskList') {
+        const arms = [true, false].flatMap((choice) =>
+          scan(
+            childTask(node, choice ? 'SuccessTaskList' : 'FailedTaskList'),
+            states.flatMap((state) => {
+              const chosen = decision(raw, state);
+              if (chosen !== undefined) return chosen === choice ? [state] : [];
+              return [{ ...state, branches: new Map(state.branches).set(raw, choice) }];
+            }),
+            retargeted,
+            ability,
+            depth + 1
+          )
+        );
+        states = join(arms);
+      } else if (WRITE.test(operation)) {
+        states = states.map((state) => update(state, raw, retargeted));
+      } else if (operation === 'Retarget' || /Loop/.test(operation)) {
+        const affected = writes(node, ability);
+        const safe = states.map((state) => invalidate(state, affected));
+        for (const key of ['TaskList', 'SuccessTaskList', 'FailedTaskList'])
+          scan(
+            childTask(node, key),
+            safe,
+            retargeted || operation === 'Retarget',
+            ability,
+            depth + 1
+          );
+        states = safe;
+      } else {
+        const affected = writes(node, ability);
+        states = states.map((state) => invalidate(state, affected));
+      }
+    }
+    return states;
+  }
+
+  const seen = new WeakSet<Raw>();
+  function includeAbility(ability: Raw) {
+    if (seen.has(ability)) return;
+    seen.add(ability);
+    const root = abilityTaskTree(ability);
+    for (const callback of ['OnStart', 'OnHit', 'OnProjectileHit'])
+      scan(childTask(root, callback), [EMPTY], false, ability, 0);
+  }
+  for (const ability of abilities) includeAbility(ability);
+  return { resolve, statesAt, inState, includeAbility, choose };
+}
+
+export type EnemyStaticValues = ReturnType<typeof analyzeEnemyStaticValues>;

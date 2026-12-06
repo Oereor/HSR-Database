@@ -31,6 +31,40 @@ const textOf = (html: string) =>
 
 describe('enemy skill fact flow', () => {
   it.each(['zh-CN', 'en'] as const)(
+    'renders branch-specific per-impact damage, a shared count and separate energy in %s',
+    (locale) => {
+      overwriteGetLocale(() => locale);
+      const [damage, count, energy] = facts(
+        renderSkill({
+          ...skill,
+          detail: {
+            bounce: [
+              {
+                attackCount: 5,
+                condition: 'standard',
+                damage: { initial: { scaling: 'attack', ratio: parseDecimal('1.2') } }
+              },
+              {
+                attackCount: 5,
+                condition: 'special-action',
+                damage: { initial: { scaling: 'attack', ratio: parseDecimal('0.6') } }
+              }
+            ],
+            hitEnergy: { kind: 'per-hit', value: parseDecimal('5') }
+          }
+        })
+      );
+      expect(damage).toContain('data-bounce-condition="standard"');
+      expect(damage).toContain('data-bounce-condition="special-action"');
+      expect(textOf(damage)).toContain('120%');
+      expect(textOf(damage)).toContain('60%');
+      expect(count).toContain('data-enemy-fact="bounce-count"');
+      expect(textOf(count.match(/<strong\b[^>]*>([\s\S]*?)<\/strong>/)?.[1] ?? '')).toBe('5');
+      expect(energy).toContain('data-enemy-skill-hit-energy="per-hit"');
+    }
+  );
+
+  it.each(['zh-CN', 'en'] as const)(
     'renders localized atomic values and qualifiers in %s',
     (locale) => {
       overwriteGetLocale(() => locale);

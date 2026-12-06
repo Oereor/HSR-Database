@@ -78,7 +78,7 @@ describe('enemy skill parameter foundation', () => {
       '1.60'
     );
 
-    expect(resolveSkillValue(expression('0.5', 'AAABAAQR'), params, floats)).toBeUndefined();
+    expect(resolveSkillValue(expression('0.5', 'AAABAAQR'), params, floats)).toBe('1.25');
     expect(
       resolveSkillValue(
         {
@@ -803,11 +803,48 @@ describe.skipIf(!sourceAvailable)('enemy skill production traces', () => {
     ]);
   });
 
-  it('omits bounce values whose numeric source is unresolved', () => {
-    expect(get('4014012', '401401207')?.damage).toBeUndefined();
-    expect(get('4014012', '401401208')?.damage).toBeUndefined();
-    expect(get('4014012', '401401207')?.hitEnergy).toEqual({ kind: 'per-hit', value: '5' });
-    expect(get('4014012', '401401208')?.hitEnergy).toEqual({ kind: 'per-hit', value: '5' });
+  it('publishes WithHearse counts with an unresolved special-action multiplier', () => {
+    for (const monster of ['4014012', '401401201', '401401202']) {
+      for (const [skill, attackCount] of [
+        ['401401207', 5],
+        ['401401208', 10]
+      ] as const) {
+        const detail = get(monster, skill);
+        expect(detail?.damage).toBeUndefined();
+        expect(detail?.hitEnergy).toEqual({ kind: 'per-hit', value: '5' });
+        expect(detail?.bounce).toEqual([
+          {
+            attackCount,
+            condition: 'standard',
+            damage: { initial: { scaling: 'attack', ratio: '0.9' } }
+          },
+          { attackCount, condition: 'special-action' }
+        ]);
+      }
+    }
+  });
+
+  it('keeps both FT multipliers paired with their configured counts', () => {
+    for (const [skill, attackCount] of [
+      ['401401807', 5],
+      ['401401808', 10]
+    ] as const) {
+      const detail = get('4014018', skill);
+      expect(detail?.damage).toBeUndefined();
+      expect(detail?.hitEnergy).toEqual({ kind: 'per-hit', value: '5' });
+      expect(detail?.bounce).toEqual([
+        {
+          attackCount,
+          condition: 'standard',
+          damage: { initial: { scaling: 'attack', ratio: '1.2' } }
+        },
+        {
+          attackCount,
+          condition: 'special-action',
+          damage: { initial: { scaling: 'attack', ratio: '0.6' } }
+        }
+      ]);
+    }
   });
 
   it.each([

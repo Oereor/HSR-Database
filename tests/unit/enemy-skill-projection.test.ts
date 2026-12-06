@@ -25,6 +25,23 @@ async function skill(locale: 'zh-CN' | 'en', enemyId: string, monsterId: string,
 }
 
 describe('enemy skill page projection', () => {
+  it('checks bounce candidate parity and rejects unpaired or invalid numeric payloads', async () => {
+    const chinese = await page('zh-CN', '4014018');
+    const english = await page('en', '4014018');
+    const binding = english.monsters
+      .find(({ monsterId }) => monsterId === '4014018')!
+      .skills.find(({ id }) => id === '401401807')!;
+    assertEnemyArtifact(english, '4014018');
+    assertEnemySkillNumericParity([chinese], [english]);
+    const [standard, special] = binding.detail!.bounce!;
+    expect(standard.damage?.initial.ratio).toBe('1.2');
+    expect(special.damage?.initial.ratio).toBe('0.6');
+    special.attackCount = 8;
+    expect(() => assertEnemySkillNumericParity([chinese], [english])).toThrow('401401807');
+    special.attackCount = 1;
+    expect(() => assertEnemyArtifact(english, '4014018')).toThrow('invalid numeric details');
+  });
+
   it('validates energy on each concrete binding and compares it between locales', async () => {
     const chinese = await page('zh-CN', '2023021');
     const english = await page('en', '2023021');

@@ -703,13 +703,16 @@ export async function syncData(): Promise<DataManifest> {
   }
   const energyEvidence = new Map<string, EnemySkillEnergyAudit>();
   const damageDiagnostics = new Map<string, number>();
+  const numericValueDiagnostics = new Map<string, number>();
   const enemySkillDetails = await buildEnemySkillDetails(
     root,
     tables,
     (_monsterId, _skillId, reason) =>
       damageDiagnostics.set(reason, (damageDiagnostics.get(reason) ?? 0) + 1),
     undefined,
-    (monsterId, skillId, audit) => energyEvidence.set(`${monsterId}:${skillId}`, audit)
+    (monsterId, skillId, audit) => energyEvidence.set(`${monsterId}:${skillId}`, audit),
+    (_monsterId, _skillId, reason) =>
+      numericValueDiagnostics.set(reason, (numericValueDiagnostics.get(reason) ?? 0) + 1)
   );
   const enemyDomainBuild = buildEnemyDomain({
     tables: tableSubset([
@@ -1299,6 +1302,7 @@ export async function syncData(): Promise<DataManifest> {
     specialEffectAudit: specialEffectLinks.audit,
     enemyAudit: baseProjection.enemyAudit,
     enemySkillDamageDiagnostics: Object.fromEntries(damageDiagnostics),
+    enemySkillStaticValueDiagnostics: Object.fromEntries(numericValueDiagnostics),
     enemySkillEnergyAudit: summarizeEnemySkillEnergy(
       projections.map(({ config, details }) => ({
         locale: config.locale,

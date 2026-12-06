@@ -1,7 +1,12 @@
 import { isElementType } from '../../../src/lib/domain/elements.js';
 import { decimalEquals } from '../../../src/lib/domain/decimal.js';
 import { enemyDetailHref } from '../../../src/lib/domain/enemy-view.js';
-import type { Enemy, EnemyCatalogEntry, MonsterVariant } from '../../../src/lib/domain/types.js';
+import type {
+  Enemy,
+  EnemyCatalogEntry,
+  EnemySkillBounceHit,
+  MonsterVariant
+} from '../../../src/lib/domain/types.js';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -16,6 +21,9 @@ const skillRawKeys = new Set([
   'SPHitBase',
   'SPHitRatio',
   'HitSplitRatio',
+  'MaxLoopCount',
+  'DynamicKey',
+  'ContextScope',
   'PostfixExpr',
   'OpCodes',
   'DynamicHashes',
@@ -156,6 +164,46 @@ function isHealing(value: unknown): boolean {
   );
 }
 
+function isBounceHit(value: unknown): value is EnemySkillBounceHit {
+  return (
+    isRecord(value) &&
+    exactFields(value, ['scaling', 'ratio']) &&
+    (value.scaling === 'attack' ||
+      (typeof value.scaling === 'string' && hpScaling.has(value.scaling))) &&
+    isDecimal(value.ratio) &&
+    !value.ratio.startsWith('-')
+  );
+}
+
+function isBounce(value: unknown): boolean {
+  return isDistinctNumericRows(
+    value,
+    (row) => {
+      const { attackCount, condition, damage } = row;
+      return (
+        optionalFields(row, ['attackCount'], ['condition', 'damage']) &&
+        typeof attackCount === 'number' &&
+        Number.isSafeInteger(attackCount) &&
+        attackCount >= 2 &&
+        attackCount <= 4097 &&
+        (condition === undefined ||
+          condition === 'standard' ||
+          condition === 'special-action' ||
+          condition === 'conditional') &&
+        (damage === undefined ||
+          (isRecord(damage) &&
+            optionalFields(damage, ['initial'], ['subsequent']) &&
+            isBounceHit(damage.initial) &&
+            (damage.subsequent === undefined ||
+              (isBounceHit(damage.subsequent) &&
+                (damage.initial.scaling !== damage.subsequent.scaling ||
+                  !decimalEquals(damage.initial.ratio, damage.subsequent.ratio))))))
+      );
+    },
+    ({ attackCount, condition, damage }) => [attackCount, condition, damage]
+  );
+}
+
 function isEnergyValue(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
   return (
     isRecord(value) &&
@@ -288,6 +336,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       'damage' in skill ||
       'actionShifts' in skill ||
       'healing' in skill ||
+      'bounce' in skill ||
       containsRawSkillField(skill)
     )
       throw new Error(`Enemy ${id} has an invalid shared skill definition`);
@@ -356,6 +405,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
         'damage' in binding ||
         'actionShifts' in binding ||
         'healing' in binding ||
+        'bounce' in binding ||
         containsRawSkillField(binding)
       )
         throw new Error(`Monster ${monster.monsterId} has an invalid skill binding`);
@@ -367,7 +417,8 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
           (detail.energyChanges !== undefined && !isEnergyChanges(detail.energyChanges)) ||
           (detail.damage !== undefined && !isDamage(detail.damage)) ||
           (detail.actionShifts !== undefined && !isActionShifts(detail.actionShifts)) ||
-          (detail.healing !== undefined && !isHealing(detail.healing)))
+          (detail.healing !== undefined && !isHealing(detail.healing)) ||
+          (detail.bounce !== undefined && !isBounce(detail.bounce)))
       )
         throw new Error(
           `Monster ${monster.monsterId} skill ${binding.id} has invalid numeric details`
