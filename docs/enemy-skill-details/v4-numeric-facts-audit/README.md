@@ -6,7 +6,7 @@
 2. [调查方法](methodology.md)、[类别清单](numeric-fact-taxonomy.md) 与 [实机验证计划](manual-verification.md)
 3. [表达式](01-dynamic-value-and-postfix.md)、[Modifier](02-modifier-attributes-lifecycle.md)、[伤害](03-damage-hit-patterns-dot.md)、[生命及资源](04-hp-shield-energy-toughness.md)、[行动与计数](05-action-counters-special-mechanics.md)、[架构与覆盖](06-architecture-gates-coverage.md)
 4. [证据索引](evidence/evidence-index.tsv)、[代表案例](evidence/representative-cases.md) 与 [反例](evidence/counterexamples.md)
-5. [审计后的维护者裁决](maintainer-decisions.md)、[Phase 1 实施报告](phase1-implementation.md) 与 [Phase 2 实施报告](phase2-implementation.md)
+5. [审计后的维护者裁决](maintainer-decisions.md)、[Phase 1 实施报告](phase1-implementation.md)、[Phase 2 实施报告](phase2-implementation.md) 与 [Phase 3 实施报告](phase3-implementation.md)
 
 调查使用四个并发席位。三个子代理分别负责 A 表达式、B Modifier、C/D 伤害和资源。主代理完成 E 行动与计数、F 架构与门槛、共享扫描、综合报告和倍率 UI 调整。
 

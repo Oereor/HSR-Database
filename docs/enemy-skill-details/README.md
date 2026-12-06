@@ -10,6 +10,8 @@
 
 敌方技能数值区从具体绑定生成可独立阅读的事实，按容器宽度自然排列。倍率候选、状态与目标归属、回能粒度和单位均由原绑定提供。[V3 语义信息流](v3-semantic-fact-flow.md)
 
+状态属性、初始期限、周期伤害和层数按具体施加实例关联。公共状态与跨资源状态先核实作用域，再按具体 Monster 绑定实参。V3 信息流保留目标、条件和互斥关系。 [现行状态契约](../architecture/localization-and-data-generation.md#enemy-skill-status-effects) · [Phase 3 实施报告](v4-numeric-facts-audit/phase3-implementation.md)
+
 维护时先阅读权威架构，再定位当前 parser、projection 和 Skill Browser 的消费者。
 官方描述解释机制；浏览器不解释 raw Ability、Predicate 或构建诊断。通用环境和验证策略见[开发指南](../development.md)。
 
