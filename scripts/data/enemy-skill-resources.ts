@@ -17,7 +17,7 @@ import { normalizedEnergyChange } from './enemy-skill-energy.js';
 import type { ResourceExpression } from './enemy-skill-resource-expression.js';
 import { asTaskRecord, targetAlias, type EnemyTaskRaw as Raw } from './enemy-skill-tasks.js';
 
-export type ResourceRead = (raw: unknown) => ResourceExpression | undefined;
+type ResourceRead = (raw: unknown) => ResourceExpression | undefined;
 export type ResourceAudit = (
   operation: string,
   outcome: 'raw' | 'candidate' | 'qualified' | 'resolved' | 'published' | 'unresolved' | 'technical'

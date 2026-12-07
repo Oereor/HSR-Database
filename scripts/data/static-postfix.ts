@@ -6,7 +6,7 @@ export type StaticValueFailure = { reason: string; hash?: number; opcode?: numbe
 type Result = { value: DecimalString; dynamicReads: number } | StaticValueFailure;
 export type StaticValueReader = (hash: number) => DecimalString | undefined | StaticValueFailure;
 type Tier = 'single-hash' | 'multi-hash' | 'legacy-skill';
-export type PostfixInstruction =
+type PostfixInstruction =
   | { kind: 'fixed'; value: DecimalString }
   | { kind: 'read'; hash: number }
   | { kind: 'add' | 'subtract' | 'multiply' | 'divide' | 'negate' };

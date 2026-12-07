@@ -70,6 +70,7 @@ function branchLabel(
   if (branches.size === 1) {
     const [[node, success]] = branches;
     const predicate = node.Predicate;
+    // This FT protocol identifies the caster's special-action state, including inverted predicates.
     if (
       predicate?.$type === PREFIX + 'ByIsContainModifier' &&
       targetAlias(predicate.TargetType) === 'Caster' &&

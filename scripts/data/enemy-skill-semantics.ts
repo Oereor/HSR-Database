@@ -1,11 +1,9 @@
-import type {
-  EnemySkillDamageTarget,
-  EnemySkillDetailDomain
-} from '../../src/lib/domain/neutral.js';
+import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
 import { canonicalDecimal, decimalEquals } from './decimal.js';
 import type {
   EnemySkillActionShift,
+  EnemySkillDamageTarget,
   EnemySkillEffectTarget,
   EnemySkillHealing
 } from '../../src/lib/domain/types.js';

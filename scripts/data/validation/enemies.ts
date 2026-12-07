@@ -7,6 +7,7 @@ import type {
   Enemy,
   EnemyCatalogEntry,
   EnemySkillBounceHit,
+  EnemySkillDetail,
   MonsterVariant
 } from '../../../src/lib/domain/types.js';
 
@@ -75,6 +76,18 @@ const hpScaling = new Set(['caster-max-hp', 'target-max-hp']);
 const healingScaling = new Set([...hpScaling, 'target-lost-hp']);
 const shieldScaling = new Set([...hpScaling, 'caster-defence', 'target-defence']);
 const hpResourceScaling = new Set([...hpScaling, 'target-current-hp']);
+const numericDetailValidators = {
+  hitEnergy: isHitEnergy,
+  energyChanges: isEnergyChanges,
+  damage: isDamage,
+  applications: isApplications,
+  actionShifts: isActionShifts,
+  healing: isHealing,
+  resources: isResources,
+  bounce: isBounce,
+  statusEffects: isStatusEffects
+} satisfies Record<keyof EnemySkillDetail, (value: unknown) => boolean>;
+const numericDetailFields = Object.keys(numericDetailValidators);
 
 function containsRawSkillField(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsRawSkillField);
@@ -139,6 +152,25 @@ function isDamage(value: unknown): boolean {
       );
     },
     ({ target, scaling, granularity }) => [target, scaling, granularity]
+  );
+}
+
+function isApplications(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    !!value.length &&
+    value.every((row) => {
+      if (!isRecord(row) || !optionalFields(row, ['baseChance'], ['statusId', 'target', 'name']))
+        return false;
+      const { baseChance, statusId, target, name } = row;
+      return (
+        isDecimal(baseChance) &&
+        !baseChance.startsWith('-') &&
+        (statusId === undefined || isId(statusId)) &&
+        (target === undefined || (typeof target === 'string' && damageTargets.has(target))) &&
+        (name === undefined || (statusId !== undefined && isName(name)))
+      );
+    })
   );
 }
 
@@ -708,14 +740,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       !Array.isArray(skill.phases) ||
       !Array.isArray(skill.extraEffects) ||
       'detail' in skill ||
-      'hitEnergy' in skill ||
-      'energyChanges' in skill ||
-      'damage' in skill ||
-      'actionShifts' in skill ||
-      'healing' in skill ||
-      'resources' in skill ||
-      'bounce' in skill ||
-      'statusEffects' in skill ||
+      numericDetailFields.some((field) => field in skill) ||
       containsRawSkillField(skill)
     )
       throw new Error(`Enemy ${id} has an invalid shared skill definition`);
@@ -779,13 +804,7 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
         !isId(binding.id) ||
         !definitions.has(binding.id) ||
         bindings.has(binding.id) ||
-        'hitEnergy' in binding ||
-        'energyChanges' in binding ||
-        'damage' in binding ||
-        'actionShifts' in binding ||
-        'healing' in binding ||
-        'resources' in binding ||
-        'bounce' in binding ||
+        !optionalFields(binding, ['id'], ['detail']) ||
         containsRawSkillField(binding)
       )
         throw new Error(`Monster ${monster.monsterId} has an invalid skill binding`);
@@ -793,14 +812,10 @@ export function assertEnemyArtifact(value: unknown, id: string): asserts value i
       if (
         detail !== undefined &&
         (!isRecord(detail) ||
-          (detail.hitEnergy !== undefined && !isHitEnergy(detail.hitEnergy)) ||
-          (detail.energyChanges !== undefined && !isEnergyChanges(detail.energyChanges)) ||
-          (detail.damage !== undefined && !isDamage(detail.damage)) ||
-          (detail.actionShifts !== undefined && !isActionShifts(detail.actionShifts)) ||
-          (detail.healing !== undefined && !isHealing(detail.healing)) ||
-          (detail.resources !== undefined && !isResources(detail.resources)) ||
-          (detail.bounce !== undefined && !isBounce(detail.bounce)) ||
-          (detail.statusEffects !== undefined && !isStatusEffects(detail.statusEffects)))
+          !optionalFields(detail, [], numericDetailFields) ||
+          Object.entries(numericDetailValidators).some(
+            ([field, validate]) => Object.hasOwn(detail, field) && !validate(detail[field])
+          ))
       )
         throw new Error(
           `Monster ${monster.monsterId} skill ${binding.id} has invalid numeric details`

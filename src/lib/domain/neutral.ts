@@ -1,4 +1,4 @@
-import type { TextHash } from './types.js';
+import type { EnemySkillDetail, EnemyStatusEffect, TextHash } from './types.js';
 import type { DecimalString } from './endgame.js';
 import type { CharacterDetailIconKey } from './character-detail-icons.js';
 import type { ElementType } from './elements.js';
@@ -265,22 +265,12 @@ export interface EnemySkillDomain {
   extraEffectIds: string[];
 }
 
-export type EnemySkillDamageTarget = import('./types.js').EnemySkillDamageTarget;
-
-export interface EnemySkillDetailDomain {
-  hitEnergy?: import('./types.js').EnemySkillHitEnergy;
-  energyChanges?: import('./types.js').EnemySkillEnergyChange[];
-  damage?: import('./types.js').EnemySkillDamage[];
-  applications?: Array<{
-    baseChance: DecimalString;
-    statusId?: string;
-    target?: EnemySkillDamageTarget;
-  }>;
-  actionShifts?: import('./types.js').EnemySkillActionShift[];
-  healing?: import('./types.js').EnemySkillHealing[];
-  resources?: import('./types.js').EnemySkillResourceFact[];
-  bounce?: import('./types.js').EnemySkillBounceCandidate[];
-  statusEffects?: Array<Omit<import('./types.js').EnemyStatusEffect, 'name' | 'conditionName'>>;
+export interface EnemySkillDetailDomain extends Omit<
+  EnemySkillDetail,
+  'applications' | 'statusEffects'
+> {
+  applications?: Array<Omit<NonNullable<EnemySkillDetail['applications']>[number], 'name'>>;
+  statusEffects?: Array<Omit<EnemyStatusEffect, 'name' | 'conditionName'>>;
 }
 
 export interface EnemySkillBindingDomain {

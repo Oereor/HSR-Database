@@ -1,4 +1,5 @@
 import { decimalEquals } from './decimal';
+import { resourceCandidateKey } from './enemy-skill-resource';
 import type { DecimalString } from './endgame';
 import type {
   EnemySkillBounceCandidate,
@@ -77,7 +78,7 @@ type StatusEffectFact = Readonly<{
   showConditionName: boolean;
 }>;
 
-export type EnemySkillFact =
+type EnemySkillFact =
   | DamageFact
   | HitFact
   | ChanceFact
@@ -102,23 +103,6 @@ export type EnemySkillFactGroup =
   | StatusEffectFact;
 
 export type EnemyResourceDisplayTarget = EnemyStatusTarget | 'self-and-summons';
-
-export function resourceCandidateKey(fact: EnemySkillResourceFact) {
-  const semantics = 'operation' in fact ? fact.operation : undefined;
-  return JSON.stringify([
-    fact.kind,
-    fact.target,
-    fact.trigger,
-    semantics,
-    'scaling' in fact ? fact.scaling : 'amount' in fact ? fact.amount.scaling : undefined,
-    'unit' in fact ? fact.unit : undefined,
-    'floor' in fact ? fact.floor : undefined,
-    'consumesShield' in fact && fact.consumesShield,
-    'recipient' in fact ? fact.recipient : undefined,
-    'perLayer' in fact && fact.perLayer,
-    'element' in fact ? fact.element : undefined
-  ]);
-}
 
 export type EnemyResourceReading = {
   fact: EnemySkillResourceFact;

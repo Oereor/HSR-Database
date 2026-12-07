@@ -96,12 +96,3 @@ export function readResourceExpression(
   }
   return stack[0];
 }
-
-export function exactlyOneRead(value: unknown): number | undefined {
-  const raw = asTaskRecord(value);
-  if (raw?.IsDynamic !== true || Object.keys(raw).length !== 2) return undefined;
-  const decoded = decodePostfix(raw.PostfixExpr);
-  if ('reason' in decoded || decoded.instructions.length !== 1) return undefined;
-  const [instruction] = decoded.instructions;
-  return instruction.kind === 'read' ? instruction.hash : undefined;
-}

@@ -1,5 +1,5 @@
 import { dotTrigger, selectedDotFilter } from './enemy-skill-dot-trigger.js';
-import { resourceCandidateKey } from '../../src/lib/domain/enemy-skill-facts.js';
+import { resourceCandidateKey } from '../../src/lib/domain/enemy-skill-resource.js';
 import { selectedDamageMultiplier } from './enemy-skill-damage.js';
 import { isElementType, normalizeElementType } from '../../src/lib/domain/elements.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';

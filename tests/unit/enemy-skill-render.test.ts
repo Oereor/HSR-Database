@@ -1,11 +1,25 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 import EnemySkillDetail from '../../src/lib/components/enemy/EnemySkillDetail.svelte';
 import EnemySkillSelector from '../../src/lib/components/enemy/EnemySkillSelector.svelte';
 import type { EnemySkillView } from '../../src/lib/domain/enemy-view';
 import { parseDecimal } from '../../scripts/data/decimal';
 import { getLocale, overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
-import * as m from '../../src/lib/paraglide/messages.js';
+vi.mock('../../src/lib/paraglide/messages.js', async (importOriginal) => {
+  const messages = await importOriginal<typeof import('../../src/lib/paraglide/messages.js')>();
+  const runtime = await import('../../src/lib/paraglide/runtime.js');
+  return {
+    ...messages,
+    enemy_skill_numeric_information: () =>
+      runtime.getLocale() === 'zh-CN' ? 'fixture-heading-zh' : 'fixture-heading-en',
+    enemy_skill_target_primary: () => 'fixture-primary',
+    enemy_skill_qualified_fact: ({
+      qualifier,
+      value
+    }: Parameters<typeof messages.enemy_skill_qualified_fact>[0]) =>
+      runtime.getLocale() === 'zh-CN' ? `[${qualifier}] ${value}` : `${value} [${qualifier}]`
+  };
+});
 
 const originalGetLocale = getLocale;
 afterEach(() => overwriteGetLocale(originalGetLocale));
@@ -23,6 +37,12 @@ const renderSkill = (value: EnemySkillView) =>
   render(EnemySkillDetail, { props: { skill: value } }).body;
 const facts = (html: string) =>
   [...html.matchAll(/<li[^>]*data-enemy-fact="[^"]+"[^>]*>[\s\S]*?<\/li>/g)].map(([fact]) => fact);
+function fact(html: string, attribute: string) {
+  const matches = facts(html).filter((row) => row.includes(attribute));
+  expect(matches, attribute).toHaveLength(1);
+  return matches[0];
+}
+
 const textOf = (html: string) =>
   html
     .replace(/<[^>]+>/g, '')
@@ -34,26 +54,27 @@ describe('enemy skill fact flow', () => {
     'renders branch-specific per-impact damage, a shared count and separate energy in %s',
     (locale) => {
       overwriteGetLocale(() => locale);
-      const [damage, count, energy] = facts(
-        renderSkill({
-          ...skill,
-          detail: {
-            bounce: [
-              {
-                attackCount: 5,
-                condition: 'standard',
-                damage: { initial: { scaling: 'attack', ratio: parseDecimal('1.2') } }
-              },
-              {
-                attackCount: 5,
-                condition: 'special-action',
-                damage: { initial: { scaling: 'attack', ratio: parseDecimal('0.6') } }
-              }
-            ],
-            hitEnergy: { kind: 'per-hit', value: parseDecimal('5') }
-          }
-        })
-      );
+      const html = renderSkill({
+        ...skill,
+        detail: {
+          bounce: [
+            {
+              attackCount: 5,
+              condition: 'standard',
+              damage: { initial: { scaling: 'attack', ratio: parseDecimal('1.2') } }
+            },
+            {
+              attackCount: 5,
+              condition: 'special-action',
+              damage: { initial: { scaling: 'attack', ratio: parseDecimal('0.6') } }
+            }
+          ],
+          hitEnergy: { kind: 'per-hit', value: parseDecimal('5') }
+        }
+      });
+      const damage = fact(html, 'data-enemy-fact="bounce-damage"');
+      const count = fact(html, 'data-enemy-fact="bounce-count"');
+      const energy = fact(html, 'data-enemy-fact="hit-energy"');
       expect(damage).toContain('data-bounce-condition="standard"');
       expect(damage).toContain('data-bounce-condition="special-action"');
       expect(textOf(damage)).toContain('120%');
@@ -101,39 +122,30 @@ describe('enemy skill fact flow', () => {
           ]
         }
       });
-      expect(textOf(html.match(/<h4\b[^>]*>[\s\S]*?<\/h4>/)?.[0] ?? '')).toBe(
-        m.enemy_skill_numeric_information()
+      const title = locale === 'zh-CN' ? 'fixture-heading-zh' : 'fixture-heading-en';
+      expect(textOf(html.match(/<h4\b[^>]*>[\s\S]*?<\/h4>/)?.[0] ?? '')).toBe(title);
+      const blast = fact(html, 'data-damage-target="primary"');
+      const candidates = fact(html, '90% / 110% / 180% / 220%');
+      const hit = fact(html, 'data-enemy-fact="hit-energy"');
+      const recovery = fact(html, 'data-enemy-skill-energy-change="recovery"');
+      const reduction = fact(html, 'data-enemy-skill-energy-change="reduction"');
+      const delay = fact(html, 'data-action-shift="delay"');
+      const advance = fact(html, 'data-action-shift="advance"');
+      expect(blast).toContain('data-damage-target="adjacent"');
+      expect(blast).toContain('data-fact-scaling="attack"');
+      expect(textOf(blast)).toContain('100%');
+      expect(textOf(blast)).toMatch(
+        locale === 'zh-CN' ? /fixture-primary.*130%/ : /130%.*fixture-primary/
       );
-      expect(html).not.toContain('<h5');
-      const [blast, candidates, hit, recovery, reduction, delay, advance] = facts(html);
-      expect(textOf(blast)).toContain(
-        m.enemy_skill_qualified_fact({
-          value: m.enemy_skill_attack_ratio({ percent: '130%' }),
-          qualifier: m.enemy_skill_target_primary()
-        })
-      );
-      expect(textOf(blast)).toContain(
-        m.enemy_skill_qualified_fact({
-          value: m.enemy_skill_attack_ratio({ percent: '100%' }),
-          qualifier: m.enemy_skill_target_adjacent()
-        })
-      );
-      expect(
-        [...blast.matchAll(/<strong\b[^>]*>([\s\S]*?)<\/strong>/g)].map(([, value]) =>
-          textOf(value)
-        )
-      ).toEqual(['130%', '100%'].map((percent) => m.enemy_skill_attack_ratio({ percent })));
       expect(candidates).not.toContain('data-damage-target');
       expect(candidates).not.toContain('data-fact-qualifier');
-      expect(textOf(candidates)).toContain(
-        m.enemy_skill_attack_ratio({ percent: '90% / 110% / 180% / 220%' })
-      );
       expect(hit).toContain('data-hit-energy-target="primary-and-adjacent"');
       expect(hit).not.toContain('data-fact-qualifier');
       expect(textOf(hit)).toContain('4.4');
       expect(recovery).toContain('data-energy-unit="points"');
-      expect(textOf(recovery)).toContain(m.enemy_skill_energy_recovery());
-      expect(textOf(reduction)).toContain(m.enemy_skill_energy_max_ratio({ percent: '20%' }));
+      expect(textOf(recovery)).toContain('5');
+      expect(reduction).toContain('data-energy-unit="max-energy-ratio"');
+      expect(textOf(reduction)).toContain('20%');
       expect(textOf(reduction)).not.toContain('-20%');
       expect(delay).toContain('data-action-shift="delay"');
       expect(textOf(delay)).toContain('50%');
@@ -185,7 +197,8 @@ describe('enemy skill fact flow', () => {
       expect(status).toContain('data-status-condition="conditional"');
       expect(status.match(/data-status-granularity="per-layer"/g)).toHaveLength(2);
       expect(status).toContain('data-status-fact="duration"');
-      expect(status).toContain(m.enemy_status_damage_basis({ percent: '90%' }));
+      expect(status).toContain('data-fact-scaling="applier-attack"');
+      expect(textOf(status)).toContain('90%');
       expect(status.match(/data-status-fact="max"/g)).toHaveLength(1);
       expect(status.match(/data-status-alternative="r1"/g)).toHaveLength(2);
     }
@@ -214,11 +227,12 @@ describe('enemy skill fact flow', () => {
         ]
       }
     });
-    const [a, b, anonymous] = facts(html);
+    const a = fact(html, 'data-status-id="a"');
+    const b = fact(html, 'data-status-id="b"');
+    const anonymous = fact(html, 'data-chance-target="all"');
     expect(a).toContain('data-status-id="a"');
     expect(a).toContain('data-chance-target="primary-and-adjacent"');
     expect(a).toContain('<em>Synthetic A</em>');
-    expect(textOf(a)).toContain(m.enemy_skill_named_chance({ status: 'Synthetic A' }));
     expect(textOf(a)).toContain('100%');
     expect(b).toContain('data-status-id="b"');
     expect(b).toContain('data-chance-target="primary"');
@@ -252,7 +266,7 @@ describe('enemy skill fact flow', () => {
       expect(textOf(action)).toContain('30%');
       expect(healing).toContain('data-healing-target="enemy-team"');
       expect(healing).toContain('data-fact-scaling="caster-max-hp"');
-      expect(textOf(healing)).toContain(m.enemy_skill_caster_hp_ratio({ percent: '25%' }));
+      expect(textOf(healing)).toContain('25%');
     }
   );
 
@@ -267,9 +281,9 @@ describe('enemy skill fact flow', () => {
       }
     });
     expect(facts(onlyRecovery)).toHaveLength(1);
-    expect(textOf(facts(onlyRecovery)[0])).toContain(
-      m.enemy_skill_energy_max_ratio({ percent: '50%' })
-    );
+    const recovery = fact(onlyRecovery, 'data-enemy-skill-energy-change="recovery"');
+    expect(recovery).toContain('data-energy-unit="max-energy-ratio"');
+    expect(textOf(recovery)).toContain('50%');
     const bounce = renderSkill({
       ...skill,
       detail: {
@@ -277,13 +291,15 @@ describe('enemy skill fact flow', () => {
       }
     });
     expect(facts(bounce)).toHaveLength(1);
-    expect(textOf(bounce)).toContain(m.enemy_skill_energy_per_hit());
-    expect(textOf(bounce)).toContain(
-      m.enemy_skill_qualified_fact({ value: '10', qualifier: m.enemy_skill_energy_initial_hit() })
-    );
-    expect(textOf(bounce)).toContain(
-      m.enemy_skill_qualified_fact({ value: '5', qualifier: m.enemy_skill_energy_subsequent_hit() })
-    );
+    const hit = fact(bounce, 'data-enemy-skill-hit-energy="per-hit"');
+    for (const [timing, value] of [
+      ['initial', '10'],
+      ['subsequent', '5']
+    ]) {
+      const part = hit.split('data-hit-energy-target="' + timing + '"')[1].split('</strong>')[0];
+      expect(textOf(part)).toContain(value);
+    }
+    expect(textOf(hit)).not.toContain('·');
   });
 
   it('renders full healing formulas and keeps status resources attached to their owners', () => {

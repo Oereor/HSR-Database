@@ -1,4 +1,4 @@
-import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
+import { isDeepStrictEqual } from 'node:util';
 import type { Enemy, EnemySkillBinding, EnemySkillDetail } from '../../src/lib/domain/types.js';
 import type { EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 
@@ -28,22 +28,17 @@ function visibleBindings(value: unknown) {
   return bindings;
 }
 
-export function enemySkillNumericValues(detail?: EnemySkillDetail | EnemySkillDetailDomain) {
+export function enemySkillNumericValues(detail: EnemySkillDetail = {}) {
+  const { applications, statusEffects, ...values } = detail;
   return {
-    hitEnergy: detail?.hitEnergy,
-    energyChanges: detail?.energyChanges,
-    damage: detail?.damage,
-    applications: detail?.applications?.map(({ baseChance, statusId, target }) => ({
-      baseChance,
-      statusId,
-      target
-    })),
-    actionShifts: detail?.actionShifts,
-    healing: detail?.healing,
-    resources: detail?.resources,
-    bounce: detail?.bounce,
-    statusEffects: detail?.statusEffects?.map((effect) => {
-      const numeric = { ...effect } as import('../../src/lib/domain/types.js').EnemyStatusEffect;
+    ...values,
+    applications: applications?.map((application) => {
+      const numeric = { ...application };
+      delete numeric.name;
+      return numeric;
+    }),
+    statusEffects: statusEffects?.map((effect) => {
+      const numeric = { ...effect };
       delete numeric.name;
       delete numeric.conditionName;
       return numeric;
@@ -57,8 +52,10 @@ export function assertEnemySkillNumericParity(base: unknown, candidate: unknown)
     const other = right.get(key);
     if (!other) continue;
     if (
-      JSON.stringify(enemySkillNumericValues(binding.detail)) !==
-      JSON.stringify(enemySkillNumericValues(other.binding.detail))
+      !isDeepStrictEqual(
+        enemySkillNumericValues(binding.detail),
+        enemySkillNumericValues(other.binding.detail)
+      )
     )
       throw new Error(`Cross-locale structural mismatch in enemy skill numeric facts for ${key}`);
   }

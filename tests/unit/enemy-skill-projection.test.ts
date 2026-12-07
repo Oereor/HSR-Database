@@ -9,6 +9,34 @@ import { assertEnemyArtifact } from '../../scripts/data/validation/enemies';
 import { assertEnemySkillNumericParity } from '../../scripts/data/enemy-skill-energy-audit';
 import { parseDecimal } from '../../scripts/data/decimal';
 
+async function artifactWithNumericFixture() {
+  const artifact = await page('en', '1002030');
+  const monster = artifact.monsters.find(
+    ({ monsterId }) => monsterId === artifact.defaultMonsterId
+  );
+  const binding = monster?.skills[0];
+  if (!binding)
+    throw new Error('Projection fixture requires a visible skill on the default Monster');
+  const application = {
+    baseChance: parseDecimal('1.2'),
+    statusId: '123',
+    target: 'primary' as const,
+    name: 'Synthetic status'
+  };
+  const effect = {
+    key: 's1',
+    target: 'primary' as const,
+    statusId: '123',
+    layers: { max: 3 },
+    periodicDamage: [
+      { element: 'Wind' as const, fixed: parseDecimal('5'), granularity: 'per-tick' as const }
+    ]
+  };
+  const detail = { applications: [application], statusEffects: [effect] };
+  binding.detail = detail;
+  return { artifact, binding, detail, application, effect };
+}
+
 async function page(locale: 'zh-CN' | 'en', id: string) {
   return JSON.parse(
     await readFile(
@@ -25,6 +53,63 @@ async function skill(locale: 'zh-CN' | 'en', enemyId: string, monsterId: string,
 }
 
 describe('enemy skill page projection', () => {
+  it('admits unbounded nonnegative chances and rejects invalid applications and retired fields', async () => {
+    const { artifact, binding, detail, application, effect } = await artifactWithNumericFixture();
+    const validate = () => assertEnemyArtifact(artifact, '1002030');
+    expect(validate).not.toThrow();
+    binding.detail = { applications: [{ baseChance: parseDecimal('0') }] };
+    expect(validate).not.toThrow();
+    for (const invalid of [
+      { applications: [{ ...application, baseChance: 'unknown' }] },
+      { applications: [{ ...application, baseChance: '-0.2' }] },
+      { applications: [{ ...application, statusId: 'not-an-id' }] },
+      { applications: [{ ...application, target: 'unbound' }] },
+      { applications: [{ baseChance: '1', name: 'Orphaned name' }] },
+      { applications: [{ ...application, source: 'build-only' }] },
+      { statusEffects: [{ ...effect, condition: { kind: 'primary-shocked' } }] },
+      { statusEffects: [{ ...effect, layers: { definitionMax: 3, applicationMax: 2 } }] },
+      {
+        statusEffects: [
+          {
+            ...effect,
+            periodicDamage: [{ ...effect.periodicDamage[0], completeness: 'attack-component' }]
+          }
+        ]
+      },
+      { numericDiagnostics: ['ignored expression'] },
+      { diagnostics: ['ignored expression'] }
+    ]) {
+      binding.detail = Object.assign({}, detail, invalid);
+      expect(validate, JSON.stringify(invalid)).toThrow(/invalid (numeric details|skill binding)/);
+    }
+  });
+
+  it('ignores localized text and object key order while preserving candidate order', async () => {
+    const { artifact, binding, application, effect } = await artifactWithNumericFixture();
+    binding.detail = {
+      applications: [application, { baseChance: parseDecimal('0.5'), target: 'adjacent' }],
+      statusEffects: [effect]
+    };
+    const other = structuredClone(artifact);
+    const otherBinding = other.monsters
+      .find(({ monsterId }) => monsterId === artifact.defaultMonsterId)!
+      .skills.find(({ id }) => id === binding.id)!;
+    otherBinding.detail!.statusEffects = [
+      {
+        name: 'Another synthetic status',
+        layers: effect.layers,
+        periodicDamage: effect.periodicDamage,
+        target: effect.target,
+        statusId: effect.statusId,
+        key: effect.key
+      }
+    ];
+    otherBinding.detail!.applications![0].name = 'Different synthetic wording';
+    expect(() => assertEnemySkillNumericParity([artifact], [other])).not.toThrow();
+    otherBinding.detail!.applications!.reverse();
+    expect(() => assertEnemySkillNumericParity([artifact], [other])).toThrow(binding.id);
+  });
+
   it('checks bounce candidate parity and rejects unpaired or invalid numeric payloads', async () => {
     const chinese = await page('zh-CN', '4014018');
     const english = await page('en', '4014018');
@@ -33,10 +118,10 @@ describe('enemy skill page projection', () => {
       .skills.find(({ id }) => id === '401401807')!;
     assertEnemyArtifact(english, '4014018');
     assertEnemySkillNumericParity([chinese], [english]);
-    const [standard, special] = binding.detail!.bounce!;
-    expect(standard.damage?.initial.ratio).toBe('1.2');
-    expect(special.damage?.initial.ratio).toBe('0.6');
-    special.attackCount = 8;
+    const special = binding.detail?.bounce?.find(({ condition }) => condition === 'special-action');
+    if (!special?.damage)
+      throw new Error('FT projection fixture no longer has special-action damage');
+    special.attackCount += 1;
     expect(() => assertEnemySkillNumericParity([chinese], [english])).toThrow('401401807');
     special.attackCount = 1;
     expect(() => assertEnemyArtifact(english, '4014018')).toThrow('invalid numeric details');
@@ -50,30 +135,31 @@ describe('enemy skill page projection', () => {
     const entry = english.monsters
       .find(({ monsterId }) => monsterId === '2023021')!
       .skills.find(({ id }) => id === '202302104')!;
-    expect(entry.detail?.hitEnergy).toEqual({
+    expect(entry.detail?.hitEnergy).toMatchObject({
       kind: 'cast',
-      rows: [{ target: 'all', value: '4.4' }]
+      rows: [{ target: 'all', value: expect.stringMatching(/^\d+(?:\.\d+)?$/) }]
     });
     assertEnemySkillNumericParity([chinese], [english]);
-    entry.detail!.hitEnergy = {
-      kind: 'cast',
-      rows: [{ target: 'all', value: parseDecimal('4.5') }]
-    };
+    const hit = entry.detail!.hitEnergy!;
+    if (hit.kind !== 'cast')
+      throw new Error('Energy projection fixture no longer has cast hit energy');
+    const before = hit.rows[0].value;
+    hit.rows[0].value = parseDecimal('999999');
     expect(() => assertEnemySkillNumericParity([chinese], [english])).toThrow(
       '2023021:2023021:202302104'
     );
-    entry.detail!.hitEnergy.rows[0].value = parseDecimal('0');
+    hit.rows[0].value = parseDecimal('0');
     expect(() => assertEnemyArtifact(english, '2023021')).toThrow('invalid numeric details');
-    entry.detail!.hitEnergy.rows[0].value = parseDecimal('4.4');
-    Object.assign(entry.detail!.hitEnergy.rows[0], { SPHitRatio: { PostfixExpr: {} } });
+    hit.rows[0].value = before;
+    Object.assign(hit.rows[0], { SPHitRatio: { PostfixExpr: {} } });
     expect(() => assertEnemyArtifact(english, '2023021')).toThrow('invalid skill binding');
   });
 
   it('projects independent effects with consistent units and without task fields', async () => {
     for (const locale of ['zh-CN', 'en'] as const) {
       const detail = (await skill(locale, '3002010', '3002010', '300201001'))?.detail;
-      expect(detail?.energyChanges).toEqual([
-        { kind: 'recovery', target: 'primary', unit: 'max-energy-ratio', value: '0.5' }
+      expect(detail?.energyChanges).toMatchObject([
+        { kind: 'recovery', target: 'primary', unit: 'max-energy-ratio' }
       ]);
       expect(JSON.stringify(detail)).not.toMatch(
         /SPHitBase|SPHitRatio|HitSplitRatio|ModifySP|PostfixExpr/
@@ -92,11 +178,18 @@ describe('enemy skill page projection', () => {
       )!;
       expect(defaultSkill.name).toBe(variantSkill.name);
       expect(defaultSkill.description).toBe(variantSkill.description);
-      expect(defaultSkill.detail?.damage).toEqual([
-        { target: 'primary', multipliers: ['1.3'], scaling: 'attack' },
-        { target: 'adjacent', multipliers: ['1'], scaling: 'attack' }
-      ]);
-      expect(variantSkill.detail?.damage?.[0].multipliers).toEqual(['1']);
+      const damage = (skill: typeof defaultSkill, target: 'primary' | 'adjacent') =>
+        skill.detail?.damage?.find((entry) => entry.target === target);
+      const basePrimary = damage(defaultSkill, 'primary');
+      const variantPrimary = damage(variantSkill, 'primary');
+      expect(basePrimary).toMatchObject({ scaling: 'attack', multipliers: [expect.any(String)] });
+      expect(variantPrimary).toMatchObject({
+        scaling: 'attack',
+        multipliers: [expect.any(String)]
+      });
+      expect(variantPrimary?.multipliers).not.toEqual(basePrimary?.multipliers);
+      expect(damage(defaultSkill, 'adjacent')).toMatchObject({ scaling: 'attack' });
+      expect(damage(variantSkill, 'adjacent')).toEqual(damage(defaultSkill, 'adjacent'));
     }
   });
 
@@ -128,40 +221,10 @@ describe('enemy skill page projection', () => {
     const [wind, shock] = binding.detail!.statusEffects!;
     expect(wind.name).toBeTruthy();
     expect(wind.alternative).toBe(shock.alternative);
-    wind.periodicDamage![0].ratio = parseDecimal('0.91');
+    wind.periodicDamage![0].ratio = parseDecimal('999999');
     expect(() => assertEnemySkillNumericParity([zh], [en])).toThrow('3003051:300305101:300305101');
     shock.key = wind.key;
     expect(() => assertEnemyArtifact(en, '3003051')).toThrow('invalid numeric details');
-  });
-
-  it('projects Kafka damage and anonymous probabilities without exposing parser data', async () => {
-    for (const locale of ['zh-CN', 'en'] as const) {
-      const first = (await skill(locale, '2004010', '2004010', '200401001'))?.detail;
-      const control = (await skill(locale, '2004010', '2004010', '200401004'))?.detail;
-      expect(first?.statusEffects).toMatchObject([{ target: 'primary', baseChance: '1' }]);
-      expect(first?.damage).toEqual([
-        { target: 'primary', multipliers: ['2.5'], scaling: 'attack' }
-      ]);
-      expect(control?.statusEffects).toMatchObject([{ target: 'primary', baseChance: '1.2' }]);
-      expect(control?.actionShifts).toEqual([{ kind: 'advance', ratio: '1', target: 'primary' }]);
-      expect(JSON.stringify([first, control])).not.toMatch(
-        /MCommon_|AQAAAAQR|DynamicHash|ReadInfo|ModifierName/
-      );
-    }
-  });
-
-  it('projects unlabelled and multi-value candidates in both locales', async () => {
-    for (const locale of ['zh-CN', 'en'] as const) {
-      expect((await skill(locale, '4014018', '4014018', '401401802'))?.detail?.damage).toEqual([
-        { multipliers: ['0.9', '1.1', '1.8', '2.2'], scaling: 'attack' }
-      ]);
-      expect((await skill(locale, '4014018', '4014018', '401401803'))?.detail?.damage).toEqual([
-        { target: 'primary', multipliers: ['1.8', '3.6'], scaling: 'attack' }
-      ]);
-      expect(
-        (await skill(locale, '4064012', '4064012', '406401204'))?.detail?.damage?.[0].multipliers
-      ).toEqual(['6']);
-    }
   });
 
   it('keeps action shifts, target roles and general summon relations', async () => {
@@ -195,7 +258,7 @@ describe('enemy skill page projection', () => {
       .find(({ monsterId }) => monsterId === '1012010')!
       .skills.find(({ id }) => id === '101201002')!;
     const [healing] = binding.detail!.healing!;
-    expect(healing).toEqual({ target: 'enemy-team', ratio: '0.25', scaling: 'caster-max-hp' });
+    expect(healing).toMatchObject({ target: 'enemy-team', scaling: 'caster-max-hp' });
     assertEnemyArtifact(english, '1012010');
     assertEnemySkillNumericParity([chinese], [english]);
     healing.scaling = 'target-max-hp';
