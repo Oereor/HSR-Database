@@ -424,7 +424,7 @@
   "enemy_status_periodic": "持续伤害",
   "enemy_status_periodic_per_layer": "每层持续伤害",
   "enemy_skill_target_self_and_summons": "自身及自身召唤物",
-  "enemy_resource_source_hp_ratio": "{percent} 施法者生命上限",
+  "enemy_resource_source_hp_ratio": "{percent} 施放者生命上限",
   "enemy_status_defence_basis": "{percent} 施加者防御力",
   "enemy_status_applier_hp_basis": "{percent} 施加者生命上限",
   "enemy_status_periodic_cap": "{value}（最高 {cap}）",
