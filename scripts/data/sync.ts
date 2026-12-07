@@ -93,6 +93,8 @@ import { projectRelic } from './projection/relic.js';
 import { buildEnemyDomain } from './domain/enemy.js';
 import { textSource } from './domain/shared.js';
 import { buildEnemySkillDetails } from './enemy-skill-details.js';
+import { summarizeEnemySkillEnergy } from './enemy-skill-energy-audit.js';
+import type { EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import { projectEnemies } from './projection/enemy.js';
 import { validateSiteMessageFiles } from '../messages.js';
 import {
@@ -699,7 +701,19 @@ export async function syncData(): Promise<DataManifest> {
       if (!extraEffectsById.has(id))
         throw new Error(`角色 ${domain.id} 引用了未知 ExtraEffect ${id}`);
   }
-  const enemySkillDetails = await buildEnemySkillDetails(root, tables);
+  const energyEvidence = new Map<string, EnemySkillEnergyAudit>();
+  const damageDiagnostics = new Map<string, number>();
+  const numericValueDiagnostics = new Map<string, number>();
+  const enemySkillDetails = await buildEnemySkillDetails(
+    root,
+    tables,
+    (_monsterId, _skillId, reason) =>
+      damageDiagnostics.set(reason, (damageDiagnostics.get(reason) ?? 0) + 1),
+    undefined,
+    (monsterId, skillId, audit) => energyEvidence.set(`${monsterId}:${skillId}`, audit),
+    (_monsterId, _skillId, reason) =>
+      numericValueDiagnostics.set(reason, (numericValueDiagnostics.get(reason) ?? 0) + 1)
+  );
   const enemyDomainBuild = buildEnemyDomain({
     tables: tableSubset([
       'MonsterTemplateConfig',
@@ -1287,6 +1301,15 @@ export async function syncData(): Promise<DataManifest> {
     enhancementComparisonAssociations: enhancementBuild.diagnostics,
     specialEffectAudit: specialEffectLinks.audit,
     enemyAudit: baseProjection.enemyAudit,
+    enemySkillDamageDiagnostics: Object.fromEntries(damageDiagnostics),
+    enemySkillStaticValueDiagnostics: Object.fromEntries(numericValueDiagnostics),
+    enemySkillEnergyAudit: summarizeEnemySkillEnergy(
+      projections.map(({ config, details }) => ({
+        locale: config.locale,
+        enemies: details.enemies
+      })),
+      energyEvidence
+    ),
     endgameAudit: baseProjection.endgame.audit,
     missingTextAudit: baseRuntime.missingText.getSummary(),
     localeAudits: Object.fromEntries(

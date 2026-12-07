@@ -1,9 +1,18 @@
-import { access } from 'node:fs/promises';
+import { dotDispatchFilters } from './enemy-skill-dot-trigger.js';
+import type { ResourceAudit } from './enemy-skill-resources.js';
+import { access, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { EnemySkillDetailDomain } from '../../src/lib/domain/neutral.js';
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
+import type { EnemySkillEnergyAudit } from './enemy-skill-energy.js';
 import { readRaw } from './raw.js';
-import { effectiveSkillParams } from './enemy-skill-params.js';
+import {
+  ENEMY_COMMON_MODIFIER_PATHS,
+  scopedEnemyModifiers,
+  type ModifierResource
+} from './enemy-skill-modifiers.js';
+import { decimalEquals } from './decimal.js';
+import { effectiveSkillParams, skillDecimal } from './enemy-skill-params.js';
 import {
   parseEnemySkillDetail,
   type EnemySkillDamageDiagnostic,
@@ -29,6 +38,32 @@ async function exists(root: string, relative: string): Promise<boolean> {
   );
 }
 
+const MONSTER_ABILITIES = 'Config/ConfigAbility/Monster';
+
+async function indexAbilityFiles(root: string): Promise<Map<string, string[]>> {
+  const index = new Map<string, string[]>();
+  const files = await readdir(path.join(root, MONSTER_ABILITIES)).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    }
+  );
+  // The index only shortlists files. Exact names and their owners are checked on the
+  // top-level AbilityList after lossless parsing, before any resource is mounted.
+  for (const file of files.filter((file) => /_Ability(?:_[^.]*)?\.json$/.test(file)).sort()) {
+    const relative = MONSTER_ABILITIES + '/' + file;
+    const source = await readFile(path.join(root, relative), 'utf8');
+    for (const name of new Set(
+      [...source.matchAll(/"Name"\s*:\s*"([^"\\]+)"/g)].map((m) => m[1])
+    )) {
+      const matches = index.get(name) ?? [];
+      matches.push(relative);
+      index.set(name, matches);
+    }
+  }
+  return index;
+}
+
 /** Build-only facts, keyed first by concrete Monster ID and then by skill ID. */
 export async function buildEnemySkillDetails(
   root: string,
@@ -42,7 +77,10 @@ export async function buildEnemySkillDetails(
     monsterId: string,
     skillId: string,
     reason: EnemySkillChanceDiagnostic
-  ) => void
+  ) => void,
+  onEnergyAudit?: (monsterId: string, skillId: string, audit: EnemySkillEnergyAudit) => void,
+  onStaticDiagnostic?: (monsterId: string, skillId: string, reason: string) => void,
+  onResourceAudit?: (monsterId: string, skillId: string, ...args: Parameters<ResourceAudit>) => void
 ): Promise<Map<string, Map<string, EnemySkillDetailDomain>>> {
   const templates = tables.MonsterTemplateConfig ?? [];
   const monsters = tables.MonsterConfig ?? [];
@@ -69,6 +107,10 @@ export async function buildEnemySkillDetails(
     if (!configCache.has(relative)) configCache.set(relative, readRaw<Raw>(root, relative));
     return configCache.get(relative)!;
   };
+  const common: ModifierResource[] = [];
+  for (const file of ENEMY_COMMON_MODIFIER_PATHS)
+    if (await exists(root, file)) common.push({ file, config: await load(file) });
+  const abilityFilesByName = await indexAbilityFiles(root);
   const result = new Map<string, Map<string, EnemySkillDetailDomain>>();
   for (const template of templates) {
     const configPath = template.JsonConfig;
@@ -84,21 +126,65 @@ export async function buildEnemySkillDetails(
         .map((row: Raw) => row.EntryAbility)
         .filter((name: unknown): name is string => typeof name === 'string')
     ]);
-    const abilityFiles: Raw[] = [];
+    const abilityFiles: ModifierResource[] = [];
     for (const candidate of abilityPaths(configPath)) {
       if (!(await exists(root, candidate))) continue;
       const file = await load(candidate);
       if ((file.AbilityList ?? []).some((row: Raw) => referenced.has(row.Name)))
-        abilityFiles.push(file);
+        abilityFiles.push({ file: candidate, config: file });
     }
-    if (!abilityFiles.length) continue;
     const abilitiesByName = new Map<string, Raw>();
-    for (const file of abilityFiles)
-      for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : [])
-        if (!abilitiesByName.has(row.Name)) abilitiesByName.set(row.Name, row);
+    const targetAliasesByAbility = new Map<string, Raw>();
+    for (const { config: file } of abilityFiles) {
+      for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : []) {
+        if (abilitiesByName.has(row.Name)) continue;
+        abilitiesByName.set(row.Name, row);
+        targetAliasesByAbility.set(row.Name, file.GlobalTargetAlias ?? {});
+      }
+    }
     const ability: Raw = {
       AbilityList: [...abilitiesByName.values()]
     };
+    const executionAbilities = new Map(abilitiesByName);
+    const mounted = new Map(abilityFiles.map((resource) => [resource.file, resource]));
+    const imported = new Map<string, Raw>();
+    const ambientNames: unknown[] = Array.isArray(character.AbilityList)
+      ? character.AbilityList
+      : [];
+    for (const name of new Set<unknown>([...referenced, ...ambientNames])) {
+      if (typeof name !== 'string') continue;
+      const candidates: Array<{ file: string; config: Raw; row: Raw }> = [];
+      for (const file of abilityFilesByName.get(name) ?? []) {
+        const config = await load(file);
+        for (const row of config.AbilityList ?? [])
+          if (row.Name === name) candidates.push({ file, config, row });
+      }
+      if (candidates.length !== 1) continue;
+      const { file, config, row } = candidates[0];
+      if (!mounted.has(file)) mounted.set(file, { file, config });
+      imported.set(name, row);
+    }
+    if (!mounted.size) continue;
+    const resources = [...mounted.values()];
+    // Camera definitions are in the same sparse source directory. Their actual
+    // task bodies let the execution reader distinguish them from missing calls.
+    for (const candidate of abilityPaths(configPath)) {
+      const camera = candidate
+        .replace('Config/ConfigAbility/Monster/', 'Config/ConfigAbility/Monster/Camera/')
+        .replace('_Ability', '_Camera');
+      if (!(await exists(root, camera))) continue;
+      const file = await load(camera);
+      resources.push({ file: camera, config: file });
+      for (const row of Array.isArray(file.AbilityList) ? file.AbilityList : [])
+        if (!executionAbilities.has(row.Name)) executionAbilities.set(row.Name, row);
+    }
+    const modifierLookup = scopedEnemyModifiers(resources, [...mounted.values()], common);
+    const dotFilters = dotDispatchFilters([
+      ...common.flatMap(({ config }) => Object.values<Raw>(config.ModifierMap ?? {})),
+      ...[...mounted.values()].flatMap(({ config }) =>
+        Object.values<Raw>(config.GlobalModifiers ?? {})
+      )
+    ]);
     for (const monster of monstersByTemplate.get(String(template.MonsterTemplateID)) ?? []) {
       const monsterId = String(monster.MonsterID);
       const skillRows = (Array.isArray(monster.SkillList) ? monster.SkillList : [])
@@ -110,12 +196,17 @@ export async function buildEnemySkillDetails(
         if (!trigger) continue;
         const values = effectiveSkillParams(row, monster);
         const previous = params.get(trigger);
-        params.set(
-          trigger,
-          previous && JSON.stringify(previous) !== JSON.stringify(values)
-            ? []
-            : (previous ?? values)
-        );
+        const sameValues =
+          previous &&
+          previous.length === values.length &&
+          previous.every(
+            (value, index) =>
+              value === values[index] ||
+              (value !== undefined &&
+                values[index] !== undefined &&
+                decimalEquals(value, values[index]!))
+          );
+        params.set(trigger, previous && !sameValues ? [] : (previous ?? values));
       }
       const details = new Map<string, EnemySkillDetailDomain>();
       for (const row of skillRows) {
@@ -123,12 +214,29 @@ export async function buildEnemySkillDetails(
         const triggerKey = String(row.SkillTriggerKey ?? '');
         if (!triggerKey) continue;
         const detail = parseEnemySkillDetail({
+          monsterId,
+          stanceBase: skillDecimal(template.StanceBase),
+          onResourceAudit: onResourceAudit
+            ? (op, outcome) => onResourceAudit(monsterId, skillId, op, outcome)
+            : undefined,
           skillId,
           triggerKey,
           params,
           character,
           ability,
+          targetAliasesByAbility,
+          executionAbilities,
+          modifierLookup,
+          dotFilters,
+          mountedAbilities: imported,
+          hitEnergyBase: row.SPHitBase,
+          onEnergyAudit: onEnergyAudit
+            ? (audit) => onEnergyAudit(monsterId, skillId, audit)
+            : undefined,
           statusesByModifier,
+          onStaticDiagnostic: onStaticDiagnostic
+            ? (reason) => onStaticDiagnostic(monsterId, skillId, reason)
+            : undefined,
           ...(onDamageDiagnostic
             ? {
                 onDamageDiagnostic: (reason: EnemySkillDamageDiagnostic) =>

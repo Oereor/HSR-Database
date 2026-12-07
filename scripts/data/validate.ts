@@ -87,6 +87,8 @@ import type { EndgameAudit } from './endgame.js';
 import { resolvePureFictionFinalHp, resolvePureFictionHpModifier } from './pure-fiction-hp.js';
 import type { Locale } from './locale-registry.js';
 import { assertCrossLocaleStructuralParity } from './structural-parity.js';
+import { buildEnemySkillDetails } from './enemy-skill-details.js';
+import { enemySkillNumericValues } from './enemy-skill-energy-audit.js';
 import { assertEnglishCjkReport, auditEnglishCjk } from './english-cjk.js';
 import {
   assertHomepageVersionData,
@@ -443,17 +445,24 @@ for (const [category, count] of Object.entries(expected)) {
     await access(path.join(categoryRoot, 'details', category, `${item.id}.json`));
 }
 
-const [rawTemplates, rawCamps, rawConfigs, rawHardLevels, rawElites, rawEnemySkills] =
+const [rawTemplates, rawCamps, rawConfigs, rawHardLevels, rawElites, rawEnemySkills, rawStatuses] =
   await Promise.all([
     readTable<Record<string, any>>(rawRoot, 'MonsterTemplateConfig'),
     readTable(rawRoot, 'MonsterCamp'),
     readTable<Record<string, any>>(rawRoot, 'MonsterConfig'),
     readTable<Record<string, any>>(rawRoot, 'HardLevelGroup'),
     readTable<Record<string, any>>(rawRoot, 'EliteGroup'),
-    readTable<Record<string, any>>(rawRoot, 'MonsterSkillConfig')
+    readTable<Record<string, any>>(rawRoot, 'MonsterSkillConfig'),
+    readTable(rawRoot, 'MonsterStatusConfig')
   ]);
 const rawCampIndex = indexEnemyCamps(rawCamps);
 const rawSkillById = new Map(rawEnemySkills.map((row) => [String(row.SkillID), row]));
+const expectedEnemySkillDetails = await buildEnemySkillDetails(rawRoot, {
+  MonsterTemplateConfig: rawTemplates,
+  MonsterConfig: rawConfigs,
+  MonsterSkillConfig: rawEnemySkills,
+  MonsterStatusConfig: rawStatuses
+});
 await validatePhaseHpSemantics(rawRoot, endgame, rawTemplates, rawConfigs, rawEnemySkills);
 await validateSummonSemantics(rawRoot, endgame, {
   templates: rawTemplates,
@@ -1170,6 +1179,18 @@ for (const { locale, projection } of [
           (rawMonster.SkillList ?? []).map(String).filter((id: string) => visibleById.get(id))
         )
       ];
+      for (const binding of monster.skills) {
+        const expected = expectedEnemySkillDetails.get(id)?.get(binding.id);
+        if (
+          !isDeepStrictEqual(
+            enemySkillNumericValues(binding.detail),
+            enemySkillNumericValues(expected)
+          )
+        )
+          throw new Error(
+            `Monster ${id} skill ${binding.id} numeric facts differ from its raw binding`
+          );
+      }
       if (
         !isDeepStrictEqual(
           monster.skills.map(({ id }) => id),

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { assertEnemySkillNumericParity } from './enemy-skill-energy-audit.js';
 
 const fields = (...groups: string[]): Set<string> =>
   new Set(groups.flatMap((group) => group.split(/\s+/).filter(Boolean)));
@@ -139,6 +140,7 @@ export function assertCrossLocaleStructuralParity(
 ): StructuralParityReport {
   const started = performance.now();
   const cpuStarted = process.cpuUsage();
+  assertEnemySkillNumericParity(base.details.enemies, candidate.details.enemies);
   const comparisons: Array<[string, StructuralDomain, unknown, unknown]> = [
     ['catalog.characters', 'characters', base.catalogs.characters, candidate.catalogs.characters],
     ['details.characters', 'characters', base.details.characters, candidate.details.characters],

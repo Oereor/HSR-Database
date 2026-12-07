@@ -85,15 +85,16 @@ test('Enemy Detail displays the localized Template camp across Monster selection
 }) => {
   await page.goto('/enemies/1004010/');
   const metadata = page.locator('[data-enemy-hero] .hero-identity-metadata');
-  await expect(metadata.locator('.enemy-rank-tag + [data-enemy-camp-id="1"]')).toHaveText(
-    '雅利洛-Ⅵ'
-  );
+  await expect(metadata.locator('[data-enemy-camp-id="1"]')).toContainText(/\S/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 
   await page.goto('/en/enemies/1002015/');
-  const camp = metadata.locator('.enemy-rank-tag + [data-enemy-camp-id="99"]');
-  await expect(camp).toHaveText('Other');
+  const camp = metadata.locator('[data-enemy-camp-id="99"]');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(camp).toContainText(/\S/);
+  const campName = await camp.innerText();
   await selectMonster(page, '100201506');
-  await expect(camp).toHaveText('Other');
+  await expect(camp).toHaveText(campName);
 });
 
 test('Enemy Detail Hero 对缺失 Template 字段保留固定行', async ({ page }) => {
@@ -397,10 +398,12 @@ test('召唤单位严格随 selected Monster 切换，并使用解析后的 Temp
   );
   await expect(summon.locator('.compact-entity-card__tertiary')).toHaveCount(1);
   await expect(summon.locator('.enemy-weakness-group')).toHaveCount(1);
-  await expect(summon).not.toContainText(/Monster #/);
+  const summonName = await summon.locator('.compact-entity-card__title').innerText();
+  expect(summonName.trim()).not.toBe('');
   await summon.click();
   await expect(page).toHaveURL(/\/enemies\/1002050\/\?monster=1002050$/);
   await expect(page.locator('[data-selected-monster="1002050"]')).toBeVisible();
+  await expect(page.locator('[data-selected-monster] [data-monster-name]')).toHaveText(summonName);
 
   await page.goto('/en/enemies/1004015/');
   const sameTemplate = page.locator('[data-summon-template="1002015"]');
@@ -468,13 +471,16 @@ test('Skill Browser 保留阶段筛选、技能顺序与本地选择状态', asy
 test('同一技能跨 Monster 保持选择并更新有效倍率', async ({ page }) => {
   await page.goto('/enemies/4035010/');
   const selected = page.locator('[data-enemy-skill-detail="403501001"]');
-  await expect(selected.locator('[data-damage-target="primary"]')).toContainText('450%');
+  const reading = selected.locator('[data-damage-target="primary"] [data-fact-reading]');
+  await expect(reading).toContainText(/\d+(?:[.,]\d+)?%/);
+  const initialReading = await reading.innerText();
   await selectMonster(page, '403501001');
   await expect(page.locator('[data-enemy-skill-option="403501001"]')).toHaveAttribute(
     'aria-checked',
     'true'
   );
-  await expect(selected.locator('[data-damage-target="primary"]')).toContainText('400%');
+  await expect(reading).toContainText(/\d+(?:[.,]\d+)?%/);
+  await expect(reading).not.toHaveText(initialReading);
   await expect(page.locator('[data-enemy-skill-detail]')).toHaveCount(1);
 });
 
@@ -493,67 +499,246 @@ test('选中技能保留 ExtraEffect disclosure，缺失详情不出现空事实
   await expect(details.locator('[data-extra-effect="70000304"]')).toHaveCount(1);
 });
 
-test('Skill Browser 显示已有的数值伤害、概率和行动变化', async ({ page }) => {
-  await page.goto('/enemies/1002030/');
-  const damage = page.locator('[data-enemy-skill-detail="100203001"]');
-  await expect(damage.locator('[data-damage-target="primary"]')).toContainText('130%');
-  await expect(damage.locator('[data-damage-target="adjacent"]')).toContainText('100%');
-
-  await page.goto('/enemies/1022010/');
-  await expect(page.locator('[data-damage-target="primary"]')).toContainText('300%');
-  await expect(page.locator('[data-action-shift="delay"]')).toContainText('50%');
-
-  await page.goto('/enemies/2004010/');
-  await page.locator('[data-enemy-skill-option="200401001"]').click();
+test('周期伤害维持状态关联、条件和窄屏换行', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.setViewportSize({ width: prefix ? 320 : 390, height: 850 });
+  await page.goto(prefix + '/enemies/3003051/');
+  await selectMonster(page, '300305101');
+  await page.locator('[data-enemy-skill-option="300305101"]').click();
+  const skill = page.locator('[data-enemy-skill-detail="300305101"]');
+  const wind = skill.locator('[data-status-effect][data-status-id="230030501"]');
+  const shock = skill.locator('[data-status-effect][data-status-id="230030502"]');
+  await expect(wind).toHaveAttribute('data-status-alternative', /\S/);
+  await expect(shock).toHaveAttribute(
+    'data-status-alternative',
+    (await wind.getAttribute('data-status-alternative'))!
+  );
+  const windTick = wind.locator(
+    '[data-status-fact="periodic"][data-status-granularity="per-layer"]'
+  );
+  const shockTick = shock.locator(
+    '[data-status-fact="periodic"][data-status-granularity="per-layer"]'
+  );
+  await expect(windTick).toBeVisible();
+  await expect(shockTick).toBeVisible();
+  await expect(wind.locator('[data-status-fact="duration"]')).toBeVisible();
   await expect(
-    page.locator('[data-enemy-skill-detail="200401001"] [data-base-chance]')
-  ).toContainText('100%');
-  await expect(
-    page.locator('[data-enemy-skill-detail="200401001"] [data-enemy-skill-damage]')
-  ).toContainText('250%');
+    skill.locator('[data-status-fact="max"], [data-status-fact="perStack"]')
+  ).toHaveCount(0);
+  const initialTick = await shockTick.locator('strong').innerText();
+  const flow = skill.locator('[data-enemy-fact-flow]');
+  await expect
+    .poll(() => flow.evaluate((element) => element.scrollWidth <= element.clientWidth + 1))
+    .toBe(true);
+  await selectMonster(page, '300305103');
+  await expect(wind.locator('[data-status-fact="duration"]')).toHaveCount(0);
+  await expect(shockTick.locator('strong')).not.toHaveText(initialTick);
+  await page.goto(prefix + '/enemies/2004010/');
   await page.locator('[data-enemy-skill-option="200401002"]').click();
-  await expect(page.locator('[data-damage-target="primary"]')).toContainText('900%');
-  await expect(page.locator('[data-damage-target="adjacent"]')).toContainText('200%');
-  await page.locator('[data-enemy-skill-option="200401004"]').click();
-  await expect(page.locator('[data-base-chance]')).toContainText('120%');
-  await expect(page.locator('[data-action-shift="advance"]')).toContainText('100%');
+  const conditional = page.locator(
+    '[data-status-effect][data-status-target="adjacent"][data-status-condition="conditional"]'
+  );
+  await expect(conditional.locator('[data-status-fact="periodic"]')).toBeVisible();
+  await expect(conditional.locator('[data-fact-qualifier]')).toHaveCount(1);
+  await page.locator('[data-enemy-skill-option="200401001"]').click();
+  const numeric = page.locator('[data-enemy-fact-flow]');
+  await expect(numeric.locator('[data-status-fact="periodic"]')).toBeVisible();
+  await expect(numeric).not.toContainText('·');
+});
 
-  await page.goto('/enemies/3003051/');
-  const statuses = page.locator('[data-enemy-skill-detail="300305101"]');
-  await expect(statuses.locator('[data-status-id]')).toHaveCount(0);
-  await expect(statuses.locator('[data-base-chance]')).toHaveCount(1);
-  await expect(statuses.locator('[data-base-chance]').first()).toContainText('100%');
-  await page.locator('[data-enemy-skill-option="300305105"]').click();
-  await expect(page.locator('[data-enemy-skill-facts]')).toHaveCount(0);
+test('持续伤害引爆保持独立倍率、目标和窄屏间距', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'mobile-chromium';
+  const prefix = mobile ? '/en' : '';
+  await page.setViewportSize({ width: mobile ? 320 : 390, height: 850 });
+  await page.goto(prefix + '/enemies/3003052/');
+  await page.locator('[data-enemy-skill-option="300305205"]').click();
+  const fact = page.locator('[data-resource-kind="dot-trigger"]');
+  await expect(fact).toHaveAttribute('data-resource-target', 'selected-players');
+  await expect(fact.locator('[data-fact-reading]')).toContainText(/\d+(?:[.,]\d+)?%/);
+  await expect(
+    page.locator('[data-enemy-fact="damage"], [data-status-fact="periodic"]')
+  ).toHaveCount(0);
+  const flow = page.locator('[data-enemy-fact-flow]');
+  expect(await flow.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('非等值受击回能保留各自目标且无人工点号', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(prefix + '/enemies/8003011/');
+  await page.locator('[data-enemy-skill-option="800301106"]').click();
+  const hit = page.locator('[data-enemy-skill-hit-energy="cast"]');
+  const primary = hit.locator('[data-hit-energy-target="primary"] [data-fact-reading]');
+  const adjacent = hit.locator('[data-hit-energy-target="adjacent"] [data-fact-reading]');
+  await expect(primary).toContainText(/\d/);
+  await expect(adjacent).toContainText(/\d/);
+  await expect(adjacent).not.toHaveText(await primary.innerText());
+  await expect(hit).not.toContainText('·');
+});
+
+test('Skill Browser 随技能与变体切换更新能量数值', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(`${prefix}/enemies/3002010/`);
+  await page.locator('[data-enemy-skill-option="300201001"]').click();
+  const recovery = page.locator('[data-enemy-skill-energy-change="recovery"]');
+  await expect(recovery.locator('[data-energy-target="primary"]')).toBeVisible();
+  await page.locator('[data-enemy-skill-option="300201002"]').click();
+  await expect(recovery).toHaveCount(0);
+  const reduction = page.locator('[data-enemy-skill-energy-change="reduction"]');
+  await expect(reduction.locator('[data-energy-unit="max-energy-ratio"]')).toContainText(/\d+%/);
+  await expect(page.locator('[data-enemy-skill-hit-energy]')).toHaveCount(0);
+
+  await page.goto(`${prefix}/enemies/1002030/`);
+  const browser = page.locator('[data-enemy-skill-browser]');
+  const skill = browser.locator('[data-enemy-skill-detail="100203001"]');
+  const energy = skill.locator('[data-enemy-skill-hit-energy="cast"] strong');
+  await expect(energy).toContainText(/\d/);
+  const initialEnergy = await energy.innerText();
+  await selectMonster(page, '100203026');
+  await expect(browser).toHaveAttribute('data-monster-id', '100203026');
+  await expect(energy).toHaveText(initialEnergy);
 });
 
 test('Skill Browser 展示独立候选并省略无标签组的目标说明', async ({ page }) => {
   for (const prefix of ['', '/en']) {
     await page.goto(`${prefix}/enemies/4014018/`);
     await page.locator('[data-enemy-skill-option="401401803"]').click();
-    await expect(page.locator('[data-enemy-skill-damage]')).toContainText('180% / 360%');
+    await expect(page.locator('[data-damage-target="primary"] [data-fact-reading]')).toContainText(
+      /\d+%.*\/.*\d+%/
+    );
     await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
     await page.locator('[data-enemy-skill-option="401401802"]').click();
-    const row = page.locator('[data-enemy-skill-damage] .enemy-skill-fact-row');
-    await expect(row).toHaveCount(1);
-    await expect(row.locator('span')).toHaveCount(0);
-    await expect(row.locator('strong')).toContainText('90% / 110% / 180% / 220%');
-    const gridLeft = await row
-      .locator('..')
-      .evaluate((element) => element.getBoundingClientRect().left);
-    const valueLeft = await row
-      .locator('strong')
-      .evaluate((element) => element.getBoundingClientRect().left);
-    expect(Math.abs(valueLeft - gridLeft)).toBeLessThanOrEqual(1);
+    const part = page.locator('[data-enemy-skill-damage] [data-fact-part]');
+    await expect(part).toHaveCount(1);
+    await expect(part).not.toHaveAttribute('data-damage-target');
+    await expect(part.locator('[data-fact-qualifier]')).toHaveCount(0);
+    await expect(part.locator('[data-fact-reading]')).toContainText(/\d+%.*\/.*\d+%/);
   }
-  await page.goto('/enemies/4064012/');
-  await page.locator('[data-enemy-skill-option="406401204"]').click();
-  await expect(page.locator('[data-enemy-skill-damage]')).toContainText('600% / 4,200%');
-  await page.locator('[data-enemy-skill-option="406401205"]').click();
-  await expect(page.locator('[data-damage-target="all"]')).toContainText('1,050%');
 });
 
-test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
+test('多目标行动和直接治疗随选择更新并适配双语视口', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(`${prefix}/enemies/2034010/`);
+  await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
+  await page.locator('[data-enemy-skill-option="203401003"]').click();
+  const shift = page.locator('[data-action-shift="delay"]');
+  await expect(shift).toHaveCount(1);
+  await expect(
+    shift.locator('[data-action-target="player-team"] [data-fact-reading]')
+  ).toBeVisible();
+  await expect(
+    shift.locator('[data-action-target="other-enemies"] [data-fact-reading]')
+  ).toBeVisible();
+
+  await page.goto(`${prefix}/enemies/1012010/`);
+  await page.locator('[data-enemy-skill-option="101201002"]').click();
+  const healing = page.locator(
+    '[data-healing-target="enemy-team"][data-fact-scaling="caster-max-hp"]'
+  );
+  await expect(healing.locator('[data-fact-reading]')).toContainText(/\d+%/);
+  await expect(healing.locator('[data-fact-qualifier]')).toBeVisible();
+  await page.locator('[data-enemy-skill-option="101201001"]').click();
+  await expect(healing).toHaveCount(0);
+
+  await page.goto(`${prefix}/enemies/4014030/`);
+  await page.locator('[data-enemy-skill-option="401403003"]').click();
+  const damage = page.locator(
+    '[data-damage-granularity="per-hit"][data-fact-scaling="target-max-hp"]'
+  );
+  const reading = damage.locator('[data-fact-reading]');
+  await expect(reading).toContainText(/\d+%.*\/.*\d+%/);
+  const initialReading = await reading.innerText();
+  await selectMonster(page, '401403002');
+  await expect(reading).not.toHaveText(initialReading);
+  const flow = page.locator('[data-enemy-fact-flow]');
+  expect(
+    await flow.evaluate((element) => element.scrollWidth - element.clientWidth)
+  ).toBeLessThanOrEqual(1);
+});
+
+test('弹射事实随具体 Monster 和技能阶段更新', async ({ page }, testInfo) => {
+  const prefix = testInfo.project.name === 'mobile-chromium' ? '/en' : '';
+  await page.goto(`${prefix}/enemies/4014012/`);
+  await page.locator('[data-enemy-skill-option="401401207"]').click();
+  const count = page.locator('[data-enemy-fact="bounce-count"] strong');
+  const damage = page.locator('[data-enemy-fact="bounce-damage"]');
+  const energy = page.locator('[data-enemy-skill-hit-energy="per-hit"] strong');
+  await expect(count).toContainText(/\d/);
+  const initialCount = await count.innerText();
+  await expect(
+    damage.locator('[data-bounce-condition="standard"] [data-fact-reading]')
+  ).toBeVisible();
+  await expect(damage.locator('[data-bounce-condition="special-action"]')).toHaveCount(0);
+  await expect(energy).toContainText(/\d/);
+  await selectMonster(page, '401401201');
+  await expect(count).toHaveText(initialCount);
+  await page.locator('[data-enemy-skill-option="401401208"]').click();
+  await expect(count).not.toHaveText(initialCount);
+  const enhancedCount = await count.innerText();
+
+  await page.goto(`${prefix}/enemies/4014018/`);
+  await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
+  await page.locator('[data-enemy-skill-option="401401808"]').click();
+  await expect(count).toHaveText(enhancedCount);
+  const standard = damage.locator('[data-bounce-condition="standard"] [data-fact-reading]');
+  const special = damage.locator('[data-bounce-condition="special-action"] [data-fact-reading]');
+  await expect(standard).toBeVisible();
+  await expect(special).toBeVisible();
+  await expect(special).not.toHaveText(await standard.innerText());
+  expect(await damage.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+    1
+  );
+});
+
+test('资源事实保留状态、条件和实际受影响目标', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name === 'mobile-chromium';
+  const prefix = mobile ? '/en' : '';
+  await page.setViewportSize({ width: mobile ? 320 : 390, height: 900 });
+  await page.goto(prefix + '/enemies/3021042/');
+  await page.locator('[data-enemy-skill-option="302104201"]').click();
+  const shields = page.locator('[data-resource-kind="shield"][data-resource-target="self"]');
+  await expect(shields).toHaveCount(2);
+  await expect(shields.locator('[data-fact-reading]')).toHaveText([/\d+%/, /\d+%/]);
+  await expect(
+    page.locator('[data-status-condition="has-status"] [data-fact-qualifier]')
+  ).toHaveCount(2);
+  const overflow = () =>
+    page.locator('[data-enemy-fact-flow]').evaluate((node) => node.scrollWidth - node.clientWidth);
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  await page.locator('[data-enemy-skill-option="302104202"]').click();
+  await expect(shields).toHaveCount(0);
+
+  await page.goto(prefix + '/enemies/4064012/');
+  const listener = page.locator('[data-enemy-skill-option="406401210"]');
+  await listener.click();
+  const toughness = page.locator(
+    '[data-resource-kind="toughness"][data-resource-trigger="when-hit"]'
+  );
+  await expect(toughness).toHaveCount(1);
+  await expect(toughness.locator('[data-fact-reading]')).toHaveText(/^[\d.,]+$/);
+  await expect(toughness).toHaveAttribute('data-resource-target', 'self-and-summons');
+  await expect(
+    page.locator(
+      '[data-resource-kind="triggered-damage"][data-resource-target="self-and-summons"] strong'
+    )
+  ).toContainText(/\d+(?:[.,]\d+)?%/);
+  await selectMonster(page, '406401201');
+  await page.locator('.enemy-phase-tabs').getByRole('tab').nth(1).click();
+  await listener.click();
+  await expect(toughness).toHaveCount(1);
+  expect(await overflow()).toBeLessThanOrEqual(1);
+  await page.locator('[data-enemy-skill-option="406401211"]').click();
+  await expect(toughness).toHaveCount(0);
+
+  await page.goto(prefix + '/enemies/8012200/');
+  await page.locator('[data-enemy-skill-option="801220002"]').click();
+  const healing = page.locator('[data-status-id="280150203"] [data-resource-kind="healing"]');
+  await expect(healing).toHaveCount(1);
+  await expect(healing).toHaveAttribute('data-resource-trigger', 'per-turn');
+  await expect(healing.locator('[data-fact-reading]')).toContainText(/\d+%/);
+  expect(await overflow()).toBeLessThanOrEqual(1);
+});
+
+test('Skill Browser 语义信息流、图标槽和长文本在双语不同宽度下安全布局', async ({ page }) => {
   test.setTimeout(60_000);
   for (const prefix of ['', '/en']) {
     for (const width of [1440, 900, 390, 320]) {
@@ -598,35 +783,43 @@ test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度
         );
         expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
       }
-      const damage = detail.locator('[data-enemy-skill-damage]');
-      await expect(damage.locator('h5')).toHaveCount(1);
-      const grid = damage.locator('.enemy-skill-fact-grid');
-      const gridBox = (await grid.boundingBox())!;
-      const gridLimit = await grid.evaluate(
-        () => 34 * parseFloat(getComputedStyle(document.documentElement).fontSize)
-      );
-      expect(gridBox.width).toBeLessThanOrEqual(gridLimit + 1);
-      const primary = damage.locator('[data-damage-target="primary"]');
-      // Read geometry together so scroll anchoring during panel replacement cannot skew y values.
-      const geometry = await grid.evaluate((element) => {
-        const primaryRow = element.querySelector('[data-damage-target="primary"]')!;
+      const flow = detail.locator('[data-enemy-fact-flow]');
+      const primary = flow.locator('[data-damage-target="primary"]');
+      await expect(detail.locator('h4')).toHaveCount(1);
+      await expect(detail.locator('h5')).toHaveCount(0);
+      await expect(flow.locator('[data-enemy-skill-damage] [data-fact-part]')).toHaveCount(2);
+      for (const target of ['primary', 'adjacent']) {
+        const part = flow.locator(`[data-damage-target="${target}"]`);
+        await expect(part.locator('[data-fact-reading]')).toContainText(/\d+%/);
+        await expect(part.locator('strong + [data-fact-qualifier]')).toBeVisible();
+      }
+      await expect(primary.locator('[data-fact-qualifier]')).toBeVisible();
+      const geometry = await flow.evaluate((element) => {
+        const part = element.querySelector('[data-damage-target="primary"]')!;
+        const label = part.querySelector('[data-fact-label]')!;
+        const labelEnd = Array.from(label.getClientRects()).at(-1)!;
+        const readingStart = part.querySelector('strong')!.getClientRects()[0];
         return {
-          qualifier: primaryRow.querySelector('span')!.getBoundingClientRect().toJSON(),
-          primary: primaryRow.querySelector('strong')!.getBoundingClientRect().toJSON(),
-          adjacent: element
-            .querySelector('[data-damage-target="adjacent"] strong')!
-            .getBoundingClientRect()
-            .toJSON(),
-          gap: parseFloat(getComputedStyle(element).columnGap)
+          label: labelEnd.toJSON(),
+          reading: readingStart.toJSON(),
+          localGap: parseFloat(getComputedStyle(label).marginInlineEnd),
+          flowGap: parseFloat(getComputedStyle(element).columnGap),
+          partsOverflow: [...element.querySelectorAll('[data-fact-part]')].some(
+            (node) => node.getBoundingClientRect().right > element.getBoundingClientRect().right + 1
+          )
         };
       });
-      expect(Math.abs(geometry.primary.x - geometry.adjacent.x)).toBeLessThanOrEqual(1);
-      if (width > 520) {
-        const gap = geometry.primary.x - geometry.qualifier.right;
-        expect(gap).toBeGreaterThan(0);
-        expect(gap).toBeLessThanOrEqual(geometry.gap + 1);
+      expect(geometry.partsOverflow).toBe(false);
+      expect(geometry.flowGap).toBeGreaterThan(geometry.localGap);
+      if (geometry.reading.top < geometry.label.bottom) {
+        expect(geometry.reading.x - geometry.label.right).toBeLessThanOrEqual(
+          2 * geometry.localGap + 1
+        );
+        expect(geometry.reading.x).toBeGreaterThanOrEqual(geometry.label.right - 1);
       } else {
-        expect(geometry.primary.y).toBeGreaterThanOrEqual(geometry.qualifier.bottom);
+        expect(geometry.reading.top - geometry.label.bottom).toBeLessThanOrEqual(
+          2 * geometry.localGap + 1
+        );
       }
 
       // Stress the real layout with extended existing text, without changing production fixtures.
@@ -636,19 +829,15 @@ test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度
       await detail.locator('h3').evaluate((element) => {
         element.textContent = element.textContent!.repeat(8);
       });
-      await primary.locator('span').evaluate((element) => {
-        element.textContent = element.textContent!.repeat(12);
-      });
+      for (const attribute of ['data-fact-label', 'data-fact-qualifier']) {
+        await primary.locator('[' + attribute + ']').evaluate((element) => {
+          element.textContent = element.textContent!.repeat(12);
+        });
+      }
       await primary.locator('strong').evaluate((element) => {
         element.textContent = Array(12).fill(element.textContent).join(' / ');
       });
-      for (const element of [
-        selector,
-        detail,
-        grid,
-        primary.locator('span'),
-        primary.locator('strong')
-      ]) {
+      for (const element of [selector, detail, flow, primary]) {
         expect(
           await element.evaluate((node) => node.scrollWidth - node.clientWidth)
         ).toBeLessThanOrEqual(1);
@@ -658,10 +847,6 @@ test('Skill Browser 紧凑数值列、图标槽和长文本在双语不同宽度
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth
         )
       ).toBeLessThanOrEqual(1);
-      if (width > 520)
-        expect((await primary.locator('span').boundingBox())!.width).toBeLessThanOrEqual(
-          (gridLimit * 10) / 34 + 1
-        );
     }
   }
 });

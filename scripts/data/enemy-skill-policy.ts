@@ -1,7 +1,7 @@
 import type { SemanticTag } from '../../src/lib/domain/types.js';
 import { hashOf } from './raw.js';
 
-export const enemySkillKinds: Readonly<Record<string, 'skill' | 'talent'>> = {
+const enemySkillKinds: Readonly<Record<string, 'skill' | 'talent'>> = {
   '4236760374151560033': 'skill',
   '11653660973383561666': 'talent'
 };
@@ -24,7 +24,7 @@ export const enemySkillTagCodes: Readonly<Record<string, string>> = {
   '17776936731021324007': 'Barrage',
   '16409958361388240841': 'Sweep'
 };
-export interface EnemySkillSourceContext {
+interface EnemySkillSourceContext {
   enemyId: string;
   skillId: string;
 }

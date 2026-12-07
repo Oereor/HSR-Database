@@ -85,7 +85,8 @@ export function parseEnemyPhaseRatios(
     const value = resolveSkillValue(
       source,
       phaseParams(source, character, monster, skills),
-      character.DynamicValues?.Floats ?? {}
+      character.DynamicValues?.Floats ?? {},
+      'legacy-skill'
     );
     return {
       phase,

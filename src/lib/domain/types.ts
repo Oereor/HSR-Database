@@ -477,25 +477,238 @@ export interface EnemySkillPhase {
 }
 
 export type EnemySkillDamageTarget =
-  'primary' | 'adjacent' | 'all' | 'each-swept' | 'enemy-side' | 'marked' | 'other-marked';
+  | 'primary'
+  | 'adjacent'
+  | 'all'
+  | 'each-swept'
+  | 'enemy-side'
+  | 'marked'
+  | 'other-marked'
+  | 'self'
+  | 'selected';
+
+export type EnemySkillDamageScaling = 'attack' | 'caster-max-hp' | 'target-max-hp';
+
+export interface EnemySkillDamage {
+  target?: EnemySkillDamageTarget;
+  multipliers: import('./endgame.js').DecimalString[];
+  scaling: EnemySkillDamageScaling;
+  granularity?: 'per-hit';
+}
+
+export interface EnemySkillBounceHit {
+  scaling: EnemySkillDamageScaling;
+  ratio: import('./endgame.js').DecimalString;
+}
+
+export interface EnemySkillBounceCandidate {
+  attackCount: number;
+  condition?: 'standard' | 'special-action' | 'conditional';
+  damage?: { initial: EnemySkillBounceHit; subsequent?: EnemySkillBounceHit };
+}
+
+export type EnemySkillEffectTarget =
+  | 'self'
+  | 'primary'
+  | 'adjacent'
+  | 'primary-and-adjacent'
+  | 'all'
+  | 'player-team'
+  | 'enemy-team'
+  | 'other-enemies'
+  | 'summons'
+  | 'selected-enemies';
+
+export const ENEMY_STATUS_PROPERTIES = [
+  'attack',
+  'defence',
+  'speed',
+  'max-hp',
+  'damage-dealt',
+  'damage-taken',
+  'damage-reduction',
+  'resistance',
+  'critical-rate',
+  'critical-damage',
+  'effect-resistance'
+] as const;
+
+export type EnemyStatusTarget = EnemySkillEffectTarget | 'selected-players';
+
+export interface EnemyStatusProperty {
+  property: (typeof ENEMY_STATUS_PROPERTIES)[number];
+  element?: import('./elements.js').ElementType;
+  unit: 'ratio' | 'points';
+  value: import('./endgame.js').DecimalString;
+  granularity: 'status' | 'per-layer';
+}
+
+export type EnemyPeriodicDamageScaling =
+  'applier-attack' | 'applier-defence' | 'applier-max-hp' | 'target-max-hp';
+
+export type EnemyPeriodicGranularity = 'per-tick' | 'per-layer';
+
+export type EnemyPeriodicRatio = {
+  scaling: EnemyPeriodicDamageScaling;
+  ratio: import('./endgame.js').DecimalString;
+  granularity: EnemyPeriodicGranularity;
+};
+
+export type EnemyStatusPeriodicDamage = {
+  element: import('./elements.js').ElementType;
+  extra?: EnemyPeriodicRatio;
+  cap?: EnemyPeriodicRatio;
+  fixedGranularity?: EnemyPeriodicGranularity;
+  fixed?: import('./endgame.js').DecimalString;
+} & (
+  | EnemyPeriodicRatio
+  | {
+      scaling?: never;
+      ratio?: never;
+      granularity: EnemyPeriodicGranularity;
+      fixed: import('./endgame.js').DecimalString;
+    }
+);
+
+export type EnemyStatusCondition =
+  | { kind: 'conditional' }
+  | { kind: 'has-status'; target: EnemyStatusTarget; statusId: string; negated: boolean };
+
+export interface EnemyStatusEffect {
+  key: string;
+  statusId?: string;
+  name?: string;
+  kind?: 'mind-control';
+  target: EnemyStatusTarget;
+  selectionLimit?: number;
+  condition?: EnemyStatusCondition;
+  conditionName?: string;
+  alternative?: string;
+  equivalentApplication?: number;
+  baseChance?: import('./endgame.js').DecimalString;
+  properties?: EnemyStatusProperty[];
+  duration?: { turns: number };
+  periodicDamage?: EnemyStatusPeriodicDamage[];
+  resources?: EnemySkillResourceFact[];
+  layers?: {
+    initial?: number;
+    max?: number;
+    perStack?: number;
+  };
+}
+
+export interface EnemySkillActionShift {
+  kind: 'advance' | 'delay';
+  ratio: import('./endgame.js').DecimalString;
+  target?: EnemySkillEffectTarget;
+}
+
+type EnemyResourceDecimal = import('./endgame.js').DecimalString;
+
+export type EnemyHealingScaling = 'caster-max-hp' | 'target-max-hp' | 'target-lost-hp';
+
+export type EnemyResourceScaling =
+  EnemyHealingScaling | 'target-current-hp' | 'caster-defence' | 'target-defence';
+
+export type EnemyResourceAmount<Scaling extends EnemyResourceScaling = EnemyResourceScaling> =
+  | { fixed: EnemyResourceDecimal; scaling?: never; ratio?: never }
+  | { scaling: Scaling; ratio: EnemyResourceDecimal; fixed?: EnemyResourceDecimal };
+
+export type EnemySkillHealing = {
+  target: EnemySkillEffectTarget;
+  conditional?: true;
+  alternativeGroup?: number;
+} & EnemyResourceAmount<EnemyHealingScaling>;
+
+type EnemyResourceTrigger = 'on-apply' | 'on-stack' | 'per-turn' | 'on-expire' | 'when-hit';
+
+export type EnemySkillResourceFact = {
+  target: EnemyStatusTarget;
+  trigger?: EnemyResourceTrigger;
+  condition?: EnemyStatusCondition;
+  /** Same callback operation for each member of a verified target family. */
+  sharedOperation?: number;
+  alternativeGroup?: number;
+} & (
+  | {
+      kind: 'toughness';
+      operation: 'reduce' | 'restore' | 'set';
+      value: EnemyResourceDecimal;
+      unit: 'points' | 'max-toughness-ratio' | 'current-toughness-ratio';
+    }
+  | {
+      kind: 'shield';
+      operation: 'initialize' | 'increase' | 'reduce' | 'set' | 'set-max';
+      amount: EnemyResourceAmount;
+    }
+  | {
+      kind: 'hp';
+      operation: 'lose' | 'set';
+      amount: EnemyResourceAmount;
+      floor?: EnemyResourceDecimal;
+      consumesShield?: true;
+    }
+  | { kind: 'healing'; amount: EnemyResourceAmount<EnemyHealingScaling>; perLayer?: true }
+  | {
+      kind: 'energy';
+      operation: EnemySkillEnergyChange['kind'];
+      value: EnemyResourceDecimal;
+      unit: EnemySkillEnergyChange['unit'];
+    }
+  | {
+      kind: 'skill-points';
+      operation: 'recovery' | 'reduction' | 'set' | 'increase-max' | 'reduce-max' | 'set-max';
+      value: EnemyResourceDecimal;
+    }
+  | { kind: 'protection'; operation: 'blocks' | 'consumption' | 'threshold'; count: number }
+  | { kind: 'triggered-damage'; ratio: EnemyResourceDecimal; scaling: EnemySkillDamageScaling }
+  | {
+      kind: 'dot-trigger';
+      ratio: EnemyResourceDecimal;
+      count: 1;
+      element?: import('./elements.js').ElementType;
+    }
+  | { kind: 'shared-damage'; totalRatio: EnemyResourceDecimal }
+  | { kind: 'damage-transfer'; ratio: EnemyResourceDecimal; recipient: EnemyStatusTarget }
+);
+
+export type EnemySkillEnergyTarget = 'primary' | 'adjacent' | 'all' | 'each-swept';
+
+export type EnemySkillHitEnergy =
+  | {
+      kind: 'cast';
+      rows: Array<{ target: EnemySkillEnergyTarget; value: import('./endgame.js').DecimalString }>;
+    }
+  | { kind: 'per-hit'; value: import('./endgame.js').DecimalString }
+  | {
+      kind: 'per-hit';
+      initial: import('./endgame.js').DecimalString;
+      subsequent: import('./endgame.js').DecimalString;
+    };
+
+export interface EnemySkillEnergyChange {
+  kind: 'recovery' | 'reduction' | 'set';
+  unit: 'points' | 'max-energy-ratio';
+  target: EnemySkillEnergyTarget;
+  value: import('./endgame.js').DecimalString;
+}
 
 /** Localized identity and semantic facts for one concrete Monster's skill. */
 export interface EnemySkillDetail {
-  damage?: Array<{
-    target?: EnemySkillDamageTarget;
-    multipliers: import('./endgame.js').DecimalString[];
-    scaling: 'attack';
-  }>;
+  hitEnergy?: EnemySkillHitEnergy;
+  energyChanges?: EnemySkillEnergyChange[];
+  damage?: EnemySkillDamage[];
   applications?: Array<{
     baseChance: import('./endgame.js').DecimalString;
     statusId?: string;
     name?: string;
     target?: EnemySkillDamageTarget;
   }>;
-  actionShifts?: Array<{
-    kind: 'advance' | 'delay';
-    ratio: import('./endgame.js').DecimalString;
-  }>;
+  actionShifts?: EnemySkillActionShift[];
+  healing?: EnemySkillHealing[];
+  bounce?: EnemySkillBounceCandidate[];
+  statusEffects?: EnemyStatusEffect[];
+  resources?: EnemySkillResourceFact[];
 }
 
 export interface EnemySkill {

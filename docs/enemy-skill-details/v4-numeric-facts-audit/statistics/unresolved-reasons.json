@@ -1,0 +1,57 @@
+{
+  "all": {
+    "missing-entry": 395,
+    "reference-cycle": 12,
+    "entry-missing": 19,
+    "ambiguous-entry": 15,
+    "traversal-node-limit": 73,
+    "template-missing": 2,
+    "missing-character-file": 14
+  },
+  "page": {
+    "missing-entry": 326,
+    "reference-cycle": 12,
+    "ambiguous-entry": 2,
+    "traversal-node-limit": 73,
+    "template-missing": 2,
+    "missing-character-file": 14
+  },
+  "productionDamage": {
+    "damage-unresolved-value": 392,
+    "damage-target-degraded": 166,
+    "damage-target-unmapped": 579,
+    "damage-unsupported-expression": 273,
+    "damage-negative-value": 5
+  },
+  "productionChance": {
+    "chance-unresolved": 32,
+    "chance-ambiguous-application": 6,
+    "chance-unsupported-target": 386
+  },
+  "productionEnergy": {
+    "execution-path": 1957,
+    "callback": 781,
+    "binding": 246,
+    "nonstandard-hit": 77,
+    "ratio-missing": 86,
+    "target": 393,
+    "condition": 142,
+    "split-unresolved": 25
+  },
+  "productionEnergyChanges": {
+    "execution-path": 1786,
+    "condition": 12,
+    "callback": 54,
+    "target": 23,
+    "set-points": 3,
+    "value-unresolved": 22
+  },
+  "operand": {
+    "read-info:None": 96913,
+    "unbound-hash-or-local-variable": 36751,
+    "missing-skill-param": 58,
+    "invalid-constant": 293,
+    "unknown-opcode": 3027,
+    "nonterminating-decimal": 284
+  }
+}

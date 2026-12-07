@@ -1,0 +1,4535 @@
+{
+  "B-override-300305101-MMonster_W3_Figure_01_Electric": {
+    "binding": "3003051:300305103:300305101",
+    "skillNameHash": "6164740392137418838",
+    "templateId": "3003051",
+    "monsterId": "300305103",
+    "skillId": "300305101",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Figure_01_Config.json",
+    "ability": "Monster_W3_Figure_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/6/TaskList/1",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W3_Figure_01_Electric",
+    "scope": "resource-global",
+    "statusIds": [
+      "230030502"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "-1",
+      "-1",
+      "1.2",
+      "3",
+      "3"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 300305101,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "-1"
+          },
+          {
+            "Value": "-1"
+          },
+          {
+            "Value": "1.2"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W3_Figure_01_Electric"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -118579173
+          ]
+        }
+      },
+      "value": "-1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            926182785
+          ]
+        }
+      },
+      "resolved": {
+        "value": "-1",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "maxLayer": 1,
+    "arguments": {
+      "Modifier_Electric_DamagePercentage": {
+        "hash": 672218355,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1529009436
+            ]
+          }
+        },
+        "value": "1.2",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-override-300305101-MMonster_W3_Figure_01_Poison": {
+    "binding": "3003051:300305103:300305101",
+    "skillNameHash": "6164740392137418838",
+    "templateId": "3003051",
+    "monsterId": "300305103",
+    "skillId": "300305101",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Figure_01_Config.json",
+    "ability": "Monster_W3_Figure_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/6/TaskList/0",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W3_Figure_01_Poison",
+    "scope": "resource-global",
+    "statusIds": [
+      "230030501"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "-1",
+      "-1",
+      "1.2",
+      "3",
+      "3"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 300305101,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "-1"
+          },
+          {
+            "Value": "-1"
+          },
+          {
+            "Value": "1.2"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W3_Figure_01_Poison"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -118579173
+          ]
+        }
+      },
+      "value": "-1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            926182785
+          ]
+        }
+      },
+      "resolved": {
+        "value": "-1",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "maxLayer": 5,
+    "arguments": {
+      "Modifier_Poison_DamagePercentage": {
+        "hash": -1839609616,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1529009436
+            ]
+          }
+        },
+        "value": "1.2",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-override-401401210-MMonster_Heaven_StoneShield": {
+    "binding": "4014012:401401202:401401210",
+    "skillNameHash": "3405111404271868385",
+    "templateId": "4014012",
+    "monsterId": "401401202",
+    "skillId": "401401210",
+    "trigger": "Skill06",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config_WithHearse.json",
+    "ability": "Monster_W4_Nikadory_00_Skill06_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json",
+    "pointer": "/AbilityList/13/OnStart/22/SuccessTaskList/0",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "MMonster_Heaven_StoneShield",
+    "scope": "outside-local-and-public",
+    "statusIds": [
+      "240130102"
+    ],
+    "target": "Caster",
+    "params": [
+      "14"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 401401210,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "14"
+          }
+        ]
+      }
+    ],
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_DamageResistance": {
+        "hash": -1070223720,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -708686411
+            ]
+          }
+        },
+        "value": "-1",
+        "dynamicReads": 1
+      },
+      "MDF_CrackedEffect": {
+        "hash": 1821784870,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1401003404
+            ]
+          }
+        },
+        "value": "-1",
+        "dynamicReads": 1
+      },
+      "MDF_CrackedDamage": {
+        "hash": -1652797158,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -908659507
+            ]
+          }
+        },
+        "value": "0.03",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-override-406401201-MMonster_W4_Serpent_01_Charge01": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/AbilityList/5/OnStart/2",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W4_Serpent_01_Charge01",
+    "scope": "resource-global",
+    "statusIds": [
+      "240640103"
+    ],
+    "target": "Caster",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnCreate",
+        "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01/_CallbackList/0/CallbackConfig/1",
+        "task": "StackProperty",
+        "property": "SpeedAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "reason": "no-unique-static-argument",
+        "hash": 2128130574
+      }
+    ]
+  },
+  "B-override-406401201-MMonster_W4_Serpent_01_Charge01_Target": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01/_CallbackList/3/CallbackConfig/1/SuccessTaskList/1/TaskList/0",
+    "flags": "[\"conditional\",\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "MMonster_W4_Serpent_01_Charge01_Target",
+    "scope": "resource-global",
+    "statusIds": [
+      "240640104"
+    ],
+    "target": "ParamEntity",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {},
+    "effects": []
+  },
+  "B-override-406401201-MMonster_W4_Serpent_01_Charge01_Target_Change": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target/_CallbackList/1/CallbackConfig/0/SuccessTaskList/0",
+    "flags": "[\"conditional\",\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "MMonster_W4_Serpent_01_Charge01_Target_Change",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target_Change"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": []
+  },
+  "B-override-406401201-MMonster_W4_Serpent_01_Passive_StanceDamage": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/AbilityList/5/OnStart/6",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W4_Serpent_01_Passive_StanceDamage",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Passive_StanceDamage"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Multiple",
+    "arguments": {
+      "MDF_StanceDamage": {
+        "hash": 685279909,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1215724758
+            ]
+          }
+        },
+        "value": "180",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-override-406401201-W4_Serpent_01_BattleScore1": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target/_CallbackList/0/CallbackConfig/0",
+    "flags": "[\"conditional\",\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "W4_Serpent_01_BattleScore1",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "LevelEntity",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/W4_Serpent_01_BattleScore1"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "maxLayer": 3,
+    "arguments": {},
+    "effects": []
+  },
+  "B-property-AggroAddedRatio": {
+    "binding": "4053011:4053011:405301103",
+    "skillNameHash": "485032707952219315",
+    "templateId": "4053011",
+    "monsterId": "4053011",
+    "skillId": "405301103",
+    "trigger": "Skill03",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Manta_00_Config_LocalLegend.json",
+    "ability": "Monster_W4_Manta_00_LocalLegend_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Activity/Avatar/Avatar_AvatarChange_W2_Mecha02_02_Ability.json",
+    "pointer": "/GlobalModifiers/MAvatar_AvatarChange_W2_Mecha02_02_SheepStatus/_CallbackList/1/CallbackConfig/0/SuccessTaskList/0/OnNewAvatarCreate/2",
+    "flags": "[\"declared-companion\",\"modifier-callback\",\"external-definition\",\"callback\",\"conditional\",\"callback:OnNewAvatarCreate\"]",
+    "modifier": "MAvatar_AvatarChange_W2_Mecha02_02_Status",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "ParamEntity",
+    "params": [],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Activity/Avatar/Avatar_AvatarChange_W2_Mecha02_02_Ability.json",
+      "pointer": "/GlobalModifiers/MAvatar_AvatarChange_W2_Mecha02_02_Status"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MAvatar_AvatarChange_W2_Mecha02_02_Status/_CallbackList/2/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AggroAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "2"
+          }
+        },
+        "value": "2",
+        "dynamicReads": 0
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MAvatar_AvatarChange_W2_Mecha02_02_Status/_CallbackList/2/CallbackConfig/6",
+        "task": "StackProperty",
+        "property": "SpeedAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -65150276
+            ]
+          }
+        },
+        "reason": "no-matching-local-input-declaration",
+        "hash": -65150276
+      }
+    ]
+  },
+  "B-property-AllDamageReduce": {
+    "binding": "1004011:1004011:100401107",
+    "skillNameHash": "16584952706532971914",
+    "templateId": "1004011",
+    "monsterId": "1004011",
+    "skillId": "100401107",
+    "trigger": "PassiveSkill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_CocoliaP1_00_Config_RL.json",
+    "ability": "Monster_Common_PassiveSkill_StanceBreak_Action",
+    "visibility": "page",
+    "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+    "pointer": "/ModifierMap/StanceBreakState/_CallbackList/1/CallbackConfig/3",
+    "flags": "[\"shared-entry\",\"modifier-callback\",\"callback\"]",
+    "modifier": "MonsterAllDamageReduce",
+    "scope": "resource-modifier-map",
+    "statusIds": [],
+    "target": "ModifierOwnerEntity",
+    "params": [
+      "1.5",
+      "10",
+      "1.125",
+      "0.1",
+      "1",
+      "0"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MonsterAllDamageReduce"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/ModifierMap/MonsterAllDamageReduce/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageReduce",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "0.1"
+          }
+        },
+        "value": "0.1",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-AllDamageTypeAddedRatio": {
+    "binding": "1004010:1004010:100401005",
+    "skillNameHash": "3767996377301326561",
+    "templateId": "1004010",
+    "monsterId": "1004010",
+    "skillId": "100401005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_CocoliaP1_00_Config.json",
+    "ability": "Boss_Cocolia_P1_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_CocoliaP1_00_Ability.json",
+    "pointer": "/AbilityList/12/OnStart/5",
+    "flags": "[\"retarget-context\"]",
+    "modifier": "Boss_Cocolia_P1_Skill05_Buff",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "0.25"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_CocoliaP1_00_Ability.json",
+      "pointer": "/GlobalModifiers/Boss_Cocolia_P1_Skill05_Buff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": false,
+        "FixedValue": {
+          "Value": "1"
+        }
+      },
+      "resolved": {
+        "value": "1",
+        "dynamicReads": 0
+      },
+      "default": 1,
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "ModifierDamageUpValue": {
+        "hash": -1572395288,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1207199354
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Boss_Cocolia_P1_Skill05_Buff/_CallbackList/1/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1572395288
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-AllDamageTypeResistance": {
+    "binding": "4053010:4053010:405301002",
+    "skillNameHash": "7433119083919446944",
+    "templateId": "4053010",
+    "monsterId": "4053010",
+    "skillId": "405301002",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Manta_00_Config.json",
+    "ability": "Monster_W4_Manta_00_Skill02_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Manta_00_Ability.json",
+    "pointer": "/AbilityList/4/OnStart/5",
+    "flags": "[]",
+    "modifier": "MMonster_W4_Manta_00_DefenseDown",
+    "scope": "ability-local",
+    "statusIds": [
+      "240530103"
+    ],
+    "target": "AllEnemy",
+    "params": [
+      "2",
+      "1",
+      "0.15",
+      "2",
+      "0.15"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Manta_00_Ability.json",
+      "pointer": "/AbilityList/4/Modifiers/MMonster_W4_Manta_00_DefenseDown"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            242280286
+          ]
+        }
+      },
+      "value": "1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1022829777
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1750181291
+            ]
+          }
+        },
+        "value": "0.15",
+        "dynamicReads": 1
+      },
+      "MDF_PropertyValue2": {
+        "hash": -2125946860,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              212216937
+            ]
+          }
+        },
+        "value": "0.15",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/AbilityList/4/Modifiers/MMonster_W4_Manta_00_DefenseDown/_CallbackList/0/CallbackConfig/1",
+        "task": "StackProperty",
+        "property": "DefenceAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAOEQ==",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "-0.15",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/AbilityList/4/Modifiers/MMonster_W4_Manta_00_DefenseDown/_CallbackList/0/CallbackConfig/2",
+        "task": "StackProperty",
+        "property": "AllDamageTypeResistance",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAOEQ==",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -2125946860
+            ]
+          }
+        },
+        "value": "-0.15",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-AllDamageTypeTakenRatio": {
+    "binding": "1004025:1004025:100402512",
+    "skillNameHash": "95204419549831104",
+    "templateId": "1004025",
+    "monsterId": "1004025",
+    "skillId": "100402512",
+    "trigger": "SkillP03",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_Gepard_00_Config_IF_03.json",
+    "ability": "BattleEventAbility_IF_BOSS_Common_BeingBreak",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_CocoliaP2_00_IF_Ability.json",
+    "pointer": "/AbilityList/22/OnStart/0/SuccessTaskList/17",
+    "flags": "[\"modifier-callback\",\"external-definition\",\"callback\",\"conditional\",\"inserted-action\",\"external-ability\"]",
+    "modifier": "Monster_IF_BOSS_Common_Weakness",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "2",
+      "50",
+      "2",
+      "1",
+      "0.5"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_CocoliaP2_00_IF_Ability.json",
+      "pointer": "/GlobalModifiers/Monster_IF_BOSS_Common_Weakness"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_IF_BOSS_WeaknessDMGUpRatio": {
+        "hash": -1376127057,
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "1"
+          }
+        },
+        "value": "1",
+        "dynamicReads": 0
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_IF_BOSS_Common_Weakness/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1376127057
+            ]
+          }
+        },
+        "value": "1",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-AttackAddedRatio": {
+    "binding": "1002020:1002020:100202002",
+    "skillNameHash": "13587309792280195717",
+    "templateId": "1002020",
+    "monsterId": "1002020",
+    "skillId": "100202002",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_Soldier01_03_Config.json",
+    "ability": "Monster_W1_Soldier01_03_Skill02_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_03_Ability.json",
+    "pointer": "/AbilityList/3/OnStart/3",
+    "flags": "[]",
+    "modifier": "Monster_W1_Soldier01_03_Buff",
+    "scope": "resource-global",
+    "statusIds": [
+      "210020201"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "0.3",
+      "0",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_03_Ability.json",
+      "pointer": "/GlobalModifiers/Monster_W1_Soldier01_03_Buff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1019408300
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "Modifier_AttackAddedRatio": {
+        "hash": -1019771351,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1879486738
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      "Modifier_SpeedDelta": {
+        "hash": -1101896269,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              226408569
+            ]
+          }
+        },
+        "value": "0",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Soldier01_03_Buff/_CallbackList/0/CallbackConfig/1",
+        "task": "StackProperty",
+        "property": "AttackAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1019771351
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Soldier01_03_Buff/_CallbackList/0/CallbackConfig/2",
+        "task": "StackProperty",
+        "property": "SpeedDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1101896269
+            ]
+          }
+        },
+        "value": "0",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-BaseSpeed": {
+    "binding": "2024020:2024020:202402001",
+    "skillNameHash": "18153903792018903853",
+    "templateId": "2024020",
+    "monsterId": "2024020",
+    "skillId": "202402001",
+    "trigger": "SkillP01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Fuyan_00_Config.json",
+    "ability": "Monster_Fuyan_00_PassiveSkillInitiate",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Fuyan_00_Ability.json",
+    "pointer": "/AbilityList/1/OnAdd/6",
+    "flags": "[\"ability-lifecycle\",\"retarget-context\"]",
+    "modifier": "MMonster_Fuyan_00_Unselectable",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "0.1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W2_Fuyan_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_Fuyan_00_Unselectable"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_Fuyan_00_Unselectable/_CallbackList/0/CallbackConfig/2",
+        "task": "StackProperty",
+        "property": "BaseSpeed",
+        "receiver": "Caster",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "0"
+          }
+        },
+        "value": "0",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-CriticalChanceBase": {
+    "binding": "5014010:5014010:501401004",
+    "skillNameHash": "7341066567705193519",
+    "templateId": "5014010",
+    "monsterId": "5014010",
+    "skillId": "501401004",
+    "trigger": "Skill04",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Vtuber_00_Config.json",
+    "ability": "Monster_W5_Vtuber_00_Skill04_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Vtuber_00_Ability.json",
+    "pointer": "/AbilityList/12/OnStart/2/TaskList/0",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "MMonster_W5_Vtuber_00_Skill04_Buff",
+    "scope": "ability-local",
+    "statusIds": [
+      "2501401010"
+    ],
+    "target": "ParamEntityList",
+    "params": [
+      "0.25",
+      "0.25",
+      "1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Vtuber_00_Ability.json",
+      "pointer": "/AbilityList/12/Modifiers/MMonster_W5_Vtuber_00_Skill04_Buff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1755273258
+          ]
+        }
+      },
+      "resolved": {
+        "value": "1",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -159821098
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/AbilityList/12/Modifiers/MMonster_W5_Vtuber_00_Skill04_Buff/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "CriticalChanceBase",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-CriticalDamageBase": {
+    "binding": "5012100:5012100:501210003",
+    "skillNameHash": "1993124075749779037",
+    "templateId": "5012100",
+    "monsterId": "5012100",
+    "skillId": "501210003",
+    "trigger": "Skill03",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Magical_00_Config.json",
+    "ability": "Monster_W5_Magical_00_Skill03_Phase01",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Magical_00_Ability.json",
+    "pointer": "/AbilityList/3/OnStart/14",
+    "flags": "[]",
+    "modifier": "MMonster_W5_Magical_00_DeathRattle_Sun",
+    "scope": "ability-local",
+    "statusIds": [
+      "250121004"
+    ],
+    "target": "AllEnemy",
+    "params": [
+      "0.25",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Magical_00_Ability.json",
+      "pointer": "/AbilityList/3/Modifiers/MMonster_W5_Magical_00_DeathRattle_Sun"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            242053466
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              751976328
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/AbilityList/3/Modifiers/MMonster_W5_Magical_00_DeathRattle_Sun/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "CriticalDamageBase",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-DefenceAddedRatio": {
+    "binding": "1002040:1002040:100204001",
+    "skillNameHash": "3518896888100293040",
+    "templateId": "1002040",
+    "monsterId": "1002040",
+    "skillId": "100204001",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_Soldier01_00_Config.json",
+    "ability": "Monster_W1_CWSoldier_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_00_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/4",
+    "flags": "[]",
+    "modifier": "Monster_W1_Soldier01_00_DefenceRatioDown",
+    "scope": "resource-global",
+    "statusIds": [
+      "210010101"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "3",
+      "0.5",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_00_Ability.json",
+      "pointer": "/GlobalModifiers/Monster_W1_Soldier01_00_DefenceRatioDown"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": false,
+        "FixedValue": {
+          "Value": "1"
+        }
+      },
+      "value": "1",
+      "dynamicReads": 0
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -436537167
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "default": 1,
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              494842016
+            ]
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Soldier01_00_DefenceRatioDown/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "DefenceAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "-0.5",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-DirtyHPRatio": {
+    "binding": "2023030:2023030:202303005",
+    "skillNameHash": "5051017596569826658",
+    "templateId": "2023030",
+    "monsterId": "2023030",
+    "skillId": "202303005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_XP_Elite02_02_Config.json",
+    "ability": "Monster_XP_Elite02_02_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_XP_Elite02_02_Ability.json",
+    "pointer": "/AbilityList/10/OnStart/11",
+    "flags": "[]",
+    "modifier": "MCommon_BlackBlood",
+    "scope": "public-candidate",
+    "statusIds": [],
+    "target": "AllEnemy",
+    "params": [
+      "0.3",
+      "2",
+      "1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MCommon_BlackBlood"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1583768018
+          ]
+        }
+      },
+      "value": "1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1098697678
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_DirtyHPRatio": {
+        "hash": -985395165,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1532429807
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/ModifierMap/MCommon_BlackBlood/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "DirtyHPRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -985395165
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-FatigueRatio": {
+    "binding": "2004020:2004020:200402002",
+    "skillNameHash": "12648408594576912170",
+    "templateId": "2004020",
+    "monsterId": "2004020",
+    "skillId": "200402002",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Yanqing_00_Config.json",
+    "ability": "Monster_W2_Yanqing_00_Skill02_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Yanqing_00_Ability.json",
+    "pointer": "/AbilityList/4/OnStart/9/SuccessTaskList/1",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "MMonster_W2_Yanqing_00_MainBattle_Fatigue",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "CasterSummonedMinions",
+    "params": [
+      "50",
+      "0.1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W2_Yanqing_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W2_Yanqing_00_MainBattle_Fatigue"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W2_Yanqing_00_MainBattle_Fatigue/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "FatigueRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "0.5"
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-FireResistanceDelta": {
+    "binding": "5013040:5013040:501304005",
+    "skillNameHash": "14415283637113668854",
+    "templateId": "5013040",
+    "monsterId": "5013040",
+    "skillId": "501304005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Ranger_00_Config.json",
+    "ability": "Monster_W5_Ranger_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+    "pointer": "/AbilityList/10/OnStart/6",
+    "flags": "[]",
+    "modifier": "MMonster_W5_Ranger_00_Debuff",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "0.3",
+      "0.4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1081367067
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_AllDamageTypeTakenRatio": {
+        "hash": -1247013092,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1470719743
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      "MDF_ResistanceDelta": {
+        "hash": -1120140253,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1364942148
+            ]
+          }
+        },
+        "value": "0.4",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1247013092
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/0/TaskList/0",
+        "task": "StackProperty",
+        "property": "QuantumResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/1/TaskList/0",
+        "task": "StackProperty",
+        "property": "FireResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/2/TaskList/0",
+        "task": "StackProperty",
+        "property": "ImaginaryResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/3/TaskList/0",
+        "task": "StackProperty",
+        "property": "PhysicalResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-HPAddedRatio": {
+    "binding": "5014030:5014030:501403005",
+    "skillNameHash": "4057614506899665475",
+    "templateId": "5014030",
+    "monsterId": "5014030",
+    "skillId": "501403005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Painter_00_Config.json",
+    "ability": "Monster_W5_Painter_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Painter_00_Ability.json",
+    "pointer": "/AbilityList/13/OnStart/4/SuccessTaskList/1",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W5_Painter_00_Main_SpecialSkill06Summon",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "CasterSummonedMinions",
+    "params": [
+      "0",
+      "0.5",
+      "0.01",
+      "0.05",
+      "1",
+      "0.1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Painter_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W5_Painter_00_Main_SpecialSkill06Summon"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_HPAddedRatio": {
+        "hash": -1479623795,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1832144010
+            ]
+          }
+        },
+        "value": "0",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Painter_00_Main_SpecialSkill06Summon/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "HPAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAAAAMR",
+            "FixedValues": [
+              {
+                "Value": "1"
+              }
+            ],
+            "DynamicHashes": [
+              -1479623795
+            ]
+          }
+        },
+        "value": "-1",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-ImaginaryResistanceDelta": {
+    "binding": "5013040:5013040:501304005",
+    "skillNameHash": "14415283637113668854",
+    "templateId": "5013040",
+    "monsterId": "5013040",
+    "skillId": "501304005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Ranger_00_Config.json",
+    "ability": "Monster_W5_Ranger_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+    "pointer": "/AbilityList/10/OnStart/6",
+    "flags": "[]",
+    "modifier": "MMonster_W5_Ranger_00_Debuff",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "0.3",
+      "0.4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1081367067
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_AllDamageTypeTakenRatio": {
+        "hash": -1247013092,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1470719743
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      "MDF_ResistanceDelta": {
+        "hash": -1120140253,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1364942148
+            ]
+          }
+        },
+        "value": "0.4",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1247013092
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/0/TaskList/0",
+        "task": "StackProperty",
+        "property": "QuantumResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/1/TaskList/0",
+        "task": "StackProperty",
+        "property": "FireResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/2/TaskList/0",
+        "task": "StackProperty",
+        "property": "ImaginaryResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/3/TaskList/0",
+        "task": "StackProperty",
+        "property": "PhysicalResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-MaxStance": {
+    "binding": "2004021:2004021:200402102",
+    "skillNameHash": "6888891579237077026",
+    "templateId": "2004021",
+    "monsterId": "2004021",
+    "skillId": "200402102",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Yanqing_00_Config_RL.json",
+    "ability": "Monster_W2_Yanqing_00_Skill02_Phase02_RL",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Yanqing_00_Ability_RL.json",
+    "pointer": "/AbilityList/3/OnStart/26/SuccessTaskList/0/SuccessTaskList/0/TaskList/1",
+    "flags": "[\"retarget-context\",\"conditional\",\"task-list-owner:Retarget\"]",
+    "modifier": "MMonster_W2_Yanqing_00_SwordPowerUp",
+    "scope": "resource-global",
+    "statusIds": [
+      "220040212"
+    ],
+    "target": "ParamEntity",
+    "params": [
+      "60",
+      "0.2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W2_Yanqing_00_Ability_RL.json",
+      "pointer": "/GlobalModifiers/MMonster_W2_Yanqing_00_SwordPowerUp"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W2_Yanqing_00_SwordPowerUp/_CallbackList/2/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "MaxStance",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "30"
+          }
+        },
+        "value": "30",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-NegativeHP": {
+    "binding": "4033011:4033011:403301103",
+    "skillNameHash": "1717005351330027988",
+    "templateId": "4033011",
+    "monsterId": "4033011",
+    "skillId": "403301103",
+    "trigger": "Skill03",
+    "character": "Config/ConfigCharacter/Monster/Monster_XP_Elite01_02_Config_LocalLegend.json",
+    "ability": "Monster_XP_Elite01_02_LocalLegend_Skill03_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_XP_Elite01_02_Ability_LocalLegend.json",
+    "pointer": "/GlobalModifiers/Monster_XP_Elite01_02_LocalLegend_Skill03_Status/_CallbackList/0/CallbackConfig/0",
+    "flags": "[\"retarget-context\",\"modifier-callback\",\"callback\"]",
+    "modifier": "MMonster_AML_Minion02_01_LocalLegend_NegativeBlood_OnAvatarStatus",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "AllLightTeam",
+    "params": [
+      "8",
+      "0.25",
+      "8"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_XP_Elite01_02_Ability_LocalLegend.json",
+      "pointer": "/GlobalModifiers/MMonster_AML_Minion02_01_LocalLegend_NegativeBlood_OnAvatarStatus"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnBeingLimbo",
+        "pointer": "/GlobalModifiers/MMonster_AML_Minion02_01_LocalLegend_NegativeBlood_OnAvatarStatus/_CallbackList/0/CallbackConfig/0/SuccessTaskList/0",
+        "task": "ModifyProperty",
+        "property": "NegativeHP",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "0"
+          }
+        },
+        "value": "0",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-PhysicalResistanceDelta": {
+    "binding": "5013040:5013040:501304005",
+    "skillNameHash": "14415283637113668854",
+    "templateId": "5013040",
+    "monsterId": "5013040",
+    "skillId": "501304005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Ranger_00_Config.json",
+    "ability": "Monster_W5_Ranger_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+    "pointer": "/AbilityList/10/OnStart/6",
+    "flags": "[]",
+    "modifier": "MMonster_W5_Ranger_00_Debuff",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "0.3",
+      "0.4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1081367067
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_AllDamageTypeTakenRatio": {
+        "hash": -1247013092,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1470719743
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      "MDF_ResistanceDelta": {
+        "hash": -1120140253,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1364942148
+            ]
+          }
+        },
+        "value": "0.4",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1247013092
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/0/TaskList/0",
+        "task": "StackProperty",
+        "property": "QuantumResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/1/TaskList/0",
+        "task": "StackProperty",
+        "property": "FireResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/2/TaskList/0",
+        "task": "StackProperty",
+        "property": "ImaginaryResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/3/TaskList/0",
+        "task": "StackProperty",
+        "property": "PhysicalResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-QuantumResistanceDelta": {
+    "binding": "5013040:5013040:501304005",
+    "skillNameHash": "14415283637113668854",
+    "templateId": "5013040",
+    "monsterId": "5013040",
+    "skillId": "501304005",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W5_Ranger_00_Config.json",
+    "ability": "Monster_W5_Ranger_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+    "pointer": "/AbilityList/10/OnStart/6",
+    "flags": "[]",
+    "modifier": "MMonster_W5_Ranger_00_Debuff",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "0.3",
+      "0.4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W5_Ranger_00_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1081367067
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_AllDamageTypeTakenRatio": {
+        "hash": -1247013092,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1470719743
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      "MDF_ResistanceDelta": {
+        "hash": -1120140253,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1364942148
+            ]
+          }
+        },
+        "value": "0.4",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1247013092
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/0/TaskList/0",
+        "task": "StackProperty",
+        "property": "QuantumResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/1/TaskList/0",
+        "task": "StackProperty",
+        "property": "FireResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/2/TaskList/0",
+        "task": "StackProperty",
+        "property": "ImaginaryResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W5_Ranger_00_Debuff/_CallbackList/0/CallbackConfig/1/CaseTaskList/3/TaskList/0",
+        "task": "StackProperty",
+        "property": "PhysicalResistanceDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              -1120140253
+            ]
+          }
+        },
+        "value": "-0.4",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-RallyHP": {
+    "binding": "4034010:4034010:403401008",
+    "skillNameHash": "4547698231020840419",
+    "templateId": "4034010",
+    "monsterId": "4034010",
+    "skillId": "403401008",
+    "trigger": "PassiveSkill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_FireProwler_00_Config.json",
+    "ability": "Monster_W4_FireProwler_00_PassiveSkill01",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_FireProwler_00_Ability.json",
+    "pointer": "/AbilityList/2/OnStart/10/SuccessTaskList/0",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "MMonster_W4_FireProwler_00_ChangePhaseController",
+    "scope": "ability-local",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "0",
+      "16"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_FireProwler_00_Ability.json",
+      "pointer": "/AbilityList/2/Modifiers/MMonster_W4_FireProwler_00_ChangePhaseController"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnLimboWaitHeal",
+        "pointer": "/AbilityList/2/Modifiers/MMonster_W4_FireProwler_00_ChangePhaseController/_CallbackList/0/CallbackConfig/3/SuccessTaskList/0/SuccessTaskList/2",
+        "task": "StackProperty",
+        "property": "RallyHP",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "0"
+          }
+        },
+        "value": "0",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-SpeedAddedRatio": {
+    "binding": "2011020:2011020:201102001",
+    "skillNameHash": "17889355670942228526",
+    "templateId": "2011020",
+    "monsterId": "2011020",
+    "skillId": "201102001",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Mecha01_01_Config.json",
+    "ability": "Monster_W2_Mecha01_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Mecha01_01_Ability.json",
+    "pointer": "/AbilityList/2/OnStart/3",
+    "flags": "[]",
+    "modifier": "Monster_Common_SpeedRatioDown",
+    "scope": "public-candidate",
+    "statusIds": [
+      "230020304"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "2",
+      "1",
+      "0.25",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Monster.json",
+      "pointer": "/ModifierMap/Monster_Common_SpeedRatioDown"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -330842719
+          ]
+        }
+      },
+      "value": "1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1556150526
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -671368207
+            ]
+          }
+        },
+        "value": "0.25",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/ModifierMap/Monster_Common_SpeedRatioDown/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "SpeedAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "-0.25",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-SpeedDelta": {
+    "binding": "1002020:1002020:100202002",
+    "skillNameHash": "13587309792280195717",
+    "templateId": "1002020",
+    "monsterId": "1002020",
+    "skillId": "100202002",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_Soldier01_03_Config.json",
+    "ability": "Monster_W1_Soldier01_03_Skill02_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_03_Ability.json",
+    "pointer": "/AbilityList/3/OnStart/3",
+    "flags": "[]",
+    "modifier": "Monster_W1_Soldier01_03_Buff",
+    "scope": "resource-global",
+    "statusIds": [
+      "210020201"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "0.3",
+      "0",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_03_Ability.json",
+      "pointer": "/GlobalModifiers/Monster_W1_Soldier01_03_Buff"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1019408300
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "Modifier_AttackAddedRatio": {
+        "hash": -1019771351,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1879486738
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      "Modifier_SpeedDelta": {
+        "hash": -1101896269,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              226408569
+            ]
+          }
+        },
+        "value": "0",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Soldier01_03_Buff/_CallbackList/0/CallbackConfig/1",
+        "task": "StackProperty",
+        "property": "AttackAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1019771351
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      },
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Soldier01_03_Buff/_CallbackList/0/CallbackConfig/2",
+        "task": "StackProperty",
+        "property": "SpeedDelta",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1101896269
+            ]
+          }
+        },
+        "value": "0",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-SpeedOverride": {
+    "binding": "4015020:4015020:401502005",
+    "skillNameHash": "9780010638381926714",
+    "templateId": "4015020",
+    "monsterId": "4015020",
+    "skillId": "401502005",
+    "trigger": "SkillP06",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_DawnsEye_01_Config.json",
+    "ability": "Monster_W4_DawnsEye_01_PassiveSkillInitiate",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_DawnsEye_01_Ability.json",
+    "pointer": "/AbilityList/0/OnStart/10/OnBattleEventCreate/0",
+    "flags": "[\"callback:OnBattleEventCreate\"]",
+    "modifier": "MMonster_W4_DawnsEye_01_BESpeed",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "ParamEntity",
+    "params": [
+      "1",
+      "1",
+      "120",
+      "1.4",
+      "1.4"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_DawnsEye_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_DawnsEye_01_BESpeed"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_Speed": {
+        "hash": -454960781,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              671718333
+            ]
+          }
+        },
+        "value": "130",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W4_DawnsEye_01_BESpeed/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "SpeedOverride",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -454960781
+            ]
+          }
+        },
+        "value": "130",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-StanceBreakAddedRatio": {
+    "binding": "3003015:3003015:300301504",
+    "skillNameHash": "8500229206200199583",
+    "templateId": "3003015",
+    "monsterId": "3003015",
+    "skillId": "300301504",
+    "trigger": "Skill09",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Dinosaur_02_Config_IF.json",
+    "ability": "Monster_W3_Dinosaur_02_IF_Skill09_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Theater_00_Ability_IF.json",
+    "pointer": "/AbilityList/18/OnStart/7/SuccessTaskList/0",
+    "flags": "[\"shared-entry\",\"conditional\"]",
+    "modifier": "MMonster_W3_Dinosaur_02_IF_StanceBreakRatioUp",
+    "scope": "resource-global",
+    "statusIds": [
+      "230040215"
+    ],
+    "target": "AllLightTeam",
+    "params": [
+      "3",
+      "0.1",
+      "3",
+      "0.5"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W3_Theater_00_Ability_IF.json",
+      "pointer": "/GlobalModifiers/MMonster_W3_Dinosaur_02_IF_StanceBreakRatioUp"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            2042601863
+          ]
+        }
+      },
+      "resolved": {
+        "value": "3",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              82935006
+            ]
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MMonster_W3_Dinosaur_02_IF_StanceBreakRatioUp/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "StanceBreakAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-StanceBreakResistance": {
+    "binding": "1013012:1013012:101301207",
+    "templateId": "1013012",
+    "monsterId": "1013012",
+    "skillId": "101301207",
+    "trigger": "PassiveSkillInitiate",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_Mecha03_00_Config_RL.json",
+    "ability": "WMonster_W1_Mecha_02_RL_Passive_AIControlAndHPLock",
+    "visibility": "",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_Mecha03_00_Ability_RL.json",
+    "pointer": "/GlobalModifiers/Monster_W1_Mecha03_00_RL_PhaseController/_CallbackList/0/CallbackConfig/0/SuccessTaskList/0/TaskList/0/SuccessTaskList/0/FailedTaskList/0/SuccessTaskList/6/SuccessTaskList/1/SuccessTaskList/1",
+    "flags": "[\"modifier-callback\",\"callback\",\"conditional\",\"retarget-context\"]",
+    "modifier": "Monster_W1_Mecha03_00_RL_Enhance_Dormancy",
+    "scope": "resource-global",
+    "statusIds": [
+      "210130123"
+    ],
+    "target": "ModifierOwnerEntity",
+    "params": [],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_Mecha03_00_Ability_RL.json",
+      "pointer": "/GlobalModifiers/Monster_W1_Mecha03_00_RL_Enhance_Dormancy"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -358292033
+          ]
+        }
+      },
+      "resolved": {
+        "reason": "separate-call-environment"
+      },
+      "default": 2,
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Mecha03_00_RL_Enhance_Dormancy/_CallbackList/4/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "StanceBreakResistance",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": false,
+          "FixedValue": {
+            "Value": "1"
+          }
+        },
+        "value": "1",
+        "dynamicReads": 0
+      }
+    ]
+  },
+  "B-property-StanceBreakTakenRatio": {
+    "binding": "2005010:2005010:200501004",
+    "skillNameHash": "2597720399843579986",
+    "templateId": "2005010",
+    "monsterId": "2005010",
+    "skillId": "200501004",
+    "trigger": "Skill07",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Feixiao_00_Config_Main.json",
+    "ability": "Monster_W2_Feixiao_00_Skill07_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Feixiao_00_Ability.json",
+    "pointer": "/AbilityList/16/OnStart/26/TaskList/0",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "Monster_W2_Feixiao_00_UltraConnect",
+    "scope": "resource-global",
+    "statusIds": [
+      "220350102"
+    ],
+    "target": "ParamEntity",
+    "params": [
+      "1.75"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W2_Feixiao_00_Ability.json",
+      "pointer": "/GlobalModifiers/Monster_W2_Feixiao_00_UltraConnect"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_StanceBreakTakenRatio": {
+        "hash": 1277100885,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -936994927
+            ]
+          }
+        },
+        "value": "2",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W2_Feixiao_00_UltraConnect/_CallbackList/2/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "StanceBreakTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1277100885
+            ]
+          }
+        },
+        "value": "2",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-property-StatusResistanceBase": {
+    "binding": "3001010:3001010:300101001",
+    "skillNameHash": "564711548405723313",
+    "templateId": "3001010",
+    "monsterId": "3001010",
+    "skillId": "300101001",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Mecha01_02_Config.json",
+    "ability": "Monster_W2_Mecha01_02_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Mecha01_02_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/4",
+    "flags": "[]",
+    "modifier": "MCommon_StatusResistanceDown",
+    "scope": "public-candidate",
+    "statusIds": [],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "2.5",
+      "0.2",
+      "1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Property.json",
+      "pointer": "/ModifierMap/MCommon_StatusResistanceDown"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": false,
+        "FixedValue": {
+          "Value": "1"
+        }
+      },
+      "value": "1",
+      "dynamicReads": 0
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1476159857
+          ]
+        }
+      },
+      "resolved": {
+        "value": "1",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              869321762
+            ]
+          }
+        },
+        "value": "0.2",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/ModifierMap/MCommon_StatusResistanceDown/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "StatusResistanceBase",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "-0.2",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-skill-100204001-Monster_W1_Soldier01_00_DefenceRatioDown": {
+    "binding": "1002040:100204001:100204001",
+    "skillNameHash": "3518896888100293040",
+    "templateId": "1002040",
+    "monsterId": "100204001",
+    "skillId": "100204001",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W1_Soldier01_00_Config.json",
+    "ability": "Monster_W1_CWSoldier_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_00_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/4",
+    "flags": "[]",
+    "modifier": "Monster_W1_Soldier01_00_DefenceRatioDown",
+    "scope": "resource-global",
+    "statusIds": [
+      "210010101"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "3",
+      "0.5",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W1_Soldier01_00_Ability.json",
+      "pointer": "/GlobalModifiers/Monster_W1_Soldier01_00_DefenceRatioDown"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": false,
+        "FixedValue": {
+          "Value": "1"
+        }
+      },
+      "value": "1",
+      "dynamicReads": 0
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -436537167
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "default": 1,
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              494842016
+            ]
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/Monster_W1_Soldier01_00_DefenceRatioDown/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "DefenceAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "-0.5",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-skill-200401004-MCommon_MindControl": {
+    "binding": "2004010:200401001:200401004",
+    "skillNameHash": "12812819497449555672",
+    "templateId": "2004010",
+    "monsterId": "200401001",
+    "skillId": "200401004",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Kafka_00_Config.json",
+    "ability": "Monster_W2_Kafka_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Kafka_00_Ability.json",
+    "pointer": "/AbilityList/11/OnStart/13",
+    "flags": "[]",
+    "modifier": "MCommon_MindControl",
+    "scope": "public-candidate",
+    "statusIds": [],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "2",
+      "2",
+      "1.5",
+      "0.5",
+      "1.2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MCommon_MindControl"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1260024276
+          ]
+        }
+      },
+      "value": "1.2",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAAAAIR",
+          "FixedValues": [
+            {
+              "Value": "1"
+            }
+          ],
+          "DynamicHashes": [
+            55159024
+          ]
+        }
+      },
+      "resolved": {
+        "value": "3",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_MindControlDamagePercentage": {
+        "hash": -1036062872,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              388865030
+            ]
+          }
+        },
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "MDF_MaxDamageRatio": {
+        "hash": 1343577966,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -2069865456
+            ]
+          }
+        },
+        "value": "1.5",
+        "dynamicReads": 1
+      },
+      "MDF_MinDamageRatio": {
+        "hash": -1223166992,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1690010071
+            ]
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-200401004-MCommon_MindControl_Damage": {
+    "binding": "2004010:200401001:200401004",
+    "skillNameHash": "12812819497449555672",
+    "templateId": "2004010",
+    "monsterId": "200401001",
+    "skillId": "200401004",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Kafka_00_Config.json",
+    "ability": "Monster_W2_Kafka_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+    "pointer": "/ModifierMap/MCommon_MindControl/_CallbackList/4/CallbackConfig/2",
+    "flags": "[\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "MCommon_MindControl_Damage",
+    "scope": "resource-modifier-map",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "2",
+      "2",
+      "1.5",
+      "0.5",
+      "1.2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MCommon_MindControl_Damage"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_MindControlDamagePercentage": {
+        "hash": -1036062872,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1036062872
+            ]
+          }
+        },
+        "reason": "separate-call-environment"
+      },
+      "MDF_MaxDamageRatio": {
+        "hash": 1343577966,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1343577966
+            ]
+          }
+        },
+        "reason": "separate-call-environment"
+      },
+      "MDF_MinDamageRatio": {
+        "hash": -1223166992,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1223166992
+            ]
+          }
+        },
+        "reason": "separate-call-environment"
+      }
+    },
+    "effects": []
+  },
+  "B-skill-200401004-MCommon_MindControl_LockHP": {
+    "binding": "2004010:200401001:200401004",
+    "skillNameHash": "12812819497449555672",
+    "templateId": "2004010",
+    "monsterId": "200401001",
+    "skillId": "200401004",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Kafka_00_Config.json",
+    "ability": "Monster_W2_Kafka_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+    "pointer": "/ModifierMap/MCommon_MindControl/_CallbackList/2/CallbackConfig/0/FailedTaskList/0/TaskList/4",
+    "flags": "[\"modifier-callback\",\"callback\",\"conditional\",\"retarget-context\"]",
+    "modifier": "MCommon_MindControl_LockHP",
+    "scope": "resource-modifier-map",
+    "statusIds": [],
+    "target": "ModifierOwnerEntity",
+    "params": [
+      "2",
+      "2",
+      "1.5",
+      "0.5",
+      "1.2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MCommon_MindControl_LockHP"
+    },
+    "life": {
+      "default": 1,
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-200401004-MCommon_MindControl_Target": {
+    "binding": "2004010:200401001:200401004",
+    "skillNameHash": "12812819497449555672",
+    "templateId": "2004010",
+    "monsterId": "200401001",
+    "skillId": "200401004",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Kafka_00_Config.json",
+    "ability": "Monster_W2_Kafka_00_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+    "pointer": "/ModifierMap/MCommon_MindControl/_CallbackList/2/CallbackConfig/0/FailedTaskList/0/TaskList/3",
+    "flags": "[\"modifier-callback\",\"callback\",\"conditional\",\"retarget-context\"]",
+    "modifier": "MCommon_MindControl_Target",
+    "scope": "resource-modifier-map",
+    "statusIds": [],
+    "target": "ParamEntity",
+    "params": [
+      "2",
+      "2",
+      "1.5",
+      "0.5",
+      "1.2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MCommon_MindControl_Target"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-201201001-MCommon_DefenceRatioDown": {
+    "binding": "2012010:201201001:201201001",
+    "skillNameHash": "13451059185314329911",
+    "templateId": "2012010",
+    "monsterId": "201201001",
+    "skillId": "201201001",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W2_Mecha02_00_Config.json",
+    "ability": "Monster_W2_Mecha02_00_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W2_Mecha02_00_Ability.json",
+    "pointer": "/AbilityList/3/OnStart/6/SuccessTaskList/0/TaskList/0",
+    "flags": "[\"conditional\",\"retarget-context\"]",
+    "modifier": "MCommon_DefenceRatioDown",
+    "scope": "public-candidate",
+    "statusIds": [],
+    "target": "ParamEntity",
+    "params": [
+      "1.5",
+      "0.8",
+      "0.3",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Property.json",
+      "pointer": "/ModifierMap/MCommon_DefenceRatioDown"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1606680698
+          ]
+        }
+      },
+      "value": "0.8",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -976308245
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              567312078
+            ]
+          }
+        },
+        "value": "0.3",
+        "dynamicReads": 1
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/ModifierMap/MCommon_DefenceRatioDown/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "DefenceAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AAABAAMR",
+            "FixedValues": [
+              {
+                "Value": "0"
+              }
+            ],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "value": "-0.3",
+        "dynamicReads": 1
+      }
+    ]
+  },
+  "B-skill-300301301-MModifier_Monster_W3_Dinosaur_00_SpeedDownRatio": {
+    "binding": "3003013:300301301:300301301",
+    "skillNameHash": "4344133917946124147",
+    "templateId": "3003013",
+    "monsterId": "300301301",
+    "skillId": "300301301",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Dinosaur_02_Config.json",
+    "ability": "Monster_W3_Dinosaur_02_Skill02_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Dinosaur_02_Ability.json",
+    "pointer": "/AbilityList/3/OnStart/8",
+    "flags": "[]",
+    "modifier": "MModifier_Monster_W3_Dinosaur_00_SpeedDownRatio",
+    "scope": "outside-local-and-public",
+    "statusIds": [
+      "230030101"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "2.6",
+      "2",
+      "0.8"
+    ],
+    "override": [],
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            892515203
+          ]
+        }
+      },
+      "value": "0.5",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            150600696
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_PropertyValue": {
+        "hash": 2128130574,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              45163181
+            ]
+          }
+        },
+        "value": "0.2",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-300301301-MMonster_W3_Dinosaur_02_Burn": {
+    "binding": "3003013:300301301:300301301",
+    "skillNameHash": "4344133917946124147",
+    "templateId": "3003013",
+    "monsterId": "300301301",
+    "skillId": "300301301",
+    "trigger": "Skill02",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Dinosaur_02_Config.json",
+    "ability": "Monster_W3_Dinosaur_02_Skill02_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Dinosaur_02_Ability.json",
+    "pointer": "/AbilityList/3/OnStart/6",
+    "flags": "[]",
+    "modifier": "MMonster_W3_Dinosaur_02_Burn",
+    "scope": "resource-global",
+    "statusIds": [
+      "230030131"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "2.6",
+      "2",
+      "0.8"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W3_Dinosaur_02_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W3_Dinosaur_02_Burn"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1198760666
+          ]
+        }
+      },
+      "value": "0.8",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            1584604663
+          ]
+        }
+      },
+      "resolved": {
+        "value": "3",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "maxLayer": 1,
+    "arguments": {
+      "Modifier_Burn_DamagePercentage": {
+        "hash": 1614570279,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1191569952
+            ]
+          }
+        },
+        "value": "0.5",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-300305101-MMonster_W3_Figure_01_Electric": {
+    "binding": "3003051:300305101:300305101",
+    "skillNameHash": "6164740392137418838",
+    "templateId": "3003051",
+    "monsterId": "300305101",
+    "skillId": "300305101",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Figure_01_Config.json",
+    "ability": "Monster_W3_Figure_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/6/TaskList/1",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W3_Figure_01_Electric",
+    "scope": "resource-global",
+    "statusIds": [
+      "230030502"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "1",
+      "2",
+      "0.9",
+      "3",
+      "3"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W3_Figure_01_Electric"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -118579173
+          ]
+        }
+      },
+      "value": "1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            926182785
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "maxLayer": 1,
+    "arguments": {
+      "Modifier_Electric_DamagePercentage": {
+        "hash": 672218355,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1529009436
+            ]
+          }
+        },
+        "value": "0.9",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-300305101-MMonster_W3_Figure_01_Poison": {
+    "binding": "3003051:300305101:300305101",
+    "skillNameHash": "6164740392137418838",
+    "templateId": "3003051",
+    "monsterId": "300305101",
+    "skillId": "300305101",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Figure_01_Config.json",
+    "ability": "Monster_W3_Figure_01_Skill01_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+    "pointer": "/AbilityList/1/OnStart/6/TaskList/0",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W3_Figure_01_Poison",
+    "scope": "resource-global",
+    "statusIds": [
+      "230030501"
+    ],
+    "target": "AbilityTargetEntity",
+    "params": [
+      "1",
+      "2",
+      "0.9",
+      "3",
+      "3"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W3_Figure_01_Poison"
+    },
+    "chance": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -118579173
+          ]
+        }
+      },
+      "value": "1",
+      "dynamicReads": 1
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            926182785
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "ModifierPhase1End"
+    },
+    "stack": "ReplaceByCaster",
+    "maxLayer": 5,
+    "arguments": {
+      "Modifier_Poison_DamagePercentage": {
+        "hash": -1839609616,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1529009436
+            ]
+          }
+        },
+        "value": "0.9",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-300305105-MCommon_SkillTarget": {
+    "binding": "3003051:300305101:300305105",
+    "skillNameHash": "11057008507049408829",
+    "templateId": "3003051",
+    "monsterId": "300305101",
+    "skillId": "300305105",
+    "trigger": "Skill05",
+    "character": "Config/ConfigCharacter/Monster/Monster_W3_Figure_01_Config.json",
+    "ability": "Monster_W3_Figure_01_Skill05_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W3_Figure_01_Ability.json",
+    "pointer": "/AbilityList/7/OnStart/4/TaskList/4",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "MCommon_SkillTarget",
+    "scope": "public-candidate",
+    "statusIds": [],
+    "target": "ParamEntity",
+    "params": [
+      "1"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/MCommon_SkillTarget"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Multiple",
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-401301004-MModifier_Monster_W4_Claymore_00_Skill03_Summon": {
+    "binding": "4013010:401301001:401301004",
+    "skillNameHash": "6397265640320368331",
+    "templateId": "4013010",
+    "monsterId": "401301001",
+    "skillId": "401301004",
+    "trigger": "Skill04",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Claymore_00_Config.json",
+    "ability": "Monster_W4_Claymore_00_Skill04_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Claymore_00_Ability.json",
+    "pointer": "/AbilityList/8/OnStart/4/TaskList/16",
+    "flags": "[\"retarget-context\"]",
+    "modifier": "MModifier_Monster_W4_Claymore_00_Skill03_Summon",
+    "scope": "ability-local",
+    "statusIds": [],
+    "target": "ParamEntityList",
+    "params": [
+      "12",
+      "1.2",
+      "4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Claymore_00_Ability.json",
+      "pointer": "/AbilityList/8/Modifiers/MModifier_Monster_W4_Claymore_00_Skill03_Summon"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-401301004-MModifier_Monster_W4_Claymore_00_Skill04_DamageTakenUp": {
+    "binding": "4013010:401301001:401301004",
+    "skillNameHash": "6397265640320368331",
+    "templateId": "4013010",
+    "monsterId": "401301001",
+    "skillId": "401301004",
+    "trigger": "Skill04",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Claymore_00_Config.json",
+    "ability": "Monster_W4_Claymore_00_Skill04_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Claymore_00_Ability.json",
+    "pointer": "/AbilityList/8/OnStart/12",
+    "flags": "[\"retarget-context\"]",
+    "modifier": "MModifier_Monster_W4_Claymore_00_Skill04_DamageTakenUp",
+    "scope": "resource-global",
+    "statusIds": [
+      "240130103"
+    ],
+    "target": "AllEnemy",
+    "params": [
+      "12",
+      "1.2",
+      "4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Claymore_00_Ability.json",
+      "pointer": "/GlobalModifiers/MModifier_Monster_W4_Claymore_00_Skill04_DamageTakenUp"
+    },
+    "life": {
+      "raw": {
+        "IsDynamic": true,
+        "PostfixExpr": {
+          "OpCodes": "AQAR",
+          "FixedValues": [],
+          "DynamicHashes": [
+            -1618483104
+          ]
+        }
+      },
+      "resolved": {
+        "value": "2",
+        "dynamicReads": 1
+      },
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {
+      "MDF_DamageTakenUpRatio": {
+        "hash": -955752910,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQABAQUR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -570835548,
+              -955752910
+            ]
+          }
+        },
+        "reason": "unbound-config-hash"
+      }
+    },
+    "effects": [
+      {
+        "callback": "OnStack",
+        "pointer": "/GlobalModifiers/MModifier_Monster_W4_Claymore_00_Skill04_DamageTakenUp/_CallbackList/0/CallbackConfig/0",
+        "task": "StackProperty",
+        "property": "AllDamageTypeTakenRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2016212472
+            ]
+          }
+        },
+        "reason": "unbound-hash",
+        "hash": 2016212472
+      }
+    ]
+  },
+  "B-skill-401301004-OneMore": {
+    "binding": "4013010:401301001:401301004",
+    "skillNameHash": "6397265640320368331",
+    "templateId": "4013010",
+    "monsterId": "401301001",
+    "skillId": "401301004",
+    "trigger": "Skill04",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Claymore_00_Config.json",
+    "ability": "Monster_W4_Claymore_00_Skill04_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+    "pointer": "/ModifierMap/OneMorePerTurn/_CallbackList/2/CallbackConfig/0",
+    "flags": "[\"retarget-context\",\"modifier-callback\",\"callback\"]",
+    "modifier": "OneMore",
+    "scope": "resource-modifier-map",
+    "statusIds": [],
+    "target": "ModifierOwnerEntity",
+    "params": [
+      "12",
+      "1.2",
+      "4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/OneMore"
+    },
+    "life": {
+      "default": 1,
+      "clock": "ActionPhaseEnd"
+    },
+    "stack": "Merge",
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-401301004-OneMorePerTurn": {
+    "binding": "4013010:401301001:401301004",
+    "skillNameHash": "6397265640320368331",
+    "templateId": "4013010",
+    "monsterId": "401301001",
+    "skillId": "401301004",
+    "trigger": "Skill04",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Claymore_00_Config.json",
+    "ability": "Monster_W4_Claymore_00_Skill04_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Claymore_00_Ability.json",
+    "pointer": "/AbilityList/8/OnStart/18",
+    "flags": "[\"retarget-context\"]",
+    "modifier": "OneMorePerTurn",
+    "scope": "public-candidate",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "12",
+      "1.2",
+      "4",
+      "2"
+    ],
+    "override": [],
+    "definition": {
+      "file": "Config/ConfigGlobalModifier/GlobalModifier_Common_Specific.json",
+      "pointer": "/ModifierMap/OneMorePerTurn"
+    },
+    "life": {
+      "clock": "ModifierPhase1End"
+    },
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-401401210-MMonster_Heaven_StoneShield": {
+    "binding": "4014012:401401201:401401210",
+    "skillNameHash": "3405111404271868385",
+    "templateId": "4014012",
+    "monsterId": "401401201",
+    "skillId": "401401210",
+    "trigger": "Skill06",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Nikadory_00_Config_WithHearse.json",
+    "ability": "Monster_W4_Nikadory_00_Skill06_Phase02",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Nikadory_00_Ability.json",
+    "pointer": "/AbilityList/13/OnStart/22/SuccessTaskList/0",
+    "flags": "[\"retarget-context\",\"conditional\"]",
+    "modifier": "MMonster_Heaven_StoneShield",
+    "scope": "outside-local-and-public",
+    "statusIds": [
+      "240130102"
+    ],
+    "target": "Caster",
+    "params": [
+      "14"
+    ],
+    "override": [],
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {
+      "MDF_DamageResistance": {
+        "hash": -1070223720,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -708686411
+            ]
+          }
+        },
+        "value": "0.1",
+        "dynamicReads": 1
+      },
+      "MDF_CrackedEffect": {
+        "hash": 1821784870,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -1401003404
+            ]
+          }
+        },
+        "value": "0.1",
+        "dynamicReads": 1
+      },
+      "MDF_CrackedDamage": {
+        "hash": -1652797158,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              -908659507
+            ]
+          }
+        },
+        "value": "0.1",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-406401201-MMonster_W4_Serpent_01_Charge01": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/AbilityList/5/OnStart/2",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W4_Serpent_01_Charge01",
+    "scope": "resource-global",
+    "statusIds": [
+      "240640103"
+    ],
+    "target": "Caster",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {},
+    "effects": [
+      {
+        "callback": "OnCreate",
+        "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01/_CallbackList/0/CallbackConfig/1",
+        "task": "StackProperty",
+        "property": "SpeedAddedRatio",
+        "receiver": "ModifierOwnerEntity",
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              2128130574
+            ]
+          }
+        },
+        "reason": "no-unique-static-argument",
+        "hash": 2128130574
+      }
+    ]
+  },
+  "B-skill-406401201-MMonster_W4_Serpent_01_Charge01_Target": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01/_CallbackList/3/CallbackConfig/1/SuccessTaskList/1/TaskList/0",
+    "flags": "[\"conditional\",\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "MMonster_W4_Serpent_01_Charge01_Target",
+    "scope": "resource-global",
+    "statusIds": [
+      "240640104"
+    ],
+    "target": "ParamEntity",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-406401201-MMonster_W4_Serpent_01_Charge01_Target_Change": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target/_CallbackList/1/CallbackConfig/0/SuccessTaskList/0",
+    "flags": "[\"conditional\",\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "MMonster_W4_Serpent_01_Charge01_Target_Change",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target_Change"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "arguments": {},
+    "effects": []
+  },
+  "B-skill-406401201-MMonster_W4_Serpent_01_Passive_StanceDamage": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/AbilityList/5/OnStart/6",
+    "flags": "[\"conditional\"]",
+    "modifier": "MMonster_W4_Serpent_01_Passive_StanceDamage",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "Caster",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Passive_StanceDamage"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Multiple",
+    "arguments": {
+      "MDF_StanceDamage": {
+        "hash": 685279909,
+        "raw": {
+          "IsDynamic": true,
+          "PostfixExpr": {
+            "OpCodes": "AQAR",
+            "FixedValues": [],
+            "DynamicHashes": [
+              1215724758
+            ]
+          }
+        },
+        "value": "180",
+        "dynamicReads": 1
+      }
+    },
+    "effects": []
+  },
+  "B-skill-406401201-W4_Serpent_01_BattleScore1": {
+    "binding": "4064012:406401201:406401201",
+    "skillNameHash": "8124097619902095228",
+    "templateId": "4064012",
+    "monsterId": "406401201",
+    "skillId": "406401201",
+    "trigger": "Skill01",
+    "character": "Config/ConfigCharacter/Monster/Monster_W4_Serpent_01_Config_IF.json",
+    "ability": "Monster_W4_Serpent_01_Skill01_Phase03",
+    "visibility": "page",
+    "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+    "pointer": "/GlobalModifiers/MMonster_W4_Serpent_01_Charge01_Target/_CallbackList/0/CallbackConfig/0",
+    "flags": "[\"conditional\",\"modifier-callback\",\"callback\",\"retarget-context\"]",
+    "modifier": "W4_Serpent_01_BattleScore1",
+    "scope": "resource-global",
+    "statusIds": [],
+    "target": "LevelEntity",
+    "params": [
+      "3.6",
+      "180",
+      "0"
+    ],
+    "override": [
+      {
+        "BOKJJKFCFME": 406401201,
+        "NFNILIEFKHJ": {
+          "Value": "-1"
+        },
+        "ANLGHKHLFDE": {
+          "Value": "-1"
+        },
+        "PBLPLDJKPEI": [
+          {
+            "Value": "3.6"
+          }
+        ]
+      }
+    ],
+    "definition": {
+      "file": "Config/ConfigAbility/Monster/Monster_W4_Serpent_01_Ability.json",
+      "pointer": "/GlobalModifiers/W4_Serpent_01_BattleScore1"
+    },
+    "life": {
+      "clock": "(unspecified)"
+    },
+    "stack": "Replace",
+    "maxLayer": 3,
+    "arguments": {},
+    "effects": []
+  }
+}

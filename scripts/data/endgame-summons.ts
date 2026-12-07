@@ -12,6 +12,7 @@ import type {
 } from '../../src/lib/domain/endgame.js';
 import { decimalEquals } from './decimal.js';
 import { effectiveSkillParams, resolveSkillValue } from './enemy-skill-params.js';
+import { decodePostfix } from './static-postfix.js';
 import { createEndgameConfigLoader } from './endgame-config.js';
 
 type Raw = Record<string, any>;
@@ -141,14 +142,11 @@ function taskKind(node: Raw | undefined | null) {
 }
 
 function directHash(value: Raw | undefined) {
-  const expr = value?.PostfixExpr;
-  if (
-    value?.IsDynamic === true &&
-    expr?.OpCodes === 'AQAR' &&
-    expr.DynamicHashes?.length === 1 &&
-    !expr.FixedValues?.length
-  )
-    return String(expr.DynamicHashes[0]);
+  if (value?.IsDynamic !== true) return undefined;
+  const decoded = decodePostfix(value.PostfixExpr);
+  if ('reason' in decoded || decoded.instructions.length !== 1) return undefined;
+  const [operand] = decoded.instructions;
+  return operand.kind === 'read' ? String(operand.hash) : undefined;
 }
 
 function creationEffects(create: unknown) {
@@ -200,13 +198,11 @@ function id(value: unknown): number | undefined {
 
 function constant(value: any) {
   if (value?.IsDynamic === false) return id(unwrap(value.FixedValue));
-  const expression = value?.PostfixExpr;
-  if (
-    expression?.OpCodes === 'AAAR' &&
-    expression.DynamicHashes?.length === 0 &&
-    expression.FixedValues?.length === 1
-  )
-    return id(unwrap(expression.FixedValues[0]));
+  const decoded = decodePostfix(value?.PostfixExpr);
+  if ('instructions' in decoded && decoded.instructions.length === 1) {
+    const [operand] = decoded.instructions;
+    if (operand.kind === 'fixed') return id(operand.value);
+  }
   return id(unwrap(value));
 }
 
@@ -358,7 +354,8 @@ export function createSummonTaskResolver(
 
     function readValue(value: Raw, floats: Raw, level: LevelValues, allowCustom = true) {
       const fixed =
-        constant(value) ?? (allowCustom ? id(resolveSkillValue(value, params, floats)) : undefined);
+        constant(value) ??
+        (allowCustom ? id(resolveSkillValue(value, params, floats, 'legacy-skill')) : undefined);
       if (fixed !== undefined) return fixed;
       const hash = directHash(value);
       if (!hash) return undefined;

@@ -1,5 +1,7 @@
 import type { DecimalString } from '../../src/lib/domain/endgame.js';
+import { decimalParts as parts } from '../../src/lib/domain/decimal.js';
 export {
+  decimalEquals,
   divideDecimalByIntegerExact,
   INTERNAL_STANCE_PER_TOUGHNESS,
   internalStanceToToughness
@@ -24,16 +26,6 @@ export function decimalOf(value: unknown, context: string): DecimalString {
 interface DecimalParts {
   coefficient: bigint;
   scale: number;
-}
-
-function parts(value: DecimalString): DecimalParts {
-  const match = DECIMAL_PATTERN.exec(value)!;
-  const fraction = match[3] ?? '';
-  const sign = match[1] === '-' ? -1n : 1n;
-  return {
-    coefficient: sign * BigInt(`${match[2]}${fraction}`),
-    scale: fraction.length
-  };
 }
 
 function renderParts(value: DecimalParts): DecimalString {
@@ -97,16 +89,6 @@ export function compareDecimals(left: DecimalString, right: DecimalString): numb
 export function isWholeDecimal(value: DecimalString): boolean {
   const parsed = parts(value);
   return parsed.coefficient % 10n ** BigInt(parsed.scale) === 0n;
-}
-
-export function decimalEquals(left: DecimalString, right: DecimalString): boolean {
-  const a = parts(left);
-  const b = parts(right);
-  const scale = Math.max(a.scale, b.scale);
-  return (
-    a.coefficient * 10n ** BigInt(scale - a.scale) ===
-    b.coefficient * 10n ** BigInt(scale - b.scale)
-  );
 }
 
 /** Truncate a non-negative decimal to the integer used by PF leader HP pools. */

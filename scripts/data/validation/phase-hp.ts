@@ -106,7 +106,8 @@ export async function validatePhaseHpSemantics(
                       const value = resolveSkillValue(
                         source,
                         params,
-                        character.DynamicValues?.Floats ?? {}
+                        character.DynamicValues?.Floats ?? {},
+                        'legacy-skill'
                       );
                       expected.push({
                         phase,

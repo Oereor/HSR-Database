@@ -253,11 +253,24 @@ export function projectEnemySkillDescription(
   );
 }
 
+function projectStatusName(id: string | undefined, context: EnemyProjectionContext) {
+  const nameSource = id && context.statusNamesById?.get(id);
+  if (!id || !nameSource) return undefined;
+  return projectText(context.resolver, nameSource, source('enemy-status', id, 'StatusName'), '', {
+    requirement: 'required',
+    visibility: 'emitted',
+    fallbackUsed: true,
+    productRouteReachability: 'reachable'
+  });
+}
+
 function projectSkillDetail(
   detail: EnemySkillDetailDomain,
   context: EnemyProjectionContext
 ): EnemySkillDetail {
   return {
+    ...(detail.hitEnergy ? { hitEnergy: detail.hitEnergy } : {}),
+    ...(detail.energyChanges ? { energyChanges: detail.energyChanges } : {}),
     ...(detail.damage ? { damage: detail.damage } : {}),
     ...(detail.applications
       ? {
@@ -282,7 +295,26 @@ function projectSkillDetail(
           }))
         }
       : {}),
-    ...(detail.actionShifts ? { actionShifts: detail.actionShifts } : {})
+    ...(detail.actionShifts ? { actionShifts: detail.actionShifts } : {}),
+    ...(detail.healing ? { healing: detail.healing } : {}),
+    ...(detail.resources ? { resources: detail.resources } : {}),
+    ...(detail.bounce ? { bounce: detail.bounce } : {}),
+    ...(detail.statusEffects
+      ? {
+          statusEffects: detail.statusEffects.map((effect) => {
+            const name = projectStatusName(effect.statusId, context);
+            const conditionName =
+              effect.condition?.kind === 'has-status'
+                ? projectStatusName(effect.condition.statusId, context)
+                : undefined;
+            return {
+              ...effect,
+              ...(name ? { name } : {}),
+              ...(conditionName ? { conditionName } : {})
+            };
+          })
+        }
+      : {})
   };
 }
 

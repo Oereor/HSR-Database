@@ -1,4 +1,4 @@
-import type { TextHash } from './types.js';
+import type { EnemySkillDetail, EnemyStatusEffect, TextHash } from './types.js';
 import type { DecimalString } from './endgame.js';
 import type { CharacterDetailIconKey } from './character-detail-icons.js';
 import type { ElementType } from './elements.js';
@@ -265,20 +265,12 @@ export interface EnemySkillDomain {
   extraEffectIds: string[];
 }
 
-export type EnemySkillDamageTarget = import('./types.js').EnemySkillDamageTarget;
-
-export interface EnemySkillDetailDomain {
-  damage?: Array<{
-    target?: EnemySkillDamageTarget;
-    multipliers: DecimalString[];
-    scaling: 'attack';
-  }>;
-  applications?: Array<{
-    baseChance: DecimalString;
-    statusId?: string;
-    target?: EnemySkillDamageTarget;
-  }>;
-  actionShifts?: Array<{ kind: 'advance' | 'delay'; ratio: DecimalString }>;
+export interface EnemySkillDetailDomain extends Omit<
+  EnemySkillDetail,
+  'applications' | 'statusEffects'
+> {
+  applications?: Array<Omit<NonNullable<EnemySkillDetail['applications']>[number], 'name'>>;
+  statusEffects?: Array<Omit<EnemyStatusEffect, 'name' | 'conditionName'>>;
 }
 
 export interface EnemySkillBindingDomain {

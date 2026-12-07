@@ -1,4 +1,5 @@
 import { enemyDetailHref } from './enemy-view.js';
+import { formatExactDecimal } from './decimal.js';
 import type {
   DecimalString,
   EndgameEncounter,
@@ -13,6 +14,7 @@ import type {
   ResolvedMazeBuff
 } from './endgame';
 import type { ExtraEffect } from './types';
+export { formatExactDecimal } from './decimal.js';
 
 export const ENDGAME_MODES = ['moc', 'pf', 'as', 'aa'] as const satisfies readonly EndgameMode[];
 
@@ -357,16 +359,6 @@ export function formatRatioPercentage(value: number | string): string {
   const ratio = Number(value);
   if (!Number.isFinite(ratio)) throw new Error(`无效的比例数值：${value}`);
   return `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(ratio * 100)}%`;
-}
-
-export function formatExactDecimal(value: DecimalString): string {
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(value);
-  if (!match) throw new Error(`无效的正十进制字符串：${value}`);
-  const integer = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(
-    BigInt(match[1])
-  );
-  const fraction = (match[2] ?? '').replace(/0+$/, '');
-  return fraction ? `${integer}.${fraction}` : integer;
 }
 
 export const formatFullHp = formatRoundedDecimal;

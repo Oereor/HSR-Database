@@ -9,6 +9,10 @@ pnpm-lock.yaml
 src/lib/content/changelog/**/*.svx
 # Preserve manually maintained alias formatting; metadata validation checks its contents.
 data/search/character-player-aliases.json
+# Preserve generated historical audit evidence in its original form.
+docs/enemy-skill-details/hit-energy-investigation/field-statistics.json
+docs/enemy-skill-details/v4-numeric-facts-audit/statistics/baseline.json
+docs/enemy-skill-details/v4-numeric-facts-audit/statistics/modifier-witnesses.json
 
 /src/lib/paraglide/
 
