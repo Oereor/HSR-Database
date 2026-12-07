@@ -32,7 +32,7 @@ export default defineConfig({
       ? 'pnpm dev --host 127.0.0.1 --port 4174'
       : `${reuseBuild ? '' : 'pnpm build && '}pnpm preview --strictPort`,
     url: baseURL,
-    reuseExistingServer: true,
+    reuseExistingServer: localMock || (!reuseBuild && !process.env.CI),
     timeout: 180_000
   },
   projects: [

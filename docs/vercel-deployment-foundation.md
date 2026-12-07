@@ -102,7 +102,7 @@ pnpm test:e2e:smoke
 Remove-Item Env:PLAYWRIGHT_REUSE_BUILD
 ```
 
-先停止旧 preview，避免测试连接旧服务器；仅在浏览器测试环境已准备时执行。其他 E2E/组件测试按实际风险选择。
+复用构建时，Playwright 为本轮测试启动预览服务。若默认端口 15173 正在使用，可在运行命令前设置 `HSR_PREVIEW_PORT` 为可用的回环端口，Vite 与 Playwright 会共同使用该端口。浏览器须提前安装，其他 E2E 和组件测试按实际风险选择。
 
 `pnpm deploy:build:clean` 清理固定白名单后执行 deployment build，会重新准备上游与生成产物，不是日常检查。
 执行前停止同仓库 dev/preview，确认代理与所选 profile；它使用与 `deploy:build` 相同的环境选择。
