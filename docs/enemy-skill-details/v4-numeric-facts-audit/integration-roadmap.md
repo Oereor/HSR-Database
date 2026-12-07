@@ -1,5 +1,7 @@
 # 数值事实实施路线
 
+本文保留实施前的推进顺序与验收设想。V4 各阶段已完成，现行行为和收尾结果见 [架构规范](../../architecture/localization-and-data-generation.md#enemy-skill-numeric-facts)与 [V4 最终报告](final-review.md)。
+
 | 阶段 | 最小可交付范围 | 依赖与预期覆盖 |
 | --- | --- | --- |
 | 0 | 检查伤害缩放，修正明确错标。先从厨房事故两例回归 | 已确认两例，44 个页面绑定符合复查条件。对 `ByMaxHP` 按字段确认基数与持有者后才发布对应倍率 |

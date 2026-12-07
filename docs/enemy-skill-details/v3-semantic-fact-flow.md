@@ -1,5 +1,7 @@
 # 敌方技能详情 V3 语义信息流
 
+本文记录 V3 当期的展示规则和验证。V4 已完成，现行规则包括状态条件、完整周期公式、资源事实，以及取消数值区人工点号。 [现行架构](../architecture/localization-and-data-generation.md#enemy-skill-numeric-facts)
+
 审计基线为 `a29d984`，使用 Manifest schema 80 和锁定的 TurnBasedGameData 4.7.0（`957e082a2612`）。分别读取简中及英文的 `src/lib/generated/views/<locale>/details/enemies/*.json`，遍历各 Monster 在 `skillPhases` 中出现的技能，按模板、Monster 和技能去重。按绑定对比 `detail`，对状态名称仅比较是否存在，具体文本由各语言投影提供。
 
 ## 信息结构审计

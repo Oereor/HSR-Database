@@ -1,5 +1,7 @@
 # V4 敌方技能数值覆盖审计
 
+V4 已完成。维护入口集中于[现行架构](../../architecture/localization-and-data-generation.md#enemy-skill-numeric-facts)、[维护者裁决](maintainer-decisions.md)以及[V4 最终报告](final-review.md)。本目录的调查、路线与覆盖统计保留其历史版本和证据口径。
+
 ## 阅读顺序
 
 1. [综合报告](executive-summary.md) 与 [实施路线](integration-roadmap.md)
@@ -23,6 +25,8 @@
 | [伤害和资源细分](statistics/damage-resource-facets.json) | 伤害公式、分段、治疗与能量设置等候选 |
 | [覆盖矩阵](statistics/coverage-matrix.json) · [未解析原因](statistics/unresolved-reasons.json) | 适用分母、并交集、生产诊断和扫描缺口 |
 
-## 范围
+## 历史复算
 
-调查脚本与原型独立于生产入口。倍率 UI 调整复用现有事实、数据和双语 site messages，每个目标后附自身缩放单位，倍率和单位同样式，跨目标靠间距区分，同目标候选仍用斜线。 [V3 历史记录](../v3-semantic-fact-flow.md)
+- `scripts/phase4-coverage.ts` 对比 Manifest 84 和 85。命令与使用边界见 [Phase 4 报告](phase4-implementation.md)。
+- `scripts/phase4.1-coverage.ts` 对比 Manifest 85 和 86。采样和比较各自要求对应阶段生成的产物。 [Phase 4.1 报告](phase4.1-implementation.md)
+- 早期表达式、绑定、任务清单及调查脚本以其报告记录的版本和快照为依据。生产构建与正式 CI 独立于这些历史脚本。 [调查方法](methodology.md)
