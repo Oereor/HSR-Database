@@ -80,6 +80,23 @@
   padding-bottom: 0;
 }
 
+.signature-link {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.signature-link:hover .semantic-icon-label,
+.signature-link:focus-visible .semantic-icon-label {
+  border-color: currentColor;
+}
+
+.signature-link:focus-visible {
+  outline: 2px solid var(--gold-soft);
+  outline-offset: 3px;
+}
+
 .detail-profile-hero__player-context .player-context-notice {
   margin: 0;
 }

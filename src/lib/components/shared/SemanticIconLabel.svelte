@@ -1,17 +1,23 @@
 <script lang="ts">
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
-  import { getElementIconUrl, getPathIconUrl } from '$lib/data/visual-assets';
+  import { getCharacterIconUrl, getElementIconUrl, getPathIconUrl } from '$lib/data/visual-assets';
 
-  export let kind: 'element' | 'path';
+  export let kind: 'element' | 'path' | 'character';
   export let code: string | undefined;
   export let label: string;
   export let color: string | undefined = undefined;
   export let size: 'default' | 'large' | 'hero' = 'default';
   export let presentation:
-    'plain' | 'path-identity' | 'character-element-identity' | 'overview-icon' = 'plain';
+    'plain' | 'path-identity' | 'character-element-identity' | 'signature' | 'overview-icon' =
+    'plain';
   export let showLabel = true;
 
-  $: source = kind === 'element' ? getElementIconUrl(code) : getPathIconUrl(code);
+  $: source =
+    kind === 'character'
+      ? getCharacterIconUrl(code ?? '')
+      : kind === 'element'
+        ? getElementIconUrl(code)
+        : getPathIconUrl(code);
   let imageMissing = false;
 </script>
 
@@ -113,6 +119,11 @@
     white-space: nowrap;
   }
 
+  .semantic-icon-label[data-icon-presentation='signature'] {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .semantic-icon-label[data-icon-presentation='signature'][data-label-size='hero'],
   .semantic-icon-label[data-icon-presentation='path-identity'][data-label-size='hero'],
   .semantic-icon-label[data-icon-presentation='character-element-identity'][data-label-size='hero'] {
     border: 1px solid var(--border-strong);

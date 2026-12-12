@@ -1,4 +1,5 @@
 {
+  "detail_light_cone_signature": ["character"],
   "enemy_status_selection_limit": ["count"],
   "enemy_status_condition_with": ["target", "status"],
   "enemy_status_condition_without": ["target", "status"],

@@ -828,6 +828,25 @@
                 size="hero"
                 presentation="path-identity"
               />{/if}
+            {#if detail.signatureCharacter}
+              {@const character = detail.signatureCharacter}
+              <a
+                class="signature-link"
+                data-signature-character={character.id}
+                href={localizedHref(`/characters/${character.id}/`, $page.data.locale)}
+              >
+                <SemanticIconLabel
+                  kind="character"
+                  code={character.id}
+                  label={m.detail_light_cone_signature(
+                    { character: gameTextToPlain(character.name) },
+                    { locale: $page.data.locale }
+                  )}
+                  size="hero"
+                  presentation="signature"
+                />
+              </a>
+            {/if}
           </div>
         </div>
       </div>
