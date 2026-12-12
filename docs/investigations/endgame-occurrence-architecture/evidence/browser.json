@@ -1,0 +1,555 @@
+{
+  "chromium": "153.0.8010.12",
+  "viewport": [
+    1440,
+    900
+  ],
+  "network": {
+    "/enemies/1002015/": {
+      "count": 116,
+      "transfer": 1485382,
+      "encoded": 1450582,
+      "decoded": 2613583,
+      "types": {
+        "navigation": 1,
+        "other": 49,
+        "link": 8,
+        "img": 17,
+        "css": 16,
+        "script": 25
+      },
+      "selected": [
+        {
+          "name": "/enemies/1002015/",
+          "transfer": 19180,
+          "encoded": 18880,
+          "decoded": 123541
+        }
+      ]
+    },
+    "/en/enemies/1002015/": {
+      "count": 101,
+      "transfer": 587923,
+      "encoded": 557623,
+      "decoded": 1722943,
+      "types": {
+        "navigation": 1,
+        "other": 49,
+        "link": 8,
+        "img": 17,
+        "css": 1,
+        "script": 25
+      },
+      "selected": [
+        {
+          "name": "/en/enemies/1002015/",
+          "transfer": 18439,
+          "encoded": 18139,
+          "decoded": 124325
+        }
+      ]
+    },
+    "endgame": {
+      "before": {
+        "count": 114,
+        "transfer": 1518977,
+        "encoded": 1484777,
+        "decoded": 2447274,
+        "types": {
+          "navigation": 1,
+          "other": 49,
+          "link": 8,
+          "img": 9,
+          "css": 23,
+          "script": 24
+        },
+        "selected": [
+          {
+            "name": "/endgame/",
+            "transfer": 16765,
+            "encoded": 16465,
+            "decoded": 134204
+          }
+        ]
+      },
+      "beforeFetch": 0,
+      "first": {
+        "count": 129,
+        "transfer": 2092745,
+        "encoded": 2054045,
+        "decoded": 5128468,
+        "types": {
+          "navigation": 1,
+          "other": 49,
+          "link": 8,
+          "img": 13,
+          "css": 30,
+          "script": 26,
+          "fetch": 2
+        },
+        "selected": [
+          {
+            "name": "/endgame/",
+            "transfer": 16765,
+            "encoded": 16465,
+            "decoded": 134204
+          },
+          {
+            "name": "/generated/zh-CN/search.json",
+            "transfer": 118774,
+            "encoded": 118474,
+            "decoded": 2096725
+          },
+          {
+            "name": "/generated/zh-CN/endgame-occurrences/1002020",
+            "transfer": 5425,
+            "encoded": 5125,
+            "decoded": 102641
+          }
+        ]
+      },
+      "firstFetch": 2,
+      "cards": 70,
+      "repeat": {
+        "count": 129,
+        "transfer": 2092745,
+        "encoded": 2054045,
+        "decoded": 5128468,
+        "types": {
+          "navigation": 1,
+          "other": 49,
+          "link": 8,
+          "img": 13,
+          "css": 30,
+          "script": 26,
+          "fetch": 2
+        },
+        "selected": [
+          {
+            "name": "/endgame/",
+            "transfer": 16765,
+            "encoded": 16465,
+            "decoded": 134204
+          },
+          {
+            "name": "/generated/zh-CN/search.json",
+            "transfer": 118774,
+            "encoded": 118474,
+            "decoded": 2096725
+          },
+          {
+            "name": "/generated/zh-CN/endgame-occurrences/1002020",
+            "transfer": 5425,
+            "encoded": 5125,
+            "decoded": 102641
+          }
+        ]
+      },
+      "repeatFetch": 2,
+      "requests": [
+        "/generated/zh-CN/search.json",
+        "/generated/zh-CN/endgame-occurrences/1002020"
+      ]
+    },
+    "search": {
+      "before": {
+        "count": 106,
+        "transfer": 1424616,
+        "encoded": 1392816,
+        "decoded": 4380201,
+        "types": {
+          "navigation": 1,
+          "other": 50,
+          "link": 7,
+          "img": 9,
+          "css": 15,
+          "script": 24
+        },
+        "selected": [
+          {
+            "name": "/search/",
+            "transfer": 171811,
+            "encoded": 171511,
+            "decoded": 2277525
+          }
+        ]
+      },
+      "beforeFetch": 0,
+      "first": {
+        "count": 122,
+        "transfer": 2090246,
+        "encoded": 2053646,
+        "decoded": 5138547,
+        "types": {
+          "navigation": 1,
+          "other": 50,
+          "link": 7,
+          "img": 13,
+          "css": 26,
+          "script": 24,
+          "fetch": 1
+        },
+        "selected": [
+          {
+            "name": "/search/",
+            "transfer": 171811,
+            "encoded": 171511,
+            "decoded": 2277525
+          },
+          {
+            "name": "/generated/zh-CN/endgame-occurrences/1002020",
+            "transfer": 5425,
+            "encoded": 5125,
+            "decoded": 102641
+          }
+        ]
+      },
+      "firstFetch": 1,
+      "cards": 70,
+      "repeat": {
+        "count": 122,
+        "transfer": 2090246,
+        "encoded": 2053646,
+        "decoded": 5138547,
+        "types": {
+          "navigation": 1,
+          "other": 50,
+          "link": 7,
+          "img": 13,
+          "css": 26,
+          "script": 24,
+          "fetch": 1
+        },
+        "selected": [
+          {
+            "name": "/search/",
+            "transfer": 171811,
+            "encoded": 171511,
+            "decoded": 2277525
+          },
+          {
+            "name": "/generated/zh-CN/endgame-occurrences/1002020",
+            "transfer": 5425,
+            "encoded": 5125,
+            "decoded": 102641
+          }
+        ]
+      },
+      "repeatFetch": 1,
+      "requests": [
+        "/generated/zh-CN/endgame-occurrences/1002020"
+      ]
+    },
+    "retry": {
+      "attempts": 2,
+      "cards": 70
+    }
+  },
+  "navigation": [
+    {
+      "period": "moc/1034",
+      "static": "?encounter=5312",
+      "hydrated": {
+        "path": "/endgame/moc/1034/?encounter=5301",
+        "selected": "?encounter=5301",
+        "y": 0
+      },
+      "before": {
+        "path": "/endgame/moc/1034/?encounter=5301",
+        "selected": "?encounter=5301",
+        "y": 500
+      },
+      "clicked": {
+        "path": "/endgame/moc/1034/?encounter=5312",
+        "selected": "?encounter=5312",
+        "y": 0
+      },
+      "back": {
+        "path": "/endgame/moc/1034/?encounter=5301",
+        "selected": "?encounter=5301",
+        "y": 500
+      },
+      "forward": {
+        "path": "/endgame/moc/1034/?encounter=5312",
+        "selected": "?encounter=5312",
+        "y": 0
+      },
+      "reload": {
+        "path": "/endgame/moc/1034/?encounter=5301",
+        "selected": "?encounter=5301",
+        "y": 500
+      },
+      "en": {
+        "path": "/en/endgame/moc/1034/?encounter=5301",
+        "selected": "?encounter=5301",
+        "y": 0
+      },
+      "invalid": {
+        "path": "/endgame/moc/1034/?encounter=unknown",
+        "selected": "?encounter=5312",
+        "y": 0
+      },
+      "duplicate": {
+        "path": "/endgame/moc/1034/?encounter=5301&encounter=5312",
+        "selected": "?encounter=5301",
+        "y": 0
+      }
+    },
+    {
+      "period": "pf/2025",
+      "static": "?encounter=20254",
+      "hydrated": {
+        "path": "/endgame/pf/2025/?encounter=20251",
+        "selected": "?encounter=20251",
+        "y": 0
+      },
+      "before": {
+        "path": "/endgame/pf/2025/?encounter=20251",
+        "selected": "?encounter=20251",
+        "y": 500
+      },
+      "clicked": {
+        "path": "/endgame/pf/2025/?encounter=20254",
+        "selected": "?encounter=20254",
+        "y": 0
+      },
+      "back": {
+        "path": "/endgame/pf/2025/?encounter=20251",
+        "selected": "?encounter=20251",
+        "y": 500
+      },
+      "forward": {
+        "path": "/endgame/pf/2025/?encounter=20254",
+        "selected": "?encounter=20254",
+        "y": 0
+      },
+      "reload": {
+        "path": "/endgame/pf/2025/?encounter=20251",
+        "selected": "?encounter=20251",
+        "y": 500
+      },
+      "en": {
+        "path": "/en/endgame/pf/2025/?encounter=20251",
+        "selected": "?encounter=20251",
+        "y": 0
+      },
+      "invalid": {
+        "path": "/endgame/pf/2025/?encounter=unknown",
+        "selected": "?encounter=20254",
+        "y": 0
+      },
+      "duplicate": {
+        "path": "/endgame/pf/2025/?encounter=20251&encounter=20254",
+        "selected": "?encounter=20251",
+        "y": 0
+      }
+    },
+    {
+      "period": "as/3020",
+      "static": "?encounter=30204",
+      "hydrated": {
+        "path": "/endgame/as/3020/?encounter=30201",
+        "selected": "?encounter=30201",
+        "y": 0
+      },
+      "before": {
+        "path": "/endgame/as/3020/?encounter=30201",
+        "selected": "?encounter=30201",
+        "y": 500
+      },
+      "clicked": {
+        "path": "/endgame/as/3020/?encounter=30204",
+        "selected": "?encounter=30204",
+        "y": 0
+      },
+      "back": {
+        "path": "/endgame/as/3020/?encounter=30201",
+        "selected": "?encounter=30201",
+        "y": 500
+      },
+      "forward": {
+        "path": "/endgame/as/3020/?encounter=30204",
+        "selected": "?encounter=30204",
+        "y": 0
+      },
+      "reload": {
+        "path": "/endgame/as/3020/?encounter=30201",
+        "selected": "?encounter=30201",
+        "y": 500
+      },
+      "en": {
+        "path": "/en/endgame/as/3020/?encounter=30201",
+        "selected": "?encounter=30201",
+        "y": 0
+      },
+      "invalid": {
+        "path": "/endgame/as/3020/?encounter=unknown",
+        "selected": "?encounter=30204",
+        "y": 0
+      },
+      "duplicate": {
+        "path": "/endgame/as/3020/?encounter=30201&encounter=30204",
+        "selected": "?encounter=30201",
+        "y": 0
+      }
+    },
+    {
+      "period": "aa/8",
+      "static": "?encounter=804%3Anormal",
+      "hydrated": {
+        "path": "/endgame/aa/8/?encounter=804%3Ahard",
+        "selected": "?encounter=804%3Ahard",
+        "y": 0
+      },
+      "before": {
+        "path": "/endgame/aa/8/?encounter=804%3Ahard",
+        "selected": "?encounter=804%3Ahard",
+        "y": 424
+      },
+      "clicked": {
+        "path": "/endgame/aa/8/?encounter=804%3Anormal",
+        "selected": "?encounter=804%3Anormal",
+        "y": 0
+      },
+      "back": {
+        "path": "/endgame/aa/8/?encounter=804%3Ahard",
+        "selected": "?encounter=804%3Ahard",
+        "y": 424
+      },
+      "forward": {
+        "path": "/endgame/aa/8/?encounter=804%3Anormal",
+        "selected": "?encounter=804%3Anormal",
+        "y": 0
+      },
+      "reload": {
+        "path": "/endgame/aa/8/?encounter=804%3Ahard",
+        "selected": "?encounter=804%3Ahard",
+        "y": 424
+      },
+      "en": {
+        "path": "/en/endgame/aa/8/?encounter=804%3Ahard",
+        "selected": "?encounter=804%3Ahard",
+        "y": 0
+      },
+      "invalid": {
+        "path": "/endgame/aa/8/?encounter=unknown",
+        "selected": "?encounter=804%3Anormal",
+        "y": 0
+      },
+      "duplicate": {
+        "path": "/endgame/aa/8/?encounter=804%3Ahard&encounter=804%3Anormal",
+        "selected": "?encounter=804%3Ahard",
+        "y": 0
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "width": 1440,
+      "path": "/endgame/as/3020/?encounter=30204#battle-2",
+      "scrollY": 1110,
+      "battleTop": 116.375,
+      "margin": "116px",
+      "stickyBottom": 100
+    },
+    {
+      "width": 1440,
+      "path": "/endgame/as/3020/?encounter=30201#battle-2",
+      "scrollY": 1110,
+      "battleTop": 116.375,
+      "margin": "116px",
+      "stickyBottom": 100
+    },
+    {
+      "width": 390,
+      "path": "/endgame/as/3020/?encounter=30204#battle-2",
+      "scrollY": 1985,
+      "battleTop": 115.5,
+      "margin": "116px",
+      "stickyBottom": 100
+    },
+    {
+      "width": 390,
+      "path": "/endgame/as/3020/?encounter=30201#battle-2",
+      "scrollY": 1727,
+      "battleTop": 115.5,
+      "margin": "116px",
+      "stickyBottom": 100
+    }
+  ],
+  "enemy": {
+    "static": "1002015",
+    "hydrated": {
+      "path": "/enemies/1002015/?keep=1&monster=100201506#monsters",
+      "selected": "100201506",
+      "y": 554
+    },
+    "clicked": {
+      "path": "/enemies/1002015/?keep=1#monsters",
+      "selected": "1002015",
+      "y": 0
+    },
+    "settled": {
+      "path": "/enemies/1002015/?keep=1#monsters",
+      "selected": "1002015",
+      "y": 0
+    },
+    "back": {
+      "path": "/enemies/1002015/?keep=1&monster=100201506#monsters",
+      "selected": "100201506",
+      "y": 554
+    },
+    "forward": {
+      "path": "/enemies/1002015/?keep=1#monsters",
+      "selected": "1002015",
+      "y": 554
+    },
+    "reload": {
+      "path": "/enemies/1002015/?keep=1&monster=100201506#monsters",
+      "selected": "100201506",
+      "y": 554
+    },
+    "en": {
+      "path": "/en/enemies/1002015/?keep=1&monster=100201506#monsters",
+      "selected": "100201506",
+      "y": 554
+    },
+    "invalid": {
+      "path": "/enemies/1002015/?monster=100204004",
+      "selected": "1002015",
+      "y": 0
+    },
+    "duplicate": {
+      "path": "/enemies/1002015/?monster=100201506&monster=100201501",
+      "selected": "1002015",
+      "y": 0
+    }
+  },
+  "searchHop": {
+    "arrival": {
+      "path": "/endgame/moc/1035/?encounter=5403",
+      "selected": "?encounter=5403",
+      "y": 0
+    },
+    "slots": [
+      "1",
+      "2"
+    ],
+    "before": {
+      "path": "/endgame/moc/1035/?encounter=5403",
+      "selected": "?encounter=5403",
+      "y": 841
+    },
+    "enemy": {
+      "path": "/enemies/1002020/?monster=1002020",
+      "selected": "1002020",
+      "y": 0
+    },
+    "back": {
+      "path": "/endgame/moc/1035/?encounter=5403",
+      "selected": "?encounter=5403",
+      "y": 841
+    },
+    "search": "/endgame/?q=1002020"
+  }
+}
