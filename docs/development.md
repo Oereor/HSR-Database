@@ -156,6 +156,12 @@ node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/ve
 
 [节点分组及模式筛选](architecture/localization-and-data-generation.md#occurrence-results)的浏览器回归覆盖 `tests/e2e/` 下的 `enemy-occurrences.spec.ts`、`endgame.spec.ts` 和 `search-v2.spec.ts`。仅当构建来自本次改动时使用 `PLAYWRIGHT_REUSE_BUILD=1`。
 
+## 专属光锥关联
+
+版本更新工作流在刷新锁文件后运行 `pnpm data:signature-light-cones:update --prepare`，单独检出新 pin 的六张维护表。审核更新 PR 中新增的 AvatarID / EquipmentID 和异常提示，并检查 `data/signature-light-cones/profile.json` 的差异。若来源不可用，工作流保留已有关系并报告原因。普通构建仅读取已提交的 Profile。
+
+本地使用与锁文件一致的完整 `HSR_DATA_ROOT`，默认指向相邻 TurnBasedGameData。运行 `pnpm data:signature-light-cones:audit` 只读核对，再用 `pnpm data:signature-light-cones:update` 追加有效限定关系。输出中的 pools 为角色池 ID，对应光锥池 ID 加 1000。复刻、推荐变化和历史池缺失不会覆盖旧值。若出现冲突，先核对原始卡池类型和预制体路径，再修正解析规则并重新运行。常驻组仅由维护者确认修改。更新后执行 `pnpm data:ensure` 和 `pnpm data:validate:full`。
+
 ## 中英文 changelog
 
 在 `src/lib/content/changelog/zh-CN/` 与 `src/lib/content/changelog/en/` 新建两个同名 `.svx` 文件：

@@ -24,6 +24,16 @@ Validation has two explicit layers. `data:validate:build-inputs` reopens the man
 
 The protected `Correctness` check owns full semantic validation. Production runs the build-input validator before Vite, while Preview and Development retain the lighter Phase 0 path. Producer-side prepublication checks remain in generation, and validators remain separate child processes so they independently reopen published bytes.
 
+## Signature Light Cones
+
+A signature is a community association shown only in the Light Cone detail Hero. It implies neither an equipment restriction nor an optimal build. The link uses the localized character name, the shared icon and the concrete playable AvatarID. Variants have separate identities.
+
+Manifest 88 binds the schema, byte length and SHA-256 of `data/signature-light-cones/profile.json` to generated data and cache reuse. Its schema 1 maps string AvatarIDs to EquipmentIDs. Maintainers confirmed the seven permanent pairs in `standard`. Only `limited` receives automatic additions. LightConeDomain schema 4 carries an optional signatureAvatarId. Each localized detail projects only signatureCharacter.id and name from the same locale. Generation checks uniqueness, references, five-star rarity and Path. Build-input validation checks the profile digest, both localized joins and catalog isolation. Missing associations are valid.
+
+The upstream update job reads GachaBasicInfo separately at the new pin. It pairs AvatarUp with WeaponUp and CollaborationAvatarUp with CollaborationWeaponUp at an offset of 1000. Only complete AvatarGacha and LightConeGacha prefab filenames with decimal IDs and the matching ordinary, Sub or Collaboration prefix qualify. Repeated pairs collapse. Conflicts exclude all affected candidates. Missing pools, invalid inputs and differences from AvatarEquipRecommend or its LD counterpart produce review notes. Recommendation order never establishes or replaces a signature. Historical pairs persist even if a later pin omits their banners.
+
+See the [4.7 audit](../audits/signature-light-cones-4-7.md) and [maintenance instructions](../development.md#专属光锥关联).
+
 ## Training data and UI boundary (Slices A/B/C)
 
 Character and light-cone cost shards are locale-neutral static artifacts under `static/generated/training/{characters|light-cones}/{id}.json`, schema 1. Each character shard contains isolated EnhancedID profiles, original promotion MaxLevel boundaries, and canonical `(AvatarID, EnhancedID, PointID)` nodes with every PrePoint edge and per-level cost. `training/shared.json` stores shared EXP curves, finite Material identities, EXP item parameters and the configured character EXP credit divisor. Localized names are projected through TextResolver into `static/generated/{locale}/materials.json`; material counts are derived from cost references and EXP item configurations, never fixed at 140.
