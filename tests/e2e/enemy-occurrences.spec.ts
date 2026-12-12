@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { EnemyOccurrenceShard } from '../../src/lib/domain/enemy-occurrences';
+import { nodeKey } from './occurrence-support';
 import { switchLanguage } from '../helpers/language';
 
 const section = '#occurrences';
 const nav = '.section-nav a[href="#occurrences"]';
+const node = '[data-occurrence-node]';
 const card = '[data-endgame-enemy-card]';
 const direct = '[data-occurrence-kind="direct"]';
 const summoned = '[data-occurrence-kind="summoned"]';
@@ -58,16 +60,26 @@ test('AS appears for the exact variant only, reuses its shard and follows histor
   await select(page, '100402601');
   await expectOnly(page, '100402601');
   const area = page.locator(section);
-  await expect(area.locator('[data-occurrence-mode]')).toHaveAttribute(
-    'data-occurrence-mode',
-    'as'
+  await expect(area.locator('[data-occurrence-mode]:not([data-occurrence-mode="as"])')).toHaveCount(
+    0
   );
-  const first = area.locator('[data-occurrence-encounter]').first();
-  await expect(first.locator(direct).first()).toBeVisible();
-  await expect(first.locator(summoned).first()).toBeVisible();
-  await expect(first.locator('[data-occurrence-host] p').last()).toContainText(/\S/);
+  const first = area.locator(node).first();
+  await expect(first.locator('[data-occurrence-segment="mode"]')).toBeVisible();
+  await expect(first.locator('[data-occurrence-segment="encounter"]')).toHaveText(/01$/);
+  const position = first.locator('[data-occurrence-position]').first();
+  await expect(position.locator(direct).first()).toBeVisible();
+  await expect(position.locator(summoned).first()).toBeVisible();
+  await expect(position.locator('[data-occurrence-host] p').last()).toContainText(/\S/);
+  await area.locator('[data-filter-value="as"]').click();
+  await expect(first.locator('[data-occurrence-segment="mode"]')).toHaveCount(0);
   await select(page, '100402602');
   await expectOnly(page, '100402602');
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('mode') === 'as' &&
+      url.searchParams.get('monster') === '100402602' &&
+      url.hash === '#occurrences'
+  );
   await select(page, '1004026');
   await expect(page.locator(`${section}, ${nav}`)).toHaveCount(0);
   await page.goBack();
@@ -77,13 +89,13 @@ test('AS appears for the exact variant only, reuses its shard and follows histor
   expect(loads).toEqual([endpoint('1004026')]);
   await page.goto(base + '?monster=100402601#occurrences');
   await expectOnly(page, '100402601');
-  await expect(area.locator('h2')).toBeInViewport();
+  await expect(area.locator('.section-heading-shared h2')).toBeInViewport();
   await expect(page.locator(nav)).toHaveAttribute('aria-current', 'location');
   await page.reload();
   await expectOnly(page, '100402601');
 });
 
-test('loads on approach, adds whole seasons independently and never requests search data', async ({
+test('loads on approach, adds whole nodes, resets on filtering and never requests search data', async ({
   page
 }) => {
   const loads = trackLoads(page);
@@ -99,25 +111,28 @@ test('loads on approach, adds whole seasons independently and never requests sea
   const shard = (await (await response).json()) as EnemyOccurrenceShard;
   await expectOnly(page, id);
   const rows = shard.variants[id];
-  const modes = area.locator('[data-occurrence-mode]');
-  expect(await modes.count()).toBeGreaterThan(1);
+  const nodes = area.locator(node);
   await expect(area.locator(summoned)).toHaveCount(0);
-  const moc = area.locator('[data-occurrence-mode="moc"]');
-  const pf = area.locator('[data-occurrence-mode="pf"]');
-  const periods = '[data-occurrence-period]';
-  await expect(moc.locator(periods)).toHaveCount(3);
-  await expect(pf.locator(periods)).toHaveCount(3);
-  await moc.locator('.search-result-window button').press('Enter');
-  await expect(moc.locator(periods)).toHaveCount(6);
-  await expect(pf.locator(periods)).toHaveCount(3);
-  for (const period of await moc.locator(periods).all()) {
-    const groupId = await period.getAttribute('data-occurrence-period');
-    const matching = rows.filter(
-      (r) => r.locator.mode === 'moc' && String(r.locator.groupId) === groupId
-    );
-    await expect(period.locator(card)).toHaveCount(matching.length);
+  await expect(nodes).toHaveCount(10);
+  await area.locator('.search-result-window button').press('Enter');
+  await expect(nodes).toHaveCount(20);
+  await expect(nodes.nth(10).locator('h3 a')).toBeFocused();
+  const counts = await nodes.evaluateAll((elements) =>
+    elements.map((el) => ({
+      key: el.getAttribute('data-occurrence-node'),
+      cards: el.querySelectorAll('[data-endgame-enemy-card]').length
+    }))
+  );
+  expect(new Set(counts.map((entry) => entry.key)).size).toBe(counts.length);
+  for (const { key, cards } of counts) {
+    const matching = rows.filter((row) => nodeKey(row) === key);
+    expect(matching.length).toBeGreaterThan(0);
+    expect(cards).toBe(matching.length);
   }
   expect(await area.locator(card).count()).toBeLessThan(rows.length);
+  await area.locator('[data-filter-value="pf"]').click();
+  await expect(nodes).toHaveCount(10);
+  await expect(area.locator('[data-occurrence-mode="pf"]')).toHaveCount(10);
   expect(loads).toEqual([endpoint(id)]);
 });
 
@@ -142,15 +157,9 @@ test('retries a failed summon-only load and keeps target stats separate from the
   await expect(area.locator(direct)).toHaveCount(0);
   const item = area.locator(summoned).first();
   const host = await item.getAttribute('data-occurrence-host');
-  const groupId = await area
-    .locator('[data-occurrence-period]')
-    .first()
-    .getAttribute('data-occurrence-period');
+  const key = await area.locator(node).first().getAttribute('data-occurrence-node');
   const row = shard.variants[id].find(
-    (r) =>
-      r.kind === 'summoned' &&
-      String(r.host.monsterId) === host &&
-      String(r.locator.groupId) === groupId
+    (r) => r.kind === 'summoned' && String(r.host.monsterId) === host && nodeKey(r) === key
   );
   if (row?.kind !== 'summoned') throw new Error('No matching host in the occurrence shard');
   await expect(item.locator('p')).toContainText([row.host.name]);
@@ -182,7 +191,7 @@ test('occurrences preserve keyboard phase HP and localized AA encounter links', 
   page
 }) => {
   const id = '403501001';
-  const path = `/enemies/4035010/?monster=${id}#occurrences`;
+  const path = `/enemies/4035010/?monster=${id}&mode=aa#occurrences`;
   const loads = trackLoads(page);
   await page.goto(path);
   await expectOnly(page, id);
@@ -223,4 +232,49 @@ test('summoned cards keep shared and unknown HP distinct', async ({ page }) => {
   const first = page.locator(`${section} ${summoned}`).first();
   await expect(first.locator('[data-endgame-hp]')).toHaveText('-');
   await expect(first.locator('[data-endgame-hp-shared]')).toHaveCount(0);
+});
+
+test('an empty mode keeps the appearance controls, variant query and anchor intact', async ({
+  page
+}) => {
+  const path = '/enemies/1002011/?monster=1002011&mode=pf&mode=pf&mode=bad&mode=#occurrences';
+  const loads = trackLoads(page);
+  await page.goto(path);
+  const area = page.locator(section);
+  const empty = area.locator('[data-occurrence-empty]');
+  await expect(empty).toBeVisible();
+  await expect(area.locator(card)).toHaveCount(0);
+  await expect(page.locator(nav)).toBeVisible();
+  await expect(area.locator('[data-filter-value]')).toHaveCount(5);
+  const moc = area.locator('[data-filter-value="moc"]');
+  await moc.press('Enter');
+  await expect(page).toHaveURL('/enemies/1002011/?monster=1002011&mode=moc&mode=pf#occurrences');
+  await expect(moc).toBeFocused();
+  await expectOnly(page, '1002011');
+  await expect(area.locator('[data-occurrence-segment="mode"]').first()).toBeVisible();
+  await page.goBack();
+  await expect(empty).toBeVisible();
+  await page.goForward();
+  await expectOnly(page, '1002011');
+  await area.locator('[data-filter-value="all"]').click();
+  await expect(page).toHaveURL('/enemies/1002011/?monster=1002011#occurrences');
+  expect(loads).toEqual([endpoint('1002011')]);
+});
+
+test('a single second-wave match keeps its original number and one encounter link', async ({
+  page
+}) => {
+  await page.goto('/enemies/4064010/?mode=moc#occurrences');
+  const group = page.locator('[data-occurrence-encounter="5512"]');
+  await expect(group.locator('h3 a')).toHaveAttribute('href', '/endgame/moc/1036/?encounter=5512');
+  await expect(group.locator('h3 svg[aria-hidden="true"]')).toHaveCount(2);
+  await expect(group.locator('[data-occurrence-segment="node"]')).toContainText('3');
+  await expect(group.locator('[data-occurrence-position]')).toHaveCount(1);
+  await expect(
+    group.locator('[data-occurrence-wave="2"] [data-monster-id="4064010"]')
+  ).toBeVisible();
+  await page.locator('[data-filter-value="moc"]').click();
+  await expect(page).toHaveURL('/enemies/4064010/#occurrences');
+  await expect(group.locator('h3 svg[aria-hidden="true"]')).toHaveCount(3);
+  await expect(group.locator('[data-occurrence-wave="2"]')).toBeVisible();
 });

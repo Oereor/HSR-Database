@@ -261,8 +261,16 @@ async function nav() {
   await p.setViewportSize({ width: 1440, height: 900 });
   await visit(p, '/endgame/?q=1002020');
   const hit = p
-    .locator('[data-endgame-search-encounter] a[href="/endgame/moc/1035/?encounter=5403"]')
+    .locator('[data-occurrence-node] h3 a[href="/endgame/moc/1035/?encounter=5403"]')
     .first();
+  async function revealHit() {
+    const area = p.locator('[data-occurrence-results]');
+    await area.waitFor();
+    const more = area.locator('.search-result-window button');
+    while (!(await hit.count()) && (await more.count())) await more.click();
+    await hit.waitFor();
+  }
+  await revealHit();
   await hit.click();
   const hop = (report.searchHop = { arrival: await state(p, '5403') });
   const matches = p.locator('[data-endgame-enemy-card][data-monster-id="1002020"]');
@@ -277,7 +285,7 @@ async function nav() {
   await p.goBack();
   hop.back = await state(p, '5403');
   await p.goBack();
-  await hit.waitFor();
+  await revealHit();
   hop.search = pathOf(p);
   console.log(hop, report.anchors);
   await p.close();

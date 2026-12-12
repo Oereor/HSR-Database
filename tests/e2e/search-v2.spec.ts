@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { nodeKey } from './occurrence-support';
 import { expect, test } from '@playwright/test';
 import {
   endgameOccurrenceLocatorKey,
@@ -16,12 +17,18 @@ const index = JSON.parse(
 ) as GlobalSearchIndex;
 const endgameTarget = index.endgameTargets.find((target) => target.id === '4064012')!;
 const endgameCount = endgameTarget.occurrences.length;
-const endgameShard = JSON.parse(
-  readFileSync('src/lib/generated/views/en/endgame-occurrences/4064012', 'utf8')
-) as EndgameOccurrenceShard;
-const endgameLevels = endgameTarget.occurrences.map(({ locator }) =>
-  String(endgameShard.occurrences[endgameOccurrenceLocatorKey(locator)].level)
-);
+function readShard(id: string): EndgameOccurrenceShard {
+  return JSON.parse(readFileSync('build/generated/zh-CN/endgame-occurrences/' + id, 'utf8'));
+}
+function asPeriodNames(shard: EndgameOccurrenceShard) {
+  return shard.periods
+    .map(({ period }) => period)
+    .sort(
+      (a, b) =>
+        (b.schedule?.begin ?? '').localeCompare(a.schedule?.begin ?? '') || b.groupId - a.groupId
+    )
+    .map(({ name }) => name);
+}
 const enemyWindowCount = index.documents.filter(
   (doc) =>
     doc.target.kind === 'enemy' &&
@@ -140,9 +147,10 @@ test('Search V2 初始化异常显示资料不可用，不误报无结果', asyn
   expect(diagnostics.length).toBeGreaterThan(0);
 });
 
-test('Search V2 长结果全部可访问且保留模式和赛期顺序', async ({ page }) => {
+test('Search V2 长结果按完整节点展开并保留四种模式的全部出场', async ({ page }) => {
   test.setTimeout(90_000);
-  const query = '者';
+  // Multiple pages of nodes across all four modes, including repeated waves.
+  const query = '兽';
   const ordinary = index.documents.filter(
     (doc) =>
       doc.target.kind !== 'endgame' &&
@@ -156,34 +164,38 @@ test('Search V2 长结果全部可访问且保留模式和赛期顺序', async (
     normalizeSearchLabel(entry.name).includes(query)
   );
   await page.goto(`/search/?q=${query}`);
-  const modes = page.locator('.search-endgame-mode');
-  await expect(modes).toHaveCount(
-    new Set(buckets.flatMap((entry) => entry.occurrences.map(({ locator }) => locator.mode))).size
-  );
-  for (const mode of await modes.all()) {
-    const id = (await mode.getAttribute('aria-labelledby'))!.replace('search-results-endgame-', '');
-    const expected = buckets
-      .flatMap((entry) => entry.occurrences)
-      .filter(({ locator }) => locator.mode === id);
-    await expect(mode.locator('[data-endgame-enemy-card]')).toHaveCount(
-      Math.min(100, expected.length)
-    );
-    await expect(mode.locator('[data-search-total]')).toHaveAttribute(
-      'data-search-total',
-      String(expected.length)
-    );
-    const loadMore = mode.locator('.search-result-window > button');
-    while (await loadMore.count()) await loadMore.click();
-    await expect(mode.locator('[data-endgame-enemy-card]')).toHaveCount(expected.length);
-    const groupIds = await mode
-      .locator('.search-endgame-season')
-      .evaluateAll((seasons) =>
-        seasons.map((season) => Number(season.getAttribute('aria-labelledby')!.split('-').at(-1)))
-      );
-    expect(groupIds).toEqual(
-      [...new Set(expected.map(({ locator }) => locator.groupId))].sort((a, b) => b - a)
-    );
+  const results = page.locator('[data-occurrence-results]');
+  const nodes = results.locator('[data-occurrence-node]');
+  const expected = new Map<string, number[]>();
+  for (const target of buckets) {
+    for (const ref of target.occurrences) {
+      const key = nodeKey(ref);
+      const ids = expected.get(key) ?? [];
+      ids.push(ref.locator.monsterId);
+      expected.set(key, ids);
+    }
   }
+  await expect(nodes).toHaveCount(10);
+  await expect(results.locator('[data-search-total]')).toHaveAttribute(
+    'data-search-total',
+    String(expected.size)
+  );
+  const more = results.locator('.search-result-window button');
+  for (let shown = 10; shown < expected.size; shown += 10) {
+    await more.click();
+    await expect(nodes).toHaveCount(Math.min(shown + 10, expected.size));
+  }
+  await expect(more).toHaveCount(0);
+  const actual = await nodes.evaluateAll((items) =>
+    items.map((node) => ({
+      key: node.getAttribute('data-occurrence-node')!,
+      ids: Array.from(node.querySelectorAll('[data-endgame-enemy-card]'), (card) =>
+        Number(card.getAttribute('data-monster-id'))
+      )
+    }))
+  );
+  expect(actual.map(({ key }) => key).sort()).toEqual([...expected.keys()].sort());
+  for (const { key, ids } of actual) expect(ids.sort()).toEqual(expected.get(key)!.sort());
   for (const section of await page.locator('.search-result-section').all()) {
     const more = section.locator('.search-result-window > button');
     while (await more.count()) await more.first().click();
@@ -302,13 +314,25 @@ test('全局搜索按模式与赛期展示真实 Endgame enemy occurrences', asy
   await page.goto(`/search?q=${encodeURIComponent('迷惘之渊的裁定者')}`);
   const endgame = page.locator('section[aria-labelledby="search-results-endgame"]');
   await expect(endgame.locator('#search-results-endgame')).toBeVisible();
-  await expect(endgame.locator('#search-results-endgame-as')).toBeVisible();
+  const nodes = endgame.locator('[data-occurrence-node]');
+  await expect(nodes).toHaveCount(new Set(endgameTarget.occurrences.map(nodeKey)).size);
   await expect(
-    endgame.getByRole('heading', { level: 4, name: '遗忘冽风', exact: true })
-  ).toBeVisible();
-  for (const mode of ['moc', 'pf', 'aa'])
-    await expect(endgame.locator(`#search-results-endgame-${mode}`)).toHaveCount(0);
-
+    endgame.locator('[data-occurrence-mode]:not([data-occurrence-mode="as"])')
+  ).toHaveCount(0);
+  await expect(nodes.first().locator('[data-occurrence-segment="mode"]')).toBeVisible();
+  await expect(nodes.first().locator('[data-occurrence-segment="encounter"]')).toHaveText(/01$/);
+  const endgameShard = readShard(endgameTarget.id);
+  const endgameLevels = endgameTarget.occurrences.map(({ locator }) =>
+    String(endgameShard.occurrences[endgameOccurrenceLocatorKey(locator)].level)
+  );
+  const displayedPeriods = async () => [
+    ...new Set(
+      (await nodes.locator('[data-occurrence-segment="period"]').allTextContents()).map((name) =>
+        name.trim()
+      )
+    )
+  ];
+  expect(await displayedPeriods()).toEqual(asPeriodNames(endgameShard));
   const cards = endgame.locator('[data-endgame-enemy-card]');
   await expect(cards).toHaveCount(endgameCount);
   expect(
@@ -327,14 +351,9 @@ test('全局搜索按模式与赛期展示真实 Endgame enemy occurrences', asy
   await expect(page.locator('a.entity-overview-card[href="/enemies/4064012/"]')).toBeVisible();
 
   await page.goto(`/search?q=${encodeURIComponent('末日歧途的盗火者')}`);
-  const seasons = page
-    .locator('section[aria-labelledby="search-results-endgame"]')
-    .getByRole('heading', { level: 4 });
   const nextTarget = index.endgameTargets.find((target) => target.name === '末日歧途的盗火者')!;
-  await expect(seasons).toHaveCount(
-    new Set(nextTarget.occurrences.map(({ locator }) => locator.groupId)).size
-  );
-  await expect(seasons).toContainText(['遗忘冽风', '金血恶兽']);
+  await expect(nodes).toHaveCount(new Set(nextTarget.occurrences.map(nodeKey)).size);
+  expect(await displayedPeriods()).toEqual(asPeriodNames(readShard(nextTarget.id)));
   await expect(page.locator('[data-endgame-enemy-card]')).toHaveCount(
     nextTarget.occurrences.length
   );
@@ -461,3 +480,87 @@ test('variant names and exact IDs navigate from aggregated Enemy results', async
   await expect(tied).toHaveCount(1);
   await expect(tied.locator('[data-matched-monster]')).toHaveCount(0);
 });
+
+for (const [route, inputId] of [
+  ['search', 'search-page-query'],
+  ['endgame', 'endgame-search-query']
+]) {
+  test(`${route} filters only loaded occurrences and keeps the pending query`, async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/search.json') || path.includes('-occurrences/')) requests.push(path);
+    });
+    await page.goto(`/${route}/?q=金血&keep=one&keep=two`);
+    const results = page.locator('[data-occurrence-results]');
+    const option = (mode: string) => results.locator(`[data-filter-value="${mode}"]`);
+    const input = page.locator('#' + inputId);
+    const nodes = results.locator('[data-occurrence-node]');
+    await expect(option('all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(nodes).toHaveCount(10);
+    const initial = [...requests];
+    expect(initial.some((path) => path.includes('/endgame-occurrences/'))).toBe(true);
+    const ordinary = page.locator('a.entity-overview-card');
+    const hrefs = () =>
+      ordinary.evaluateAll((cards) => cards.map((card) => card.getAttribute('href')));
+    const originalHrefs = await hrefs();
+    if (route === 'search') expect(originalHrefs.length).toBeGreaterThan(0);
+    await input.fill('4064010');
+    await option('as').click();
+    await expect(results.locator('[data-occurrence-empty]')).toBeVisible();
+    await expect(input).toHaveValue('4064010');
+    expect(await hrefs()).toEqual(originalHrefs);
+    await option('pf').click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.getAll('mode').join() === 'pf,as' &&
+        url.searchParams.getAll('keep').join() === 'one,two' &&
+        url.searchParams.get('q') === '金血'
+    );
+    const pf = results.locator('[data-occurrence-encounter="20234"]');
+    await expect(pf.locator('[data-occurrence-segment="mode"]')).toBeVisible();
+    const wave = pf.locator('[data-occurrence-wave="3"]');
+    await expect(wave.locator('[data-enemy-grid]')).toHaveCount(1);
+    const cards = wave.locator('[data-endgame-enemy-card]');
+    await expect(cards.locator('[data-endgame-enemy-link]')).toHaveCount(3);
+    expect(
+      new Set(
+        await cards.evaluateAll((items) =>
+          items.map((item) => item.getAttribute('data-monster-id'))
+        )
+      ).size
+    ).toBe(3);
+    await option('moc').click();
+    await option('aa').click();
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.getAll('mode').join() === 'moc,pf,as,aa'
+    );
+    await expect(option('all')).toHaveAttribute('aria-pressed', 'false');
+    const moc = results.locator('[data-occurrence-encounter="5512"]');
+    await expect(moc.locator('h3 a')).toHaveCount(1);
+    await expect(
+      moc.locator('[data-occurrence-wave="1"] [data-monster-id="4063010"]')
+    ).toBeVisible();
+    await expect(
+      moc.locator('[data-occurrence-wave="2"] [data-monster-id="4064010"]')
+    ).toBeVisible();
+    expect(requests).toEqual(initial);
+    await results.locator('.search-result-window button').click();
+    await expect(nodes).toHaveCount(20);
+    await input.press('Enter');
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('q') === '4064010' &&
+        url.searchParams.getAll('mode').join() === 'moc,pf,as,aa' &&
+        url.searchParams.getAll('keep').join() === 'one,two'
+    );
+    await expect(moc.locator('[data-occurrence-position]')).toHaveCount(1);
+    await expect(moc.locator('[data-occurrence-wave="2"]')).toBeVisible();
+    await page.goBack();
+    await expect(input).toHaveValue('金血');
+    await expect(nodes).toHaveCount(10);
+    await page.reload();
+    await expect(option('aa')).toHaveAttribute('aria-pressed', 'true');
+    await expect(nodes).toHaveCount(10);
+  });
+}
