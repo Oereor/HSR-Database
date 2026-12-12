@@ -23,6 +23,7 @@ import {
 import { assertDataRoot, generatedRoot, resolveDataRoot, sourceCommit } from './paths.js';
 import { ensureSearchDocuments, searchArtifactPaths } from './search-documents.js';
 import { getGeneratedLocales } from './locale-registry.js';
+import { occurrenceLabelCheck } from './validation/enemy-occurrences.js';
 import { syncData } from './sync.js';
 import { withProcessTelemetry } from '../deployment/telemetry.js';
 import { readTextMapWithDigest } from './source-metadata.js';
@@ -55,7 +56,9 @@ async function cacheValid(candidate: DataManifest | undefined): Promise<boolean>
       JSON.stringify(await readRatingV2BenchmarkInput())
     )
       return false;
-    await validateGeneratedArtifacts(candidate);
+    const labels = occurrenceLabelCheck();
+    await validateGeneratedArtifacts(candidate, undefined, labels);
+    if (!labels.matches()) return false;
     for (const { locale } of getGeneratedLocales()) {
       const productRoot = path.join(generatedRoot, 'views', locale);
       const homepage: HomepageVersionData = JSON.parse(

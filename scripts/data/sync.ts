@@ -104,6 +104,8 @@ import {
   type LocaleConfig
 } from './locale-registry.js';
 import { getLocaleProjectionPolicy } from './projection/policy.js';
+import { assertEnemyOccurrenceParity } from './validation/enemy-occurrences.js';
+import { buildEnemyOccurrenceShards } from './enemy-occurrences.js';
 import { buildEndgameOccurrenceShards } from './endgame-occurrence-shards.js';
 import { assertCrossLocaleStructuralParity } from './structural-parity.js';
 import { assertEnglishCjkReport, auditEnglishCjk } from './english-cjk.js';
@@ -944,13 +946,17 @@ export async function syncData(): Promise<DataManifest> {
       sourceMetadata.gameVersion
     );
     assertHomepageVersionData(homepage, homepageCatalogs);
-    const occurrenceShards = buildEndgameOccurrenceShards({
+    const occurrenceInput = {
       locale: config.locale,
       datasets: endgame.datasets,
       enemies,
-      targets: globalSearchIndex.endgameTargets,
       presentation: projectionPolicy.endgameView
+    };
+    const occurrenceShards = buildEndgameOccurrenceShards({
+      ...occurrenceInput,
+      targets: globalSearchIndex.endgameTargets
     });
+    const enemyOccurrences = buildEnemyOccurrenceShards(occurrenceInput);
     return {
       config,
       runtime,
@@ -978,6 +984,7 @@ export async function syncData(): Promise<DataManifest> {
       searchInputs,
       globalSearchIndex,
       occurrenceShards,
+      enemyOccurrences,
       homepage,
       enemyAudit
     };
@@ -992,6 +999,7 @@ export async function syncData(): Promise<DataManifest> {
         assertCrossLocaleStructuralParity(baseProjection, projection)
       ])
   );
+  assertEnemyOccurrenceParity(projections[0].enemyOccurrences, projections[1].enemyOccurrences);
   const nextGeneratedRoot = `${generatedRoot}.next`;
   const nextStaticGeneratedRoot = `${staticGeneratedRoot}.next`;
   await resetDirectory(nextGeneratedRoot);
@@ -1105,6 +1113,13 @@ export async function syncData(): Promise<DataManifest> {
         `static/generated/${filename}`
       );
     }
+    for (const [id, shard] of Object.entries(projection.enemyOccurrences))
+      await writeArtifact(
+        nextGeneratedRoot,
+        `views/${projectedLocale}/enemy-occurrences/${id}`,
+        shard,
+        { locale: projectedLocale }
+      );
     if (projectedLocale === 'en')
       for (const [targetId, shard] of Object.entries(projection.occurrenceShards))
         await writeArtifact(
@@ -1197,6 +1212,12 @@ export async function syncData(): Promise<DataManifest> {
           textMapDigest: projection.runtime.textMapDigest,
           counts: countsOf(projection),
           endgame: projection.endgame.audit.summary,
+          enemyOccurrences: Object.fromEntries(
+            Object.entries(projection.enemyOccurrences).map(([id, shard]) => [
+              id,
+              Object.keys(shard.variants)
+            ])
+          ),
           search: {
             documents: projection.globalSearchIndex.documents.length,
             endgameTargets: projection.globalSearchIndex.endgameTargets.length,

@@ -769,6 +769,7 @@ export interface DataManifest {
         number
       >;
       endgame: import('./endgame.js').EndgameManifestSummary;
+      enemyOccurrences: Record<string, string[]>;
       search: {
         documents: number;
         endgameTargets: number;

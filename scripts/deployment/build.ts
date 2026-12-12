@@ -10,7 +10,11 @@ import {
 } from './prepare.js';
 import { runPnpm } from './run-pnpm.js';
 import { logFileSummary, summarizeDirectory, withProcessTelemetry } from './telemetry.js';
-import { verifyBuildAssetClosure, verifyBuildSmoke } from './verify-build.js';
+import {
+  verifyBuildAssetClosure,
+  verifyBuildSmoke,
+  verifyEnemyOccurrenceOutputs
+} from './verify-build.js';
 import { verifyBuildPageRoutes } from './verify-routes.js';
 
 export type BuildProfile = 'preview' | 'production' | 'development' | 'ci';
@@ -233,7 +237,10 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
     await timed('vite-build', () => runPnpm(['exec', 'vite', 'build'], env));
     const { localizedHref } = await import('../../src/lib/i18n/routing.js');
     const rootPagePaths = manifest.publicLocales.map((locale) => localizedHref('/', locale));
-    await timed('output-smoke', () => verifyBuildSmoke(rootPagePaths));
+    await timed('output-smoke', async () => {
+      await verifyBuildSmoke(rootPagePaths);
+      await verifyEnemyOccurrenceOutputs(manifest);
+    });
     if (fullIntegrity) {
       const summary = await timed('deploy-verify', () => verifyBuildAssetClosure());
       logFileSummary('build-output', summary);

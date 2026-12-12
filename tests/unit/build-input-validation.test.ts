@@ -512,6 +512,7 @@ async function createFixture(): Promise<Fixture> {
       textMapDigest: canonicalJsonDigest(textMaps[locale].value),
       counts: { characters: 1, lightCones: 1, relics: 1, relicProperties: 1, enemies: 1 },
       endgame: {},
+      enemyOccurrences: {},
       search: { documents: 1, endgameTargets: 1, occurrenceReferences: 0, occurrenceShards: 1 },
       localization: {
         total: 0,
@@ -655,6 +656,13 @@ describe('production build-input validation', () => {
     fixture.manifest.ratingV2PolicyInput.sha256 = '0'.repeat(64);
     await fixture.writeManifest();
     await expect(fixture.validate()).rejects.toThrow('Rating V2 policy input mismatch');
+  });
+
+  it('rejects availability without a corresponding template shard', async () => {
+    const fixture = await createFixture();
+    fixture.manifest.locales.en.enemyOccurrences['4'] = ['4'];
+    await fixture.writeManifest();
+    await expect(fixture.validate()).rejects.toThrow(/inventory|schema/i);
   });
 
   it('rejects the old generated manifest and occurrence shard schemas', async () => {

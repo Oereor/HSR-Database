@@ -20,6 +20,8 @@ export interface EnemyMonsterPageData extends MonsterVariant {
 }
 
 export interface EnemyDetailPageData extends Enemy {
+  occurrenceMonsterIds: string[];
+  occurrenceRevision: string;
   portraitUrl?: string;
   monsters: EnemyMonsterPageData[];
 }

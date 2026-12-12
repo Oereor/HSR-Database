@@ -1,3 +1,11 @@
+import {
+  assertEnemyOccurrenceParity,
+  validateEnemyOccurrenceProjection
+} from './enemy-occurrences.js';
+import {
+  assertEnemyOccurrenceShard,
+  type EnemyOccurrenceShard
+} from '../../../src/lib/domain/enemy-occurrences.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../../src/lib/domain/endgame.js';
 import { assertSummonArtifacts } from './endgame-summons.js';
 import type { Character } from '../../../src/lib/domain/types.js';
@@ -294,6 +302,10 @@ export async function validateBuildInputs(
   const searchTargets = new Map<Locale, string[]>();
   const enemySearchDocuments = new Map<Locale, Map<string, Record<string, unknown>>>();
   const enemySearchInputs = new Map<Locale, unknown>();
+  const enemyOccurrences: Record<Locale, Record<string, EnemyOccurrenceShard>> = {
+    'zh-CN': {},
+    en: {}
+  };
   const englishShards = new Map<string, EndgameOccurrenceShard>();
   const playerEquipment = new Map<Locale, { lightCones: string[]; relicSets: string[] }>();
 
@@ -442,6 +454,19 @@ export async function validateBuildInputs(
           return;
         }
         assertArtifactLocale(logicalPath, metadata);
+        const reverse = logicalPath.match(/^views\/(zh-CN|en)\/enemy-occurrences\/(\d+)$/);
+        if (reverse) {
+          const locale = reverse[1] as Locale;
+          const id = reverse[2];
+          assertEnemyOccurrenceShard(
+            value,
+            locale,
+            id,
+            manifest.locales[locale].enemyOccurrences[id] ?? []
+          );
+          enemyOccurrences[locale][id] = value;
+          return;
+        }
         const enemyDetailMatch = logicalPath.match(
           /^views\/(zh-CN|en)\/details\/enemies\/(\d+)\.json$/
         );
@@ -713,6 +738,12 @@ export async function validateBuildInputs(
     }
     if (ENDGAME_MODES.some((mode) => !datasets[mode]))
       throw new Error(`${locale} Endgame build inputs are incomplete`);
+    validateEnemyOccurrenceProjection(
+      locale,
+      datasets as EndgameDatasetByMode,
+      enemyDetails.get(locale) ?? [],
+      enemyOccurrences[locale]
+    );
     const inventory = buildGeneratedRouteInventory(
       manifest.routes,
       datasets as EndgameDatasetByMode,
@@ -732,6 +763,7 @@ export async function validateBuildInputs(
       throw new Error(`${locale} search target inventory does not resolve to enemy routes`);
   }
 
+  assertEnemyOccurrenceParity(enemyOccurrences['zh-CN'], enemyOccurrences.en);
   if (!exactSet([...englishShards.keys()], searchTargets.get('en') ?? []))
     throw new Error('English Endgame occurrence shard inventory does not match search targets');
 
