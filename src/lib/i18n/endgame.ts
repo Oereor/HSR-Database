@@ -60,6 +60,9 @@ export function getEndgameSearchEncounterLabel(
       ? name
       : m.endgame_local_stage_current({ label: number }, options);
   if (mode === 'pf') return m.endgame_local_difficulty_label({ number }, options);
+  // AS names can repeat the season name. The occurrence heading already includes it.
+  if (mode === 'as' && ordinal !== undefined)
+    return m.endgame_local_difficulty_label({ number: String(ordinal).padStart(2, '0') }, options);
   if (name && useName) return name;
   if (mode === 'as') return m.endgame_local_difficulty_label({ number }, options);
   if (variant === 'preliminary') return m.endgame_search_knight({ number }, options);

@@ -22,7 +22,10 @@ import {
 } from '../../src/lib/search/search';
 import { createEndgameSearchExpander, matchEndgamePeriods } from '../../src/lib/search/endgame';
 import { overviewSearch } from '../../src/lib/search/overview';
-import { groupEndgameSearchEncounters } from '../../src/lib/search/presentation';
+import {
+  groupOccurrenceNodes,
+  type OccurrenceSeason
+} from '../../src/lib/domain/endgame-positions';
 import { bestSearchEvidence, searchRankClass } from '../../src/lib/search/ranking';
 import type { EndgameEncounter, EndgameMode } from '../../src/lib/domain/endgame';
 import { getEndgameSearchEncounterLabel } from '../../src/lib/i18n/endgame';
@@ -128,17 +131,121 @@ it.each([
       key: 'only-match',
       occurrence: occurrence('Only match')
     };
-    const [encounter] = groupEndgameSearchEncounters([enemy], {
-      '1': {
-        label: 'Encounter',
-        waveCountsBySlot: otherSlot ? { 1: [1], 2: waves } : { 2: waves }
+    const [node] = groupOccurrenceNodes([
+      {
+        mode,
+        period: { groupId: 1, name: 'Period', dateLabel: '', encounterCount: 1 },
+        enemies: [enemy],
+        metadata: {
+          '1': {
+            label: 'Encounter',
+            waveCountsBySlot: otherSlot ? { 1: [1], 2: waves } : { 2: waves }
+          }
+        }
       }
-    });
-    const [position] = encounter.positions;
-    expect([position.node, position.stage, position.wave]).toEqual(labels);
-    expect(position.enemies).toEqual([enemy]);
+    ]);
+    const [position] = node.positions;
+    expect([node.node, position.stage, position.wave]).toEqual(labels);
+    expect(position.directCards).toEqual([enemy]);
   }
 );
+
+describe('occurrence node display', () => {
+  const season = (mode: EndgameMode, groupId: number, begin?: string): OccurrenceSeason => ({
+    mode,
+    period: {
+      groupId,
+      name: 'Same period',
+      dateLabel: '',
+      encounterCount: 1,
+      schedule: begin ? { begin, end: '2030-01-01 00:00:00' } : undefined
+    },
+    metadata: { 1: { label: 'Same encounter', waveCountsBySlot: { 1: [2, 2], 2: [2] } } },
+    enemies: [
+      { key: 'only', occurrence: occurrence('Enemy'), ...reference(locator({ mode, groupId })) }
+    ]
+  });
+
+  it('orders by actual dates and structural IDs independently of the matching titles', () => {
+    const start = '2025-01-01 00:00:00';
+    const seasons = [
+      season('aa', 2),
+      season('as', 3, start),
+      season('aa', 4),
+      season('moc', 3, start),
+      season('pf', 1, '2026-01-01 00:00:00')
+    ];
+    const moc = seasons[3];
+    moc.enemies.unshift({
+      ...moc.enemies[0],
+      key: 'other',
+      ...reference(locator({ groupId: 3, battleSlot: 2 }), { battle: 1 })
+    });
+    expect(
+      groupOccurrenceNodes(seasons).map((n) => [n.mode, n.period.groupId, n.battleSlot])
+    ).toEqual([
+      ['pf', 1, 1],
+      ['moc', 3, 1],
+      ['moc', 3, 2],
+      ['as', 3, 1],
+      ['aa', 4, 1],
+      ['aa', 2, 1]
+    ]);
+  });
+
+  it('shares a wave across hits and hosts but separates stages, repeated monsters and local wave numbers', () => {
+    const as = season('as', 1);
+    const first = as.enemies[0];
+    const hit = (key: string, monsterId: number, card: number, stage = 0, wave = 0) => ({
+      key,
+      occurrence: occurrence(key),
+      ...reference(
+        locator({
+          mode: 'as',
+          monsterId,
+          // A stage configuration can be referenced twice in a single battle.
+          stageId: 10,
+          wave: { kind: 'fixed', number: wave + 1 }
+        }),
+        { card, stage, wave }
+      )
+    });
+    const summon = (id: number, card: number) => ({
+      ...hit('summon' + id, id, card),
+      host: { monsterId: id, name: 'Same host name' }
+    });
+    as.enemies = [
+      hit('stage2', 1, 0, 1),
+      summon(6, 3),
+      hit('wave2', 1, 0, 0, 1),
+      hit('second', 2, 1),
+      summon(5, 2),
+      first
+    ];
+    const [node] = groupOccurrenceNodes([as]);
+    expect(
+      node.positions.map((p) => [
+        p.stage,
+        p.wave,
+        p.directCards.map((c) => c.key),
+        p.summonedGroups.map((g) => [g.host.monsterId, g.cards.map((c) => c.key)])
+      ])
+    ).toEqual([
+      [
+        1,
+        1,
+        ['only', 'second'],
+        [
+          [5, ['summon5']],
+          [6, ['summon6']]
+        ]
+      ],
+      [1, 2, ['wave2'], []],
+      [2, 1, ['stage2'], []]
+    ]);
+    expect(as.enemies[0].key).toBe('stage2');
+  });
+});
 
 it.each(['zh-CN', 'en'] as const)('chooses one encounter title per mode (%s)', (locale) => {
   const options = { locale };
@@ -155,7 +262,10 @@ it.each(['zh-CN', 'en'] as const)('chooses one encounter title per mode (%s)', (
   expect(title('moc')).toBe(m.endgame_local_stage_current({ label: 12 }, options));
   expect(title('moc', { ...floor, ordinal: undefined })).toBe(floor.name);
   expect(title('pf')).toBe(m.endgame_local_difficulty_label({ number: 12 }, options));
-  expect(title('as')).toBe(floor.name);
+  expect(title('as', { ...floor, ordinal: 4 })).toBe(
+    m.endgame_local_difficulty_label({ number: '04' }, options)
+  );
+  expect(title('as', { ...floor, ordinal: undefined })).toBe(floor.name);
   expect(title('as', { ...floor, name: undefined })).toBe(title('pf'));
   const king = { ...floor, variant: 'boss-normal' as const, name: 'Localized King' };
   expect(title('aa', king)).toBe(king.name);
@@ -520,12 +630,16 @@ describe('Search V2', () => {
       expect(enemies.map(({ locator }) => locator)).toEqual(
         positions.map(({ locator }) => locator)
       );
-      const encounters = groupEndgameSearchEncounters(enemies);
-      expect(encounters.map(({ id }) => id)).toEqual(['knight:one', 'king:hard']);
-      expect(encounters[0].positions.map(({ wave, enemies }) => [wave, enemies.length])).toEqual([
-        [1, 2],
-        [2, 1]
+      const nodes = groupOccurrenceNodes([
+        { ...result.results.anomalyArbitration[0], mode: 'aa', metadata: {} }
       ]);
+      expect(nodes.map(({ encounterId }) => encounterId)).toEqual(['knight:one', 'king:hard']);
+      expect(nodes[0].positions.map(({ wave, directCards }) => [wave, directCards.length])).toEqual(
+        [
+          [1, 2],
+          [2, 1]
+        ]
+      );
       expect(fetchShard.mock.calls).toEqual([
         ['700', 'zh-CN'],
         ['701', 'zh-CN']
