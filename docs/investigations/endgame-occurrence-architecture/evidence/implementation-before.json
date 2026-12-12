@@ -1,0 +1,23 @@
+{
+  "files": 8886,
+  "bytes": 601987253,
+  "images": "356d235b47c5eb3f17c97975daf433d87bd398fe845730b0772e157c46001fc3",
+  "zh-CN": {
+    "index": "c66c0f46626b6f4e1e7b6bdb2dd6f9c6b9a130b5b54576064cbdbf1c354dde6e",
+    "searchCount": 195,
+    "shards": "90428c8900e48916b5d7dd3310d37df589657ec33fec6b4996ea305f78c950ac",
+    "groups": 120,
+    "encounters": "7af384413cec87b1b443c55a6775dce86b4ab58a4d69cba39549a857ce845816",
+    "html": { "total": 77549391, "percentiles": [107678, 155866, 192375, 260558, 338331] },
+    "pageData": { "total": 16795283, "percentiles": [16262, 49455, 82408, 137012, 197059] }
+  },
+  "en": {
+    "index": "667a413213b1203d22bd46fd938a507ff61a37e82460445d028ea3fefdbdae59",
+    "searchCount": 195,
+    "shards": "81202da0e1e84c63b4928671eb2133bbc54876b8a672ce2773d95187ec2fd69f",
+    "groups": 120,
+    "encounters": "db4465d8355b349456ee4fb8a9832e48649ec27f50ba1c63bd8bad616b1c7c4d",
+    "html": { "total": 77997350, "percentiles": [108205, 158529, 193621, 263948, 339321] },
+    "pageData": { "total": 16875885, "percentiles": [16378, 49420, 82407, 137266, 196993] }
+  }
+}

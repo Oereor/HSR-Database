@@ -81,7 +81,7 @@ for (const locale of ['zh-CN', 'en']) {
         );
       assert.deepEqual(targets(v), targets(page));
       const k = mode + ':' + g.groupId;
-      for (const [i, e] of g.encounters.entries()) {
+      for (const e of g.encounters) {
         metadata[k + ':' + e.id] = {
           label: label(mode, e, locale, !g.encounters.some((x) => x !== e && x.name === e.name)),
           waveCountsBySlot: Object.fromEntries(
@@ -129,7 +129,8 @@ for (const locale of ['zh-CN', 'en']) {
       assert.equal(host.monsterId, l.monsterId);
       const entry = { locator: l, order: o, level: item.level };
       rows.push({ ...entry, ...compact(item.occurrence) });
-      const { identity, ...card } = item.occurrence;
+      const card = { ...item.occurrence };
+      delete card.identity;
       rich.push({ ...entry, card });
       for (const { enemy, level } of host.summonTargets ?? []) {
         (summons[enemy.monsterTemplateId] ??= []).push({

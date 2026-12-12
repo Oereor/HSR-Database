@@ -1,9 +1,6 @@
 {
   "chromium": "153.0.8010.12",
-  "viewport": [
-    1440,
-    900
-  ],
+  "viewport": [1440, 900],
   "network": {
     "/enemies/1002015/": {
       "count": 116,
@@ -146,10 +143,7 @@
         ]
       },
       "repeatFetch": 2,
-      "requests": [
-        "/generated/zh-CN/search.json",
-        "/generated/zh-CN/endgame-occurrences/1002020"
-      ]
+      "requests": ["/generated/zh-CN/search.json", "/generated/zh-CN/endgame-occurrences/1002020"]
     },
     "search": {
       "before": {
@@ -236,9 +230,7 @@
         ]
       },
       "repeatFetch": 1,
-      "requests": [
-        "/generated/zh-CN/endgame-occurrences/1002020"
-      ]
+      "requests": ["/generated/zh-CN/endgame-occurrences/1002020"]
     },
     "retry": {
       "attempts": 2,
@@ -531,10 +523,7 @@
       "selected": "?encounter=5403",
       "y": 0
     },
-    "slots": [
-      "1",
-      "2"
-    ],
+    "slots": ["1", "2"],
     "before": {
       "path": "/endgame/moc/1035/?encounter=5403",
       "selected": "?encounter=5403",

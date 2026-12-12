@@ -1,3 +1,4 @@
+import { format } from 'prettier';
 // Run from HSR-Database with the existing production preview bound to loopback.
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -286,7 +287,7 @@ try {
   await nav();
   writeFileSync(
     new URL('../evidence/browser.json', import.meta.url),
-    JSON.stringify(report, null, 2) + '\n'
+    await format(JSON.stringify(report), { parser: 'json', printWidth: 100 })
   );
 } finally {
   await browser.close();

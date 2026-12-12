@@ -145,7 +145,8 @@ for (const locale of ['zh-CN', 'en']) {
                     'build/' + (locale === 'en' ? 'en/' : '') + 'enemies/' + id + '/index.html'
                   )
                 );
-                const { summonTargets, portraitUrl, ...direct } = item;
+                const { portraitUrl, ...direct } = item;
+                delete direct.summonTargets;
                 assert.deepEqual(
                   direct,
                   buildOccurrenceView(x, ref, fixed ? batch.length : undefined)
@@ -261,10 +262,11 @@ for (const locale of ['zh-CN', 'en']) {
     for (const { grid } of entries) assert.deepEqual(shard.occurrences[grid.key], grid);
     const periods = [
       ...new Map(
-        entries.map(({ locator, period: { status, ...period } }) => [
-          locator.mode + ':' + locator.groupId,
-          { mode: locator.mode, period }
-        ])
+        entries.map(({ locator, period: source }) => {
+          const period = { ...source };
+          delete period.status;
+          return [locator.mode + ':' + locator.groupId, { mode: locator.mode, period }];
+        })
       ).values()
     ];
     assert.deepEqual(shard.periods, periods);
