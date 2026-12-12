@@ -140,19 +140,22 @@ async function getEnemyReference(
   return pending;
 }
 
-export async function getEndgameLanding(locale: SearchLocale) {
-  const presentation = getEndgamePeriodPresentation(locale);
+export async function getOccurrenceMetadata(locale: SearchLocale) {
   const datasets = await Promise.all(ENDGAME_MODES.map((mode) => getEndgameDataset(mode, locale)));
-  const modes = datasets.map(({ mode, groups }) =>
-    Object.assign(buildModeView(mode, groups, presentation), getEndgameModeCopy(mode, locale))
-  );
-  const encounterMetadata = Object.fromEntries(
+  return Object.fromEntries(
     datasets.flatMap(({ mode, groups }) =>
       groups.map(
         (group) => [`${mode}:${group.groupId}`, getEndgameEncounterMetadata(group, locale)] as const
       )
     )
   );
+}
+
+export async function getEndgameLanding(locale: SearchLocale) {
+  const [modes, encounterMetadata] = await Promise.all([
+    Promise.all(ENDGAME_MODES.map((mode) => getEndgameMode(mode, locale))),
+    getOccurrenceMetadata(locale)
+  ]);
   return { modes, encounterMetadata };
 }
 

@@ -25,8 +25,6 @@ import {
 } from './normalization.js';
 import { bestSearchEvidence, compareSearchMatches, type RankedSearchMatch } from './ranking.js';
 
-export { endgameSearchSeasonsForMode } from './endgame.js';
-
 export interface GlobalSearchCatalogs {
   characters: CatalogEntry[];
   lightCones: CatalogEntry[];

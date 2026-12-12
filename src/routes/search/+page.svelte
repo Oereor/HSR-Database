@@ -5,7 +5,6 @@
   import { page } from '$app/stores';
   import CharacterOverviewCard from '$lib/components/character/CharacterOverviewCard.svelte';
   import EnemyOverviewCard from '$lib/components/enemy/EnemyOverviewCard.svelte';
-  import GameText from '$lib/components/shared/GameText.svelte';
   import LightConeOverviewCard from '$lib/components/light-cone/LightConeOverviewCard.svelte';
   import OverviewGrid from '$lib/components/shared/OverviewGrid.svelte';
   import OverviewHero from '$lib/components/shared/OverviewHero.svelte';
@@ -13,18 +12,16 @@
   import SearchBar from '$lib/components/search/SearchBar.svelte';
   import SearchResultWindow from '$lib/components/search/SearchResultWindow.svelte';
   import SectionHeading from '$lib/components/shared/SectionHeading.svelte';
-  import EndgameEnemyGrid from '$lib/components/endgame/EndgameEnemyGrid.svelte';
+  import EndgameSearchResults from '$lib/components/endgame/EndgameSearchResults.svelte';
   import {
     getCharacterPreviewUrl,
     getLightConePreviewUrl,
     getRelicSetIconUrl
   } from '$lib/data/visual-assets';
-  import { ENDGAME_MODES } from '$lib/domain/endgame-view';
-  import { createGlobalSearchService, endgameSearchSeasonsForMode } from '$lib/search/search';
-  import { SEARCH_DISPLAY_BATCH, windowEndgameSeasons } from '$lib/search/presentation';
+  import { createGlobalSearchService } from '$lib/search/search';
+  import { SEARCH_DISPLAY_BATCH, withSearchQuery } from '$lib/search/presentation';
   import { formatDocumentTitle } from '$lib/site';
-  import { getEndgameModeCopy } from '$lib/i18n/endgame';
-  import { localizedHref, trailingSlashHref } from '$lib/i18n/routing';
+  import { localizedHref } from '$lib/i18n/routing';
   import type { PageData } from './$types';
   import { useTrailblazerPreference } from '$lib/client/trailblazer-preference';
   import { staticCharacterSearchEntry } from '$lib/search/character-search';
@@ -47,37 +44,26 @@
   let searchUnavailable = false;
   let requestSequence = 0;
   const initialLimits = () => ({
-    characters: 100,
-    lightCones: 100,
-    relics: 100,
-    enemies: 100,
-    moc: 100,
-    pf: 100,
-    as: 100,
-    aa: 100
+    characters: SEARCH_DISPLAY_BATCH,
+    lightCones: SEARCH_DISPLAY_BATCH,
+    relics: SEARCH_DISPLAY_BATCH,
+    enemies: SEARCH_DISPLAY_BATCH
   });
   let limits = initialLimits();
   $: characters = results.characters.flatMap((entry) =>
     staticCharacterSearchEntry(entry, $trailblazer.gender, normalizeSearchIdQuery(appliedQuery))
   );
-  $: endgameModes = ENDGAME_MODES.map((mode) => {
-    const seasons = endgameSearchSeasonsForMode(results.endgame, mode);
-    return {
-      mode,
-      label: getEndgameModeCopy(mode).label,
-      total: seasons.reduce((sum, season) => sum + season.enemies.length, 0),
-      seasons: windowEndgameSeasons(seasons, limits[mode])
-    };
-  }).filter(({ total }) => total);
-  $: resultCount =
-    characters.length +
-    results.lightCones.length +
-    results.relics.length +
-    results.enemies.length +
-    endgameModes.reduce((modeTotal, mode) => modeTotal + mode.total, 0);
+  $: hasEndgame = Object.values(results.endgame).some((seasons) => seasons.length > 0);
+  $: hasResults =
+    characters.length ||
+    results.lightCones.length ||
+    results.relics.length ||
+    results.enemies.length ||
+    hasEndgame;
 
   afterNavigate(({ to }) => {
     const nextQuery = to?.url.searchParams.get('q')?.trim() ?? '';
+    if (nextQuery === appliedQuery) return;
     appliedQuery = nextQuery;
     draftQuery = nextQuery;
     void applyQuery(nextQuery);
@@ -101,13 +87,12 @@
 
   async function submitSearch() {
     const nextQuery = draftQuery.trim();
-    await goto(
-      `${trailingSlashHref($page.url.pathname)}${nextQuery ? `?q=${encodeURIComponent(nextQuery)}` : ''}${$page.url.hash}`,
-      {
-        noScroll: true,
-        keepFocus: true
-      }
-    );
+    if (nextQuery === appliedQuery) {
+      draftQuery = nextQuery;
+      if (endgameUnavailable || searchUnavailable) await applyQuery(nextQuery);
+      return;
+    }
+    await goto(withSearchQuery($page.url, nextQuery), { noScroll: true, keepFocus: true });
   }
 </script>
 
@@ -132,7 +117,7 @@
   />
 </div>
 
-{#if appliedQuery && (resultCount || endgameUnavailable || searchUnavailable)}
+{#if appliedQuery && (hasResults || endgameUnavailable || searchUnavailable)}
   <div class="search-result-groups grid gap-12" aria-live="polite">
     {#if characters.length}
       <section class="search-result-section" aria-labelledby="search-results-characters">
@@ -219,44 +204,16 @@
       </section>
     {/if}
 
-    {#if endgameModes.length}
+    {#if hasEndgame}
       <section class="search-result-section" aria-labelledby="search-results-endgame">
         <SectionHeading level={1} id="search-results-endgame"
           >{m.search_results_endgame()}</SectionHeading
         >
-        <div class="search-endgame-modes grid min-w-0 gap-10">
-          {#each endgameModes as mode (mode.mode)}
-            <section
-              class="search-endgame-mode min-w-0"
-              aria-labelledby={`search-results-endgame-${mode.mode}`}
-            >
-              <SectionHeading level={2} id={`search-results-endgame-${mode.mode}`}>
-                {mode.label}
-              </SectionHeading>
-              <div class="search-endgame-seasons grid min-w-0 gap-8">
-                {#each mode.seasons as season (season.period.groupId)}
-                  <section
-                    class="search-endgame-season min-w-0"
-                    aria-labelledby={`search-results-endgame-${mode.mode}-${season.period.groupId}`}
-                  >
-                    <SectionHeading
-                      level={3}
-                      id={`search-results-endgame-${mode.mode}-${season.period.groupId}`}
-                    >
-                      <GameText text={season.period.name} />
-                    </SectionHeading>
-                    <EndgameEnemyGrid items={season.enemies} />
-                  </section>
-                {/each}
-              </div>
-              <SearchResultWindow
-                shown={limits[mode.mode]}
-                total={mode.total}
-                onLoadMore={() => (limits[mode.mode] += SEARCH_DISPLAY_BATCH)}
-              />
-            </section>
-          {/each}
-        </div>
+        <EndgameSearchResults
+          results={results.endgame}
+          encounterMetadata={data.encounterMetadata}
+          locale={data.searchIndex.locale}
+        />
       </section>
     {/if}
     {#if searchUnavailable}
