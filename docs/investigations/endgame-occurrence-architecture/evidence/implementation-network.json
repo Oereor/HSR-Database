@@ -1,0 +1,77 @@
+{
+  "chromium": "151.0.7922.34",
+  "visits": [
+    { "path": "/enemies/1002013/", "initial": 0, "shown": 0, "bodies": [], "requests": [] },
+    {
+      "path": "/enemies/1002015/?monster=100201502",
+      "initial": 0,
+      "shown": 3,
+      "bodies": [{ "encoded": 1713, "decoded": 19700, "transfer": 2013 }],
+      "switched": "100201501",
+      "afterSwitch": 0,
+      "requests": ["/generated/zh-CN/enemy-occurrences/1002015"]
+    },
+    {
+      "path": "/enemies/1002020/",
+      "initial": 0,
+      "shown": 12,
+      "bodies": [{ "encoded": 4418, "decoded": 63415, "transfer": 4718 }],
+      "switched": "100202022",
+      "afterSwitch": 4,
+      "requests": ["/generated/zh-CN/enemy-occurrences/1002020"]
+    },
+    {
+      "path": "/enemies/2023020/",
+      "initial": 0,
+      "shown": 17,
+      "bodies": [{ "encoded": 7465, "decoded": 140488, "transfer": 7765 }],
+      "aaLinks": true,
+      "requests": ["/generated/zh-CN/enemy-occurrences/2023020"]
+    },
+    { "path": "/enemies/1004026/", "initial": 0, "shown": 0, "bodies": [], "requests": [] },
+    {
+      "path": "/enemies/1004026/?monster=100402601",
+      "initial": 0,
+      "shown": 6,
+      "bodies": [{ "encoded": 2039, "decoded": 36050, "transfer": 2339 }],
+      "switched": "100402602",
+      "afterSwitch": 6,
+      "requests": ["/generated/zh-CN/enemy-occurrences/1004026"]
+    },
+    {
+      "path": "/enemies/8002010/",
+      "initial": 0,
+      "shown": 21,
+      "bodies": [{ "encoded": 10450, "decoded": 265977, "transfer": 10750 }],
+      "requests": ["/generated/zh-CN/enemy-occurrences/8002010"]
+    },
+    {
+      "path": "/en/enemies/8002010/",
+      "initial": 0,
+      "shown": 21,
+      "bodies": [{ "encoded": 10475, "decoded": 269480, "transfer": 10775 }],
+      "requests": ["/generated/en/enemy-occurrences/8002010"]
+    },
+    {
+      "path": "/enemies/1002011/",
+      "initial": 0,
+      "shown": 4,
+      "bodies": [
+        { "encoded": 36391, "decoded": 36391, "transfer": 36691 },
+        { "encoded": 2985, "decoded": 36394, "transfer": 3285 }
+      ],
+      "rejectedWrongLocale": true,
+      "requests": [
+        "/generated/zh-CN/enemy-occurrences/1002011",
+        "/generated/zh-CN/enemy-occurrences/1002011"
+      ]
+    },
+    {
+      "path": "/enemies/1002040/",
+      "initial": 0,
+      "shown": 31,
+      "bodies": [{ "encoded": 9007, "decoded": 221059, "transfer": 9307 }],
+      "requests": ["/generated/zh-CN/enemy-occurrences/1002040"]
+    }
+  ]
+}

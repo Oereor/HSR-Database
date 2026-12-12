@@ -1,0 +1,49 @@
+{
+  "files": 9429,
+  "bytes": 623696082,
+  "images": "356d235b47c5eb3f17c97975daf433d87bd398fe845730b0772e157c46001fc3",
+  "zh-CN": {
+    "index": "c66c0f46626b6f4e1e7b6bdb2dd6f9c6b9a130b5b54576064cbdbf1c354dde6e",
+    "searchCount": 195,
+    "shards": "90428c8900e48916b5d7dd3310d37df589657ec33fec6b4996ea305f78c950ac",
+    "groups": 120,
+    "encounters": "7af384413cec87b1b443c55a6775dce86b4ab58a4d69cba39549a857ce845816",
+    "html": { "total": 78030092, "percentiles": [108483, 157040, 193525, 261708, 339481] },
+    "pageData": { "total": 16878294, "percentiles": [16384, 49583, 82533, 137149, 197194] },
+    "occurrences": {
+      "files": 270,
+      "variants": 613,
+      "directOnly": 391,
+      "summonedOnly": 191,
+      "both": 31,
+      "direct": 8580,
+      "summoned": 2502,
+      "largest": "1022010",
+      "raw": { "total": 10087065, "percentiles": [15962, 110118, 154130, 230126, 370155] },
+      "gzip": { "total": 691936, "percentiles": [1668, 5715, 7306, 9189, 12640] },
+      "brotli": { "total": 548983, "percentiles": [1406, 4330, 5393, 6566, 8301] }
+    }
+  },
+  "en": {
+    "index": "667a413213b1203d22bd46fd938a507ff61a37e82460445d028ea3fefdbdae59",
+    "searchCount": 195,
+    "shards": "81202da0e1e84c63b4928671eb2133bbc54876b8a672ce2773d95187ec2fd69f",
+    "groups": 120,
+    "encounters": "db4465d8355b349456ee4fb8a9832e48649ec27f50ba1c63bd8bad616b1c7c4d",
+    "html": { "total": 78487604, "percentiles": [109056, 159132, 194784, 265123, 340484] },
+    "pageData": { "total": 16958882, "percentiles": [16500, 49548, 82532, 137403, 197128] },
+    "occurrences": {
+      "files": 270,
+      "variants": 613,
+      "directOnly": 391,
+      "summonedOnly": 191,
+      "both": 31,
+      "direct": 8580,
+      "summoned": 2502,
+      "largest": "1022010",
+      "raw": { "total": 10221122, "percentiles": [16182, 111478, 155291, 234849, 376297] },
+      "gzip": { "total": 680388, "percentiles": [1617, 5715, 7377, 9195, 12661] },
+      "brotli": { "total": 547461, "percentiles": [1383, 4374, 5505, 6690, 8484] }
+    }
+  }
+}

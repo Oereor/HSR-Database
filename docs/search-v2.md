@@ -85,6 +85,8 @@ Endgame 总览用赛期和关卡链接组织出场卡片。定位标签依据完
 当前实现没有 Worker、数据库、模糊检索或 suggestions。
 对应模块见 [search/](../src/lib/search/)与 [search-index.ts](../src/lib/domain/search-index.ts)；不把历史 173 名称桶或 8,167 locators 当作当前上限。
 
+敌方百科的[出现位置](architecture/localization-and-data-generation.md#enemy-appearances)与搜索共用展示位置、卡片和关卡标签。搜索继续按模板检索预置单位，独立的百科投影按具体变体反查预置及召唤关联。调整共享代码时同时核对搜索分片和关卡详情。
+
 ## 验证与调查入口
 
 机制修改优先使用现有 `search.test.ts`、`search-metadata.test.ts`、`flexsearch-contract.test.ts` 与 `endgame-search-assets.test.ts`，按实际风险选择。
