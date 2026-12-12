@@ -1,4 +1,5 @@
-import type { EndgameEncounter, EndgameMode } from '../domain/endgame.js';
+import type { EndgameSeasonMetadata } from '../domain/endgame-occurrences.js';
+import type { EndgameEncounter, EndgameGroup, EndgameMode } from '../domain/endgame.js';
 import type { EndgamePeriodPresentation } from '../domain/endgame-view.js';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -81,4 +82,30 @@ export function getEndgamePeriodPresentation(locale: Locale): EndgamePeriodPrese
   return {
     groupName: (mode, groupId) => getEndgamePeriodFallbackName(mode, groupId, locale)
   };
+}
+
+/** Derive labels and positions from every sibling, even for partially matched encounters. */
+export function getEndgameEncounterMetadata(
+  { mode, encounters }: EndgameGroup,
+  locale: Locale
+): EndgameSeasonMetadata {
+  return Object.fromEntries(
+    encounters.map((encounter) => [
+      encounter.id,
+      {
+        label: getEndgameSearchEncounterLabel(
+          mode,
+          encounter,
+          locale,
+          !encounters.some((other) => other !== encounter && other.name === encounter.name)
+        ),
+        waveCountsBySlot: Object.fromEntries(
+          encounter.battles.map(({ slot, stages }) => [
+            slot,
+            stages.map(({ waveModel }) => waveModel.waves.length)
+          ])
+        )
+      }
+    ])
+  );
 }

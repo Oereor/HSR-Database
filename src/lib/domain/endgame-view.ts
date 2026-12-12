@@ -524,7 +524,11 @@ export function buildOccurrenceView(
   );
 }
 
-function buildSummonCard(target: SummonedEnemyOccurrence, reference?: EndgameEnemyReference) {
+export function buildSummonCard(
+  target: SummonedEnemyOccurrence,
+  reference?: EndgameEnemyReference,
+  presentation: EndgameViewPresentation = ZH_CN_ENDGAME_VIEW_PRESENTATION
+) {
   return {
     level: target.context.level,
     enemy: buildEnemyCardView(
@@ -539,7 +543,7 @@ function buildSummonCard(target: SummonedEnemyOccurrence, reference?: EndgameEne
         shared: target.hp.status === 'shared'
       },
       reference,
-      ZH_CN_ENDGAME_VIEW_PRESENTATION
+      presentation
     )
   };
 }
@@ -901,7 +905,7 @@ export function buildGroupView(
   };
 }
 
-function detailOccurrenceIdentity(occurrence: EnemyOccurrence): string {
+export function detailOccurrenceIdentity(occurrence: EnemyOccurrence): string {
   const base = occurrenceIdentity(occurrence);
   if (!occurrence.summonTargets?.length) return base;
   return JSON.stringify([
