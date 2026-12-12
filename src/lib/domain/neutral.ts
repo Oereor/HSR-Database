@@ -205,7 +205,8 @@ export interface CharacterDomain {
 }
 
 export interface LightConeDomain {
-  schemaVersion: 3;
+  schemaVersion: 4;
+  signatureAvatarId?: string;
   id: string;
   rarity: number;
   pathCode: string;

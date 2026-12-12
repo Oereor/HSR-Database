@@ -1,3 +1,4 @@
+import { readSignatures } from './signatures.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
@@ -49,6 +50,7 @@ export interface DataEnsureDependencies {
 async function cacheValid(candidate: DataManifest | undefined): Promise<boolean> {
   if (!candidate) return false;
   try {
+    if (candidate.signatureInput.sha256 !== (await readSignatures()).metadata.sha256) return false;
     if (candidate.ratingV2PolicyInput.sha256 !== (await readRatingV2PolicyInput()).metadata.sha256)
       return false;
     if (
@@ -118,6 +120,7 @@ async function cacheMatchesAvailableSource(
   );
   return (
     manifest.sourceCommit === source.commit &&
+    manifest.signatureInput.sha256 === (await readSignatures()).metadata.sha256 &&
     manifest.ratingV2PolicyInput.sha256 === (await readRatingV2PolicyInput()).metadata.sha256 &&
     !getGeneratedLocales().some(
       ({ locale }) => manifest.locales[locale].textMapDigest !== currentTextMapDigests[locale]

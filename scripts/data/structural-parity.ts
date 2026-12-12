@@ -34,7 +34,7 @@ aftertaste bossGuides traits judgmentQuadrant provenance ownerId periods occurre
 summonTargets context eliteCandidates eliteSelection confidence evidence factors file`;
 const neutralFieldsByDomain = {
   characters: fields(commonFields, statFields, characterFields, equipmentFields),
-  lightCones: fields(commonFields, statFields, equipmentFields),
+  lightCones: fields(commonFields, statFields, equipmentFields, 'signatureCharacter'),
   relics: fields(commonFields, equipmentFields),
   enemies: fields(commonFields, statFields, enemyFields),
   endgame: fields(commonFields, statFields, enemyFields, endgameFields),

@@ -1,3 +1,4 @@
+import { readSignatures, validateSignatures } from '../signatures.js';
 import {
   assertEnemyOccurrenceParity,
   validateEnemyOccurrenceProjection
@@ -8,7 +9,7 @@ import {
 } from '../../../src/lib/domain/enemy-occurrences.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../../src/lib/domain/endgame.js';
 import { assertSummonArtifacts } from './endgame-summons.js';
-import type { Character } from '../../../src/lib/domain/types.js';
+import type { Character, LightCone } from '../../../src/lib/domain/types.js';
 import type { EnhancementComparison } from '../../../src/lib/domain/enhancement-comparison.js';
 import {
   assertComparisonProfileReferences,
@@ -97,6 +98,7 @@ export interface BuildInputValidationOptions {
   sourceRoot?: string;
   sourceMetadata?: PreparedSourceMetadata;
   expectedCommit?: string;
+  signatureFile?: string;
   ratingV2PolicyFile?: string;
 }
 
@@ -290,6 +292,23 @@ export async function validateBuildInputs(
   if (manifest.dataRevision !== computeDataRevision(manifest))
     throw new Error('Generated data revision is stale');
 
+  const signatures = await readSignatures(options.signatureFile);
+  if (
+    stableBenchmarkSerialize(signatures.metadata) !==
+    stableBenchmarkSerialize(manifest.signatureInput)
+  )
+    throw new Error('Stale signature profile');
+  const signatureEntity = ({ id, rarity, path, name }: Character | LightCone) => ({
+    id,
+    rarity: rarity ?? 0,
+    pathCode: path ?? '',
+    name
+  });
+  const signatureCharacters = new Map<string, ReturnType<typeof signatureEntity>>();
+  const signatureCones = new Map<
+    string,
+    ReturnType<typeof signatureEntity> & Pick<LightCone, 'signatureCharacter'>
+  >();
   const catalogs = Object.fromEntries(
     manifest.generatedLocales.map((locale) => [locale, {}])
   ) as Record<Locale, Partial<Record<RouteCategory, string[]>>>;
@@ -340,11 +359,23 @@ export async function validateBuildInputs(
           comparisons.push(value);
           return;
         }
+        const coneMatch = logicalPath.match(
+          /^views\/(zh-CN|en)\/details\/light-cones\/(\d+)\.json$/
+        );
+        if (coneMatch) {
+          const cone = value as LightCone;
+          signatureCones.set(coneMatch[1] + ':' + coneMatch[2], {
+            ...signatureEntity(cone),
+            signatureCharacter: cone.signatureCharacter
+          });
+          return;
+        }
         const characterDetailMatch = logicalPath.match(
           /^views\/(zh-CN|en)\/details\/characters\/(\d+)\.json$/
         );
         if (characterDetailMatch) {
           const [, locale, id] = characterDetailMatch;
+          signatureCharacters.set(locale + ':' + id, signatureEntity(value as Character));
           const profiles = (value as Partial<Character>).profiles;
           if (!!profiles?.enhanced !== enhancementIds.has(id))
             throw new Error(`[enhancement] Profile inventory differs for ${locale}:${id}`);
@@ -484,6 +515,11 @@ export async function validateBuildInputs(
         if (catalogMatch) {
           const [, locale, category] = catalogMatch as [string, Locale, RouteCategory];
           catalogs[locale][category] = decimalIds(value, `${locale} ${category} catalog`);
+          if (
+            category === 'light-cones' &&
+            (value as LightCone[]).some((row) => 'signatureCharacter' in row)
+          )
+            throw new Error('Signature leaked into catalog');
           if (category === 'enemies') enemyCatalogs.set(locale, value as EnemyCatalogEntry[]);
           return;
         }
@@ -629,6 +665,26 @@ export async function validateBuildInputs(
     }
   );
 
+  for (const locale of manifest.generatedLocales) {
+    const characters = manifest.routes.characters
+      .map((id) => signatureCharacters.get(locale + ':' + id))
+      .filter((row) => row !== undefined);
+    const cones = manifest.routes['light-cones']
+      .map((id) => signatureCones.get(locale + ':' + id))
+      .filter((row) => row !== undefined);
+    validateSignatures(signatures.index, characters, cones);
+    for (const cone of cones) {
+      const id = signatures.index.get(cone.id);
+      const reference = cone.signatureCharacter;
+      if (
+        id
+          ? reference?.id !== id ||
+            reference.name !== signatureCharacters.get(locale + ':' + id)?.name
+          : reference !== undefined
+      )
+        throw new Error('Invalid localized signature ' + locale + ':' + cone.id);
+    }
+  }
   if (
     !trainingShared ||
     !exactSet(

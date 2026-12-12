@@ -34,6 +34,12 @@ export function assertDataManifest(value: unknown): asserts value is DataManifes
     throw new Error('Unsupported generated data manifest schema');
   if (
     typeof value.sourceCommit !== 'string' ||
+    !isRecord(value.signatureInput) ||
+    value.signatureInput.schemaVersion !== 1 ||
+    !Number.isSafeInteger(value.signatureInput.bytes) ||
+    Number(value.signatureInput.bytes) <= 0 ||
+    typeof value.signatureInput.sha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(value.signatureInput.sha256) ||
     !isRecord(value.ratingV2PolicyInput) ||
     value.ratingV2PolicyInput.schemaVersion !== 2 ||
     !Number.isSafeInteger(value.ratingV2PolicyInput.bytes) ||

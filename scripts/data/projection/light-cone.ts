@@ -36,8 +36,13 @@ export interface LightConeProjectionContext {
 
 export function projectLightCone(
   domain: LightConeDomain,
-  context: LightConeProjectionContext
+  context: LightConeProjectionContext & {
+    characterViewsById: ReadonlyMap<string, { id: string; name: string }>;
+  }
 ): LightConeView {
+  const character = domain.signatureAvatarId
+    ? context.characterViewsById.get(domain.signatureAvatarId)
+    : undefined;
   const field = (name: string) => ({ domain: 'light-cone', entityId: domain.id, field: name });
   const itemName = optionalText(context.resolver, domain.itemNameSource, field('itemName'));
   const name = domain.nameSource
@@ -46,6 +51,7 @@ export function projectLightCone(
   if (!name) throw new Error(`[light-cone.${domain.id}.name] localization absent`);
   return {
     id: domain.id,
+    ...(character ? { signatureCharacter: { id: character.id, name: character.name } } : {}),
     name,
     description: optionalText(context.resolver, domain.descriptionSource, field('description')),
     rarity: domain.rarity,

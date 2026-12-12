@@ -1,3 +1,4 @@
+import { readSignatures, validateSignatures } from './signatures.js';
 import { enhancementComparisonArtifact } from '../../src/lib/domain/enhancement-comparison.js';
 import { buildEnhancementComparisons } from './domain/enhancement-comparison.js';
 import {
@@ -610,7 +611,9 @@ export async function syncData(): Promise<DataManifest> {
   const allTables = tables as Record<string, Raw[]>;
   const tableSubset = (names: readonly string[]): Record<string, Raw[]> =>
     Object.fromEntries(names.map((name) => [name, allTables[name] ?? []]));
+  const signatures = await readSignatures();
   const lightConeDomains = buildLightConeDomain({
+    signatures: signatures.index,
     tables: tableSubset([
       'EquipmentConfig',
       'EquipmentSkillConfig',
@@ -668,6 +671,7 @@ export async function syncData(): Promise<DataManifest> {
   ]);
   const characterBuild = buildCharacterDomain({ tables: characterDomainSource });
   const characterDomains = characterBuild.characters;
+  validateSignatures(signatures.index, characterDomains, lightConeDomains);
   const enhancementBuild = buildEnhancementComparisons(characterDomainSource, characterDomains);
   const enhancementComparisonIds = enhancementBuild.comparisons.map(({ avatarId }) => avatarId);
   const enhancementSkillRows = comparisonSkillRows(characterDomainSource);
@@ -758,21 +762,6 @@ export async function syncData(): Promise<DataManifest> {
         )
       })
     );
-    const lightCones = lightConeDomains.map((domain) =>
-      withVariants((resolver) => projectLightCone(domain, { locale: config.locale, resolver }))
-    );
-    const lightConeCatalog: CatalogEntry[] = lightCones.map((lightCone) => {
-      const catalog: Partial<typeof lightCone> = { ...lightCone };
-      delete catalog.kind;
-      delete catalog.story;
-      delete catalog.passive;
-      delete catalog.baseStats;
-      delete catalog.trailblazerText;
-      return {
-        ...(catalog as CatalogEntry),
-        ...catalogTrailblazerText(lightCone, Object.keys(catalog))
-      };
-    });
     const relics = relicDomains.map((domain) =>
       withVariants((resolver) =>
         projectRelic(domain, {
@@ -815,6 +804,24 @@ export async function syncData(): Promise<DataManifest> {
       )
     );
     const characterViewsById = new Map(characters.map((character) => [character.id, character]));
+    const lightCones = lightConeDomains.map((domain) =>
+      withVariants((resolver) =>
+        projectLightCone(domain, { locale: config.locale, resolver, characterViewsById })
+      )
+    );
+    const lightConeCatalog: CatalogEntry[] = lightCones.map((lightCone) => {
+      const catalog: Partial<typeof lightCone> = { ...lightCone };
+      delete catalog.kind;
+      delete catalog.signatureCharacter;
+      delete catalog.story;
+      delete catalog.passive;
+      delete catalog.baseStats;
+      delete catalog.trailblazerText;
+      return {
+        ...(catalog as CatalogEntry),
+        ...catalogTrailblazerText(lightCone, Object.keys(catalog))
+      };
+    });
     const enhancementComparisons = enhancementBuild.comparisons.map((comparison) =>
       projectEnhancementComparison(
         comparison,
@@ -1250,6 +1257,7 @@ export async function syncData(): Promise<DataManifest> {
   );
   const manifestWithoutRevision: Omit<DataManifest, 'dataRevision'> = {
     schemaVersion: DATA_MANIFEST_SCHEMA_VERSION,
+    signatureInput: signatures.metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput()).metadata,
     ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
     sourceCommit: commit,

@@ -1,3 +1,4 @@
+import { readSignatures } from '../../scripts/data/signatures.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../src/lib/domain/endgame.js';
 import { CHARACTER_NAMING_POLICY_VERSION } from '../../src/lib/search/name-metadata';
 import { DATA_MANIFEST_SCHEMA_VERSION } from '../../src/lib/domain/data-manifest.js';
@@ -223,6 +224,8 @@ async function createFixture(): Promise<Fixture> {
       writeFile(path.join(sourceRoot, 'ExcelOutput', `${name}.json`), JSON.stringify(rows))
     )
   );
+  const signatureFile = path.join(root, 'signature.json');
+  await writeFile(signatureFile, JSON.stringify({ schemaVersion: 1, standard: {}, limited: {} }));
   const ratingV2PolicyFile = path.join(root, 'profile-overrides.json');
   await writeFile(
     ratingV2PolicyFile,
@@ -532,6 +535,7 @@ async function createFixture(): Promise<Fixture> {
   };
   const manifest = {
     schemaVersion: DATA_MANIFEST_SCHEMA_VERSION,
+    signatureInput: (await readSignatures(signatureFile)).metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput(ratingV2PolicyFile)).metadata,
     ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
     sourceCommit: commit,
@@ -579,6 +583,7 @@ async function createFixture(): Promise<Fixture> {
     manifest,
     validate: (overrides = {}) =>
       validateBuildInputs({
+        signatureFile,
         ratingV2PolicyFile,
         sourceRoot,
         generatedRoot,
@@ -649,6 +654,19 @@ describe('production build-input validation', () => {
       groups: [group]
     });
     await expect(fixture.validate()).rejects.toThrow(error);
+  });
+
+  it('rejects stale signature profile bytes and spurious localized links', async () => {
+    const stale = await createFixture();
+    stale.manifest.signatureInput.sha256 = '0'.repeat(64);
+    await stale.writeManifest();
+    await expect(stale.validate()).rejects.toThrow('Stale signature profile');
+    const extra = await createFixture();
+    await extra.rewrite('views/en/details/light-cones/2.json', {
+      id: '2',
+      signatureCharacter: { id: '1', name: 'Fixture' }
+    });
+    await expect(extra.validate()).rejects.toThrow('Invalid localized signature');
   });
 
   it('rejects stale local Rating V2 policy bytes even with intact generated artifacts', async () => {
