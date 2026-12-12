@@ -40,6 +40,8 @@
     "test:components": "playwright test -c playwright.components.config.ts",
     "test:e2e": "playwright test --project=desktop-chromium --project=mobile-chromium",
     "test:e2e:smoke": "playwright test --project=ci-smoke",
+    "data:signature-light-cones:update": "tsx scripts/data/signature-update.ts update",
+    "data:signature-light-cones:audit": "tsx scripts/data/signature-update.ts audit",
     "data:search-names:update": "tsx scripts/data/search-names.ts update",
     "data:search-names:check": "tsx scripts/data/search-names.ts check",
     "data:player-aliases:sync": "tsx scripts/data/player-aliases.ts",
