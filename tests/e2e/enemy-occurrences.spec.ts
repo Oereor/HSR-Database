@@ -78,6 +78,7 @@ test('AS appears for the exact variant only, reuses its shard and follows histor
   await page.goto(base + '?monster=100402601#occurrences');
   await expectOnly(page, '100402601');
   await expect(area.locator('h2')).toBeInViewport();
+  await expect(page.locator(nav)).toHaveAttribute('aria-current', 'location');
   await page.reload();
   await expectOnly(page, '100402601');
 });

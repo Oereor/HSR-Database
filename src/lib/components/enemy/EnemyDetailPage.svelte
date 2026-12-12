@@ -288,6 +288,12 @@
 {/if}
 
 <style>
+  /* Allow the last anchor to reach the sticky navigation before its cards arrive. */
+  #occurrences:target,
+  #occurrences:has(> :global([aria-busy='true'])) {
+    min-block-size: calc(100svh - var(--anchor-offset));
+  }
+
   :global(html[data-enemy-variant-pending] .section-nav a[href='#occurrences']),
   :global(html[data-enemy-variant-pending]) [data-enemy-variant-content] {
     visibility: hidden;
