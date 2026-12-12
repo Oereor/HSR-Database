@@ -130,7 +130,17 @@ Manifest 87 adds `locales[locale].enemyOccurrences`, a map from MonsterTemplateI
 
 Each shard holds localized period metadata, encounter labels, complete wave counts by slot and rows by variant. Generation and build-input checks cover locale parity, references, display values and inventory. Cache validation compares saved labels to current Site Messages, including fallback period names. Output verification checks the public inventory and revision and scans the extensionless shards for asset references. Contract changes require corresponding cache and validator updates.
 
-The enemy page derives section visibility from the selected MonsterID after the usual static default and client URL restoration. Fetch on approach or section navigation, share validated promises by schema, revision, locale and template, and evict failures. A variant change resets the three-period windows for each mode. The shared card omits its own enemy link in this section. Encounter links use the existing localized `?encounter=` route.
+The enemy page derives section visibility from the selected MonsterID after the usual static default and client URL restoration. Fetch on approach or section navigation, share validated promises by schema, revision, locale and template, and evict failures. A variant with no records has no section, navigation entry or fetch. Cards in this section omit their own enemy links.
+
+## Occurrence results
+
+Enemy appearances, Endgame overview enemy matches and global Endgame search all use `EndgameOccurrenceResults`. The consumer owns retrieval, retries and query identity. Only the enemy page includes resolved summon targets. Both searches retain normal enemy links. Global search and the overview share the localized encounter labels and complete `waveCountsBySlot` derived on the server. Global search embeds this metadata alongside its existing search data and never needs a second dataset request.
+
+The shared Catalog filter reads repeated `mode` parameters on the client. Ignore invalid and duplicate values. An empty set matches every mode. Preserve an explicit four-mode selection. Serialize in `moc`, `pf`, `as`, `aa` order without changing other parameters or the fragment. Filter changes affect loaded occurrences only. Preserve draft input, other result windows and independent period matches. Keep the filter visible when it excludes every match.
+
+Filter seasons before grouping. The display key is `[mode, groupId, encounterId, battleSlot]`. Sort by descending known start, undated last, then mode order, descending group ID, encounter and battle order. Each heading links once to the localized encounter via `?encounter=`. Separate nonempty mode, period, encounter and applicable slot segments with decorative chevrons. Omit the mode only for one explicit selection. AS uses its two-digit difficulty ordinal. AA retains its encounter variants.
+
+Group each node by stage ID and stage order, wave kind and fixed number or infinite wave ID. Preserve stage, wave and card order. Use all stages in the slot to calculate continuous wave labels, except AS which numbers stages and their local waves separately. Omit redundant labels based on complete metadata. Each position shares a direct card grid and has a separate group for each summoning host. Keep each whole node in one batch of ten nodes. Reset on a change of effective modes, query or concrete variant. Focus the first newly appended heading link after expanding.
 
 ## URL helpers
 

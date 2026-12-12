@@ -151,9 +151,10 @@ GitHub main PR 随后复用 build 执行 smoke；本地复用方式见[部署指
 
 ```sh
 node docs/investigations/endgame-occurrence-architecture/scripts/verify-implementation.mjs
+node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/verify-filter.mjs
 ```
 
-浏览器回归入口为 `tests/e2e/enemy-occurrences.spec.ts`。仅当构建来自本次改动时使用 `PLAYWRIGHT_REUSE_BUILD=1`。
+[节点分组及模式筛选](architecture/localization-and-data-generation.md#occurrence-results)的浏览器回归覆盖 `tests/e2e/` 下的 `enemy-occurrences.spec.ts`、`endgame.spec.ts` 和 `search-v2.spec.ts`。仅当构建来自本次改动时使用 `PLAYWRIGHT_REUSE_BUILD=1`。
 
 ## 中英文 changelog
 

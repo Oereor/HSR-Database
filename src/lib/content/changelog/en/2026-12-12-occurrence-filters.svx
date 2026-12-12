@@ -1,0 +1,5 @@
+---
+title: 'Filter enemy appearances by Endgame mode'
+---
+
+Select one or more modes on enemy pages, in the Endgame overview, or in global search. Shared links keep your selections. Each node groups enemies by phase and wave. Select its heading to open the encounter.

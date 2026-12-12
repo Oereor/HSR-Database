@@ -1,6 +1,6 @@
 # 敌方百科高难出场关联调查
 
-> 后续交付见[出现位置实施报告](implementation-report.md)。下文保留原调查时的基线和候选方案。
+> 后续交付见[出现位置实施报告](implementation-report.md)和[统一展示与模式筛选报告](filter-report.md)。下文保留原调查时的基线和候选方案。
 
 2026-12-12 的调查快照。只包含报告、独立脚本和证据。未修改生产契约、数据生成、站点、消息、测试、CI 或上游。本文不替代[架构规范](../../architecture/localization-and-data-generation.md)、[搜索规范](../../search-v2.md)、[开发指南](../../development.md)与[部署指南](../../vercel-deployment-foundation.md)。
 
