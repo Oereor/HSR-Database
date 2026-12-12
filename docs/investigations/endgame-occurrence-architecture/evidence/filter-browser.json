@@ -1,0 +1,117 @@
+{
+  "chromium": "151.0.7922.34",
+  "visits": [
+    {
+      "path": "/enemies/8002010/#occurrences",
+      "width": 1440,
+      "initial": { "nodes": 10, "cards": 13, "requests": 1 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 24, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/endgame/?q=金血",
+      "width": 1440,
+      "initial": { "nodes": 10, "cards": 16, "requests": 6 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 30, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/search/?q=金血",
+      "width": 1440,
+      "initial": { "nodes": 10, "cards": 16, "requests": 5 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 30, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/enemies/4064010/?mode=moc#occurrences",
+      "width": 1440,
+      "initial": { "nodes": 5, "cards": 5, "requests": 1 },
+      "overflow": 0,
+      "filterRequests": 0
+    },
+    {
+      "path": "/en/enemies/1004026/?monster=100402601#occurrences",
+      "width": 1440,
+      "initial": { "nodes": 5, "cards": 10, "requests": 1 },
+      "overflow": 0,
+      "filterRequests": 0
+    },
+    {
+      "path": "/en/search/?q=8002010&mode=moc",
+      "width": 1440,
+      "initial": { "nodes": 10, "cards": 13, "requests": 1 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 27, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/en/endgame/?q=8002010&mode=moc",
+      "width": 1440,
+      "initial": { "nodes": 10, "cards": 13, "requests": 2 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 27, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/enemies/8002010/#occurrences",
+      "width": 390,
+      "initial": { "nodes": 10, "cards": 13, "requests": 1 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 24, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/endgame/?q=金血",
+      "width": 390,
+      "initial": { "nodes": 10, "cards": 16, "requests": 6 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 30, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/search/?q=金血",
+      "width": 390,
+      "initial": { "nodes": 10, "cards": 16, "requests": 5 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 30, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/enemies/4064010/?mode=moc#occurrences",
+      "width": 390,
+      "initial": { "nodes": 5, "cards": 5, "requests": 1 },
+      "overflow": 0,
+      "filterRequests": 0
+    },
+    {
+      "path": "/en/enemies/1004026/?monster=100402601#occurrences",
+      "width": 390,
+      "initial": { "nodes": 5, "cards": 10, "requests": 1 },
+      "overflow": 0,
+      "filterRequests": 0
+    },
+    {
+      "path": "/en/search/?q=8002010&mode=moc",
+      "width": 390,
+      "initial": { "nodes": 10, "cards": 13, "requests": 1 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 27, "focus": true },
+      "filterRequests": 0
+    },
+    {
+      "path": "/en/endgame/?q=8002010&mode=moc",
+      "width": 390,
+      "initial": { "nodes": 10, "cards": 13, "requests": 2 },
+      "overflow": 0,
+      "appended": { "nodes": 20, "cards": 27, "focus": true },
+      "filterRequests": 0
+    }
+  ],
+  "retries": [
+    { "route": "search", "afterFilter": 1, "afterSubmit": 2 },
+    { "route": "endgame", "afterFilter": 1, "afterSubmit": 2 }
+  ]
+}

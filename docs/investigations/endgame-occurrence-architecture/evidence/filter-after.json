@@ -1,0 +1,70 @@
+{
+  "zh-CN": {
+    "pages": {
+      "search": {
+        "html": [2335205, 175592, 117572],
+        "data": [2803457, 372777, 286220],
+        "metadata": [61240, 3643, 1879]
+      },
+      "endgame": {
+        "html": [130436, 16077, 12547],
+        "data": [99686, 22027, 14931],
+        "metadata": [61240, 3643, 1879]
+      },
+      "enemies/8002010": { "html": [181380, 24525, 21226], "data": [77104, 19085, 15715] },
+      "enemies/1002013": { "html": [86764, 13464, 12185], "data": [9749, 4208, 3718] }
+    },
+    "files": {
+      "search.json": {
+        "count": 1,
+        "total": 2096725,
+        "sha256": "c66c0f46626b6f4e1e7b6bdb2dd6f9c6b9a130b5b54576064cbdbf1c354dde6e"
+      },
+      "endgame-occurrences": {
+        "count": 195,
+        "total": 12523688,
+        "sha256": "90428c8900e48916b5d7dd3310d37df589657ec33fec6b4996ea305f78c950ac"
+      },
+      "enemy-occurrences": {
+        "count": 270,
+        "total": 10063641,
+        "sha256": "40ca3c404916e18d4e9587e304a18a11a1459e025371bd21d82e7eaa7fa48ae7",
+        "withoutRevisionAndAsLabels": "29a4d3a401e957fa39e4256710ec921bd025d091acb2f65023da36d039c506df"
+      }
+    }
+  },
+  "en": {
+    "pages": {
+      "search": {
+        "html": [2371079, 173558, 118648],
+        "data": [2808710, 368994, 285728],
+        "metadata": [61321, 3622, 1865]
+      },
+      "endgame": {
+        "html": [131345, 15570, 12427],
+        "data": [100331, 22033, 15091],
+        "metadata": [61321, 3622, 1865]
+      },
+      "enemies/8002010": { "html": [183322, 23711, 20810], "data": [77085, 18865, 15711] },
+      "enemies/1002013": { "html": [86929, 12843, 11840], "data": [9723, 4069, 3761] }
+    },
+    "files": {
+      "search.json": {
+        "count": 1,
+        "total": 2097382,
+        "sha256": "667a413213b1203d22bd46fd938a507ff61a37e82460445d028ea3fefdbdae59"
+      },
+      "endgame-occurrences": {
+        "count": 195,
+        "total": 12624004,
+        "sha256": "81202da0e1e84c63b4928671eb2133bbc54876b8a672ce2773d95187ec2fd69f"
+      },
+      "enemy-occurrences": {
+        "count": 270,
+        "total": 10206112,
+        "sha256": "455b46cd6e0bafd1acb0d75e907951edd5b147cf7b5cf25b13841dfba5614a56",
+        "withoutRevisionAndAsLabels": "1f81ecefbc893078a51c95f19c74300474320b9c3b184824267fe708a8931eb3"
+      }
+    }
+  }
+}

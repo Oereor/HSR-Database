@@ -16,7 +16,7 @@ try {
     '/enemies/1002013/',
     '/enemies/1002015/?monster=100201502',
     '/enemies/1002020/',
-    '/enemies/2023020/',
+    '/enemies/2023020/?mode=aa',
     '/enemies/1004026/',
     '/enemies/1004026/?monster=100402601',
     '/enemies/8002010/',

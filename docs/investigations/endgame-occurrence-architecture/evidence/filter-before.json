@@ -1,0 +1,62 @@
+{
+  "zh-CN": {
+    "pages": {
+      "search": { "html": [2277532, 171520, 115691], "data": [2724775, 357069, 275504] },
+      "endgame": {
+        "html": [134284, 16473, 12923],
+        "data": [104390, 22705, 15363],
+        "metadata": [64184, 4081, 2336]
+      },
+      "enemies/8002010": { "html": [181678, 24567, 21270], "data": [77104, 19089, 15718] },
+      "enemies/1002013": { "html": [87062, 13504, 12229], "data": [9749, 4210, 3720] }
+    },
+    "files": {
+      "search.json": {
+        "count": 1,
+        "total": 2096725,
+        "sha256": "c66c0f46626b6f4e1e7b6bdb2dd6f9c6b9a130b5b54576064cbdbf1c354dde6e"
+      },
+      "endgame-occurrences": {
+        "count": 195,
+        "total": 12523688,
+        "sha256": "90428c8900e48916b5d7dd3310d37df589657ec33fec6b4996ea305f78c950ac"
+      },
+      "enemy-occurrences": {
+        "count": 270,
+        "total": 10087065,
+        "sha256": "9e31bb39d6f7f7f6db98ef20f55abeb1c883c1b5eab1bc76f9e1619bc3340fc6",
+        "withoutRevisionAndAsLabels": "29a4d3a401e957fa39e4256710ec921bd025d091acb2f65023da36d039c506df"
+      }
+    }
+  },
+  "en": {
+    "pages": {
+      "search": { "html": [2313325, 169614, 116638], "data": [2730015, 353358, 276001] },
+      "endgame": {
+        "html": [133289, 15978, 12731],
+        "data": [103543, 22731, 15561],
+        "metadata": [63201, 4092, 2365]
+      },
+      "enemies/8002010": { "html": [183632, 23756, 20828], "data": [77085, 18867, 15717] },
+      "enemies/1002013": { "html": [87239, 12883, 11858], "data": [9723, 4073, 3762] }
+    },
+    "files": {
+      "search.json": {
+        "count": 1,
+        "total": 2097382,
+        "sha256": "667a413213b1203d22bd46fd938a507ff61a37e82460445d028ea3fefdbdae59"
+      },
+      "endgame-occurrences": {
+        "count": 195,
+        "total": 12624004,
+        "sha256": "81202da0e1e84c63b4928671eb2133bbc54876b8a672ce2773d95187ec2fd69f"
+      },
+      "enemy-occurrences": {
+        "count": 270,
+        "total": 10221122,
+        "sha256": "2f361ea8b8858b658c26dc6763b07016408942f3b918c488b6f5333cf8631986",
+        "withoutRevisionAndAsLabels": "1f81ecefbc893078a51c95f19c74300474320b9c3b184824267fe708a8931eb3"
+      }
+    }
+  }
+}
