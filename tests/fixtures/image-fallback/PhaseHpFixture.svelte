@@ -47,7 +47,7 @@
   <div class="max-w-[260px]">
     <EndgameModeNav />
     <EndgameEnemyCard occurrence={enemy} level={100} />
-    <EndgameEnemyCard occurrence={uniform} level={100} />
+    <EndgameEnemyCard occurrence={uniform} level={100} linkToEnemy={false} />
     <EndgameEnemyCard occurrence={unknown} level={100} />
     <div class="h-screen" aria-hidden="true"></div>
   </div>

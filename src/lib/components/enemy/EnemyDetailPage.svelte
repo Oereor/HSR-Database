@@ -3,6 +3,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { onMount, tick } from 'svelte';
+  import EnemyOccurrences from './EnemyOccurrences.svelte';
   import EnemyVariantSelector from './EnemyVariantSelector.svelte';
   import EnemySkillBrowser from './EnemySkillBrowser.svelte';
   import EnemyStatsPanel from './EnemyStatsPanel.svelte';
@@ -35,7 +36,12 @@
   let clientReady = false;
   onMount(() => {
     clientReady = true;
-    void tick().then(() => document.documentElement.removeAttribute('data-enemy-variant-pending'));
+    void tick().then(() => {
+      document.documentElement.removeAttribute('data-enemy-variant-pending');
+      // A non-default variant can introduce an anchor absent from the static page.
+      if (window.location.hash === '#occurrences' && window.scrollY === 0)
+        document.getElementById('occurrences')?.scrollIntoView();
+    });
   });
 
   let level = getEnemyMonsterStatProgression(
@@ -67,10 +73,14 @@
     void goto(next, { noScroll: true, keepFocus: true });
   }
 
-  const sectionNavItems = [
+  $: hasOccurrences = detail.occurrenceMonsterIds.includes(selectedMonster.monsterId);
+  $: sectionNavItems = [
     { id: 'stats', label: m.enemy_stats_section() },
     { id: 'monsters', label: m.enemy_variants_section() },
-    { id: 'skills', label: m.detail_skills() }
+    { id: 'skills', label: m.detail_skills() },
+    ...(hasOccurrences
+      ? [{ id: 'occurrences', label: m.enemy_occurrences({}, { locale: getLocale() }) }]
+      : [])
   ] as const;
 </script>
 
@@ -255,7 +265,30 @@
   <EnemySkillBrowser {detail} monsterId={selectedMonster.monsterId} />
 </section>
 
+{#if hasOccurrences}
+  <section
+    id="occurrences"
+    class="detail-section enemy-detail-section section-nav-target"
+    data-enemy-variant-content
+    data-occurrence-monster={selectedMonster.monsterId}
+  >
+    <SectionHeading level={1}>{m.enemy_occurrences({}, { locale: getLocale() })}</SectionHeading>
+    {#if clientReady}
+      {#key [getLocale(), detail.occurrenceRevision, detail.template.monsterTemplateId, selectedMonster.monsterId].join(':')}
+        <EnemyOccurrences
+          locale={getLocale()}
+          templateId={detail.template.monsterTemplateId}
+          revision={detail.occurrenceRevision}
+          monsterIds={detail.occurrenceMonsterIds}
+          monsterId={selectedMonster.monsterId}
+        />
+      {/key}
+    {/if}
+  </section>
+{/if}
+
 <style>
+  :global(html[data-enemy-variant-pending] .section-nav a[href='#occurrences']),
   :global(html[data-enemy-variant-pending]) [data-enemy-variant-content] {
     visibility: hidden;
   }

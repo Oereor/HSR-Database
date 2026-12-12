@@ -65,8 +65,8 @@ test('共享 SectionNav 提供真实锚点、scroll spy、sticky offset 与窄�
     await enemyNav
       .getByRole('link')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-  ).toEqual(['#stats', '#monsters', '#skills']);
-  for (const id of ['stats', 'monsters', 'skills'])
+  ).toEqual(['#stats', '#monsters', '#skills', '#occurrences']);
+  for (const id of ['stats', 'monsters', 'skills', 'occurrences'])
     await expect(page.locator(`#${id}`)).toHaveCount(1);
 
   await page.goto('/light-cones/20000/');
