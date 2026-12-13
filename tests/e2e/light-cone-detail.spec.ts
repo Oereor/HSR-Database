@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { switchLanguage } from '../helpers/language';
+import { gameTextToPlain } from '../../src/lib/domain/game-text';
+import { detail_light_cone_signature } from '../../src/lib/paraglide/messages.js';
 import { setSliderValue } from '../helpers/slider';
 import { expect, test } from '@playwright/test';
 
@@ -140,5 +144,66 @@ for (const prefix of ['', '/en']) {
       '5'
     );
     await expect(tag).not.toHaveText(tagAt80);
+  });
+}
+
+for (const [cone, avatar] of [
+  ['23049', '1413'],
+  ['23048', '1412'],
+  ['23000', '1003'],
+  ['23045', '1014'],
+  ['23051', '1414'],
+  ['23057', '1506'],
+  ['24000', ''],
+  ['20000', '']
+]) {
+  test(`signature character navigation and layout ${cone}`, async ({ page }) => {
+    const route = `/light-cones/${cone}/`;
+    const hero = page.locator('.detail-profile-hero--light-cone');
+    const link = hero.locator('[data-signature-character]');
+    await page.goto(route);
+    for (const locale of ['zh-CN', 'en'] as const) {
+      const prefix = locale === 'en' ? '/en' : '';
+      if (prefix) await switchLanguage(page, locale, prefix + route);
+      await expect(hero).toBeVisible();
+      if (!avatar) {
+        await expect(link).toHaveCount(0);
+        continue;
+      }
+      const character = JSON.parse(
+        readFileSync(`src/lib/generated/views/${locale}/details/characters/${avatar}.json`, 'utf8')
+      );
+      await expect(link).toHaveAccessibleName(
+        detail_light_cone_signature({ character: gameTextToPlain(character.name) }, { locale })
+      );
+      await expect(link).toHaveAttribute('href', `${prefix}/characters/${avatar}/`);
+      const icon = link.locator('img');
+      await expect(icon).toHaveAttribute('src', `/generated-assets/characters/icons/${avatar}.png`);
+      await expect
+        .poll(() => icon.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+      const path = hero.locator('[data-icon-kind="path"]');
+      const pill = link.locator('[data-icon-kind="character"]');
+      for (const property of ['border-radius', 'background-color', 'padding', 'gap', 'font-size'])
+        await expect(pill).toHaveCSS(
+          property,
+          await path.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property)
+        );
+      expect(await hero.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      if (cone === '23049') {
+        expect((await pill.boundingBox())!.height).toBeCloseTo(
+          (await path.boundingBox())!.height,
+          0
+        );
+        await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
+        await icon.evaluate((el) => el.dispatchEvent(new Event('error')));
+        await expect(pill).toHaveAttribute('data-icon-missing', 'true');
+      }
+    }
+    if (avatar) {
+      await link.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`/en/characters/${avatar}/`);
+    }
   });
 }

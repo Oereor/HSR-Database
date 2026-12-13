@@ -1,0 +1,18 @@
+{
+  "zh-CN": {
+    "variants": 613,
+    "checks": 9824,
+    "direct": 8580,
+    "summoned": 2502,
+    "variantNodes": 9066,
+    "searchNodes": 1747
+  },
+  "en": {
+    "variants": 613,
+    "checks": 9824,
+    "direct": 8580,
+    "summoned": 2502,
+    "variantNodes": 9066,
+    "searchNodes": 1747
+  }
+}

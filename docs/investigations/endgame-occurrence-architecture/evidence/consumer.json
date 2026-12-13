@@ -1,0 +1,60 @@
+{
+  "zh-CN": {
+    "schedule": [
+      {
+        "mode": "moc",
+        "unknown": 3,
+        "inversions": [
+          [116, 115],
+          [110, 109],
+          [105, 104],
+          [102, 101]
+        ]
+      },
+      { "mode": "pf", "unknown": 0, "inversions": [] },
+      { "mode": "as", "unknown": 0, "inversions": [] },
+      { "mode": "aa", "unknown": 11, "inversions": [] }
+    ],
+    "templateModes": 351,
+    "over100": 23,
+    "maxPeriods": 55,
+    "templatePeriods": 3474,
+    "maxRowsPerPeriod": 10,
+    "calls": { "1002020": 2, "1002030": 1 },
+    "missingCalls": 1,
+    "logs": [
+      "Endgame 搜索分片不可用：1002020",
+      "Endgame 搜索引用缺失：1002020 / [\"moc\",1035,\"5403\",1,30125031,\"fixed\",1,1002020]",
+      "Endgame 搜索引用缺失：1002020 / [\"moc\",1035,\"5403\",1,30125031,\"fixed\",1,1002020]"
+    ]
+  },
+  "en": {
+    "schedule": [
+      {
+        "mode": "moc",
+        "unknown": 3,
+        "inversions": [
+          [116, 115],
+          [110, 109],
+          [105, 104],
+          [102, 101]
+        ]
+      },
+      { "mode": "pf", "unknown": 0, "inversions": [] },
+      { "mode": "as", "unknown": 0, "inversions": [] },
+      { "mode": "aa", "unknown": 11, "inversions": [] }
+    ],
+    "templateModes": 351,
+    "over100": 23,
+    "maxPeriods": 55,
+    "templatePeriods": 3474,
+    "maxRowsPerPeriod": 10,
+    "calls": { "1002020": 2, "1002030": 1 },
+    "missingCalls": 1,
+    "logs": [
+      "Endgame 搜索分片不可用：1002020",
+      "Endgame 搜索引用缺失：1002020 / [\"moc\",1035,\"5403\",1,30125031,\"fixed\",1,1002020]",
+      "Endgame 搜索引用缺失：1002020 / [\"moc\",1035,\"5403\",1,30125031,\"fixed\",1,1002020]"
+    ]
+  }
+}

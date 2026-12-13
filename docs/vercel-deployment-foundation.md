@@ -18,6 +18,8 @@ TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表�
 玩家信息另外使用 [api/player.ts](../api/player.ts)提供 Vercel 原生 `/api/player/` Function，运行时请求 Enka.Network，并使用服务端 runtime 数据与评分分布。
 `build/` 的静态 preview 与本地 Vite 开发服务不等于远端 Function；可选私有本地验收见[Enka mock 步骤](investigations/player-local-enka-mock.md#入口与安全)。
 
+[敌方出现位置](architecture/localization-and-data-generation.md#enemy-appearances)分片由预渲染输出。各 profile 在输出检查时按 Manifest 验证两语模板清单和 revision。完整资源检查也扫描这些无扩展名文件。静态分片不计入页面路由数量。
+
 ## 构建 profile
 
 以下命令在本地生成、校验产物，不创建远端 deployment：

@@ -347,6 +347,7 @@ export interface Character extends CatalogEntry {
 }
 
 export interface LightCone extends CatalogEntry {
+  signatureCharacter?: { id: string; name: string };
   kind: 'light-cone';
   story?: string;
   passive: LightConePassiveSkill;
@@ -748,6 +749,7 @@ export interface PublicSiteVersion {
 
 export interface DataManifest {
   schemaVersion: typeof DATA_MANIFEST_SCHEMA_VERSION;
+  signatureInput: { schemaVersion: 1; bytes: number; sha256: string };
   ratingV2PolicyInput: { schemaVersion: 2; bytes: number; sha256: string };
   ratingV2BenchmarkInput: { schemaVersion: 4; bytes: number; sha256: string; auditSha256: string };
   sourceCommit: string;
@@ -769,6 +771,7 @@ export interface DataManifest {
         number
       >;
       endgame: import('./endgame.js').EndgameManifestSummary;
+      enemyOccurrences: Record<string, string[]>;
       search: {
         documents: number;
         endgameTargets: number;

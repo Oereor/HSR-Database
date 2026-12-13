@@ -61,6 +61,9 @@ test('partial phase HP popover supports keyboard and stays separate from the car
   await expect(card).toBeVisible({ timeout: 20_000 });
   const uniform = page.locator('[data-endgame-enemy-card][data-monster-id="2"]');
   const unknown = page.locator('[data-endgame-enemy-card][data-monster-id="3"]');
+  // This card still has an enemyHref in its source, but opts out of navigation.
+  await expect(uniform.getByRole('heading')).toHaveText('Synthetic enemy');
+  await expect(uniform.locator('a, button, [tabindex]')).toHaveCount(0);
   await expect(uniform.locator('[data-endgame-hp-trigger]')).toHaveCount(0);
   await expect(uniform.locator('[data-endgame-hp]')).toHaveText('100 × 2');
   await expect(unknown.locator('[data-endgame-hp-trigger]')).toHaveCount(0);

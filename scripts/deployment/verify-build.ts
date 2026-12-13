@@ -1,6 +1,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { siteRoot } from './prepare.js';
+import type { DataManifest } from '../../src/lib/domain/types.js';
+import { assertEnemyOccurrenceShard } from '../../src/lib/domain/enemy-occurrences.js';
 import type { FileSummary } from './telemetry.js';
 
 const GENERATED_NAMESPACES = ['/generated-assets/', '/generated-enemy-assets/'] as const;
@@ -27,7 +29,11 @@ async function walk(
     else if (entry.isFile()) {
       index.files += 1;
       index.bytes += (await stat(file)).size;
-      if (TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) index.textFiles.push(file);
+      if (
+        TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase()) ||
+        relative.includes('/enemy-occurrences/')
+      )
+        index.textFiles.push(file);
     }
   }
   return index;
@@ -85,6 +91,28 @@ export async function verifyBuildAssetClosure(
   return { files: index.files, bytes: index.bytes };
 }
 
+export async function verifyEnemyOccurrenceOutputs(
+  manifest: DataManifest,
+  buildRoot = path.join(siteRoot, 'build')
+) {
+  for (const locale of manifest.publicLocales) {
+    const expected = manifest.locales[locale].enemyOccurrences;
+    const directory = path.join(buildRoot, 'generated', locale, 'enemy-occurrences');
+    const files = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    if (files.length !== Object.keys(expected).length)
+      throw new Error(`Missing or extra enemy occurrence files for ${locale}`);
+    for (const id of files) {
+      const shard: unknown = JSON.parse(await readFile(path.join(directory, id), 'utf8'));
+      assertEnemyOccurrenceShard(shard, locale, id, expected[id] ?? []);
+      if (!('revision' in shard) || shard.revision !== manifest.dataRevision)
+        throw new Error(`Stale enemy occurrences: ${locale}/${id}`);
+    }
+  }
+}
+
 export async function verifyBuildSmoke(
   rootPagePaths: readonly string[],
   buildRoot = path.join(siteRoot, 'build')
@@ -100,5 +128,9 @@ export async function verifyBuildSmoke(
   console.log(`Build output smoke passed: ${[...entries].sort().join(', ')}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename))
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   await verifyBuildAssetClosure();
+  await verifyEnemyOccurrenceOutputs(
+    JSON.parse(await readFile(path.join(siteRoot, 'src/lib/generated/manifest.json'), 'utf8'))
+  );
+}

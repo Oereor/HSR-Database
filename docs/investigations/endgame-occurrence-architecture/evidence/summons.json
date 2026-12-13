@@ -1,0 +1,401 @@
+{
+  "revision": "e552e49af132252c342a5a9abb889c651b4555262d2e202e1c45baffe4845d93",
+  "byMode": {
+    "moc": {
+      "presetCount": 7409,
+      "declared": 1413,
+      "repeatedDeclared": 164,
+      "rawHosts": 1411,
+      "hostCards": 1382,
+      "template": {
+        "direct": 134,
+        "host": 39,
+        "target": 60,
+        "both": 26,
+        "added": 34,
+        "union": 168
+      },
+      "monster": { "direct": 178, "host": 62, "target": 65, "both": 19, "added": 46, "union": 224 },
+      "pairs": 105,
+      "placements": {
+        "relations": 1839,
+        "shared": 11,
+        "configured": 1685,
+        "hpUnknown": 143,
+        "speedUnknown": 12,
+        "toughnessUnknown": 21,
+        "anyUnknown": 152,
+        "runtime": 56,
+        "sharedUncertain": 75,
+        "self": 2,
+        "sameWave": 167,
+        "sameWaveOther": 165,
+        "unknownReasons": {
+          "runtime-inheritance": 56,
+          "missing-base": 9,
+          "unresolved-shared-membership": 75,
+          "unbound-summon-task": 11,
+          "unbound-creation-task": 1
+        }
+      },
+      "cards": {
+        "relations": 1810,
+        "shared": 11,
+        "configured": 1667,
+        "hpUnknown": 132,
+        "speedUnknown": 12,
+        "toughnessUnknown": 21,
+        "anyUnknown": 141,
+        "runtime": 45,
+        "sharedUncertain": 75,
+        "self": 2,
+        "sameWave": 167,
+        "sameWaveOther": 165,
+        "unknownReasons": {
+          "runtime-inheritance": 45,
+          "missing-base": 9,
+          "unresolved-shared-membership": 75,
+          "unbound-summon-task": 11,
+          "unbound-creation-task": 1
+        }
+      },
+      "duplicateCardKeys": 0,
+      "multiHostWaveTargets": 3,
+      "varyingMultiHostTargets": 22,
+      "multipleStages": 58,
+      "possibleShared": 75,
+      "taskOnlyPairs": 16
+    },
+    "pf": {
+      "presetCount": 20072,
+      "declared": 793,
+      "repeatedDeclared": 50,
+      "rawHosts": 0,
+      "hostCards": 0,
+      "template": { "direct": 129, "host": 0, "target": 0, "both": 0, "added": 0, "union": 129 },
+      "monster": { "direct": 228, "host": 0, "target": 0, "both": 0, "added": 0, "union": 228 },
+      "pairs": 0,
+      "placements": {
+        "relations": 0,
+        "shared": 0,
+        "configured": 0,
+        "hpUnknown": 0,
+        "speedUnknown": 0,
+        "toughnessUnknown": 0,
+        "anyUnknown": 0,
+        "runtime": 0,
+        "sharedUncertain": 0,
+        "self": 0,
+        "sameWave": 0,
+        "sameWaveOther": 0,
+        "unknownReasons": {}
+      },
+      "cards": {
+        "relations": 0,
+        "shared": 0,
+        "configured": 0,
+        "hpUnknown": 0,
+        "speedUnknown": 0,
+        "toughnessUnknown": 0,
+        "anyUnknown": 0,
+        "runtime": 0,
+        "sharedUncertain": 0,
+        "self": 0,
+        "sameWave": 0,
+        "sameWaveOther": 0,
+        "unknownReasons": {}
+      },
+      "duplicateCardKeys": 0,
+      "multiHostWaveTargets": 0,
+      "varyingMultiHostTargets": 0,
+      "multipleStages": 0,
+      "possibleShared": 0,
+      "taskOnlyPairs": 0
+    },
+    "as": {
+      "presetCount": 210,
+      "declared": 190,
+      "repeatedDeclared": 0,
+      "rawHosts": 190,
+      "hostCards": 190,
+      "template": { "direct": 19, "host": 18, "target": 52, "both": 1, "added": 51, "union": 70 },
+      "monster": { "direct": 76, "host": 72, "target": 146, "both": 4, "added": 142, "union": 218 },
+      "pairs": 224,
+      "placements": {
+        "relations": 565,
+        "shared": 32,
+        "configured": 367,
+        "hpUnknown": 166,
+        "speedUnknown": 56,
+        "toughnessUnknown": 61,
+        "anyUnknown": 177,
+        "runtime": 0,
+        "sharedUncertain": 125,
+        "self": 0,
+        "sameWave": 20,
+        "sameWaveOther": 20,
+        "unknownReasons": {
+          "unbound-summon-task": 53,
+          "unresolved-shared-membership": 125,
+          "missing-base": 11
+        }
+      },
+      "cards": {
+        "relations": 565,
+        "shared": 32,
+        "configured": 367,
+        "hpUnknown": 166,
+        "speedUnknown": 56,
+        "toughnessUnknown": 61,
+        "anyUnknown": 177,
+        "runtime": 0,
+        "sharedUncertain": 125,
+        "self": 0,
+        "sameWave": 20,
+        "sameWaveOther": 20,
+        "unknownReasons": {
+          "unbound-summon-task": 53,
+          "unresolved-shared-membership": 125,
+          "missing-base": 11
+        }
+      },
+      "duplicateCardKeys": 0,
+      "multiHostWaveTargets": 0,
+      "varyingMultiHostTargets": 24,
+      "multipleStages": 102,
+      "possibleShared": 125,
+      "taskOnlyPairs": 29
+    },
+    "aa": {
+      "presetCount": 224,
+      "declared": 80,
+      "repeatedDeclared": 5,
+      "rawHosts": 80,
+      "hostCards": 77,
+      "template": { "direct": 69, "host": 32, "target": 53, "both": 8, "added": 45, "union": 114 },
+      "monster": { "direct": 74, "host": 36, "target": 58, "both": 4, "added": 54, "union": 128 },
+      "pairs": 64,
+      "placements": {
+        "relations": 130,
+        "shared": 7,
+        "configured": 81,
+        "hpUnknown": 42,
+        "speedUnknown": 11,
+        "toughnessUnknown": 15,
+        "anyUnknown": 46,
+        "runtime": 0,
+        "sharedUncertain": 31,
+        "self": 0,
+        "sameWave": 2,
+        "sameWaveOther": 2,
+        "unknownReasons": {
+          "unresolved-shared-membership": 31,
+          "unbound-summon-task": 7,
+          "unbound-creation-task": 4,
+          "missing-base": 4
+        }
+      },
+      "cards": {
+        "relations": 127,
+        "shared": 7,
+        "configured": 78,
+        "hpUnknown": 42,
+        "speedUnknown": 11,
+        "toughnessUnknown": 15,
+        "anyUnknown": 46,
+        "runtime": 0,
+        "sharedUncertain": 31,
+        "self": 0,
+        "sameWave": 1,
+        "sameWaveOther": 1,
+        "unknownReasons": {
+          "unresolved-shared-membership": 31,
+          "unbound-summon-task": 7,
+          "unbound-creation-task": 4,
+          "missing-base": 4
+        }
+      },
+      "duplicateCardKeys": 0,
+      "multiHostWaveTargets": 0,
+      "varyingMultiHostTargets": 6,
+      "multipleStages": 39,
+      "possibleShared": 31,
+      "taskOnlyPairs": 7
+    },
+    "all": {
+      "presetCount": 27915,
+      "declared": 2476,
+      "repeatedDeclared": 219,
+      "rawHosts": 1681,
+      "hostCards": 1649,
+      "template": {
+        "direct": 195,
+        "host": 62,
+        "target": 117,
+        "both": 42,
+        "added": 75,
+        "union": 270
+      },
+      "monster": {
+        "direct": 422,
+        "host": 142,
+        "target": 222,
+        "both": 31,
+        "added": 191,
+        "union": 613
+      },
+      "pairs": 346,
+      "placements": {
+        "relations": 2534,
+        "shared": 50,
+        "configured": 2133,
+        "hpUnknown": 351,
+        "speedUnknown": 79,
+        "toughnessUnknown": 97,
+        "anyUnknown": 375,
+        "runtime": 56,
+        "sharedUncertain": 231,
+        "self": 2,
+        "sameWave": 189,
+        "sameWaveOther": 187,
+        "unknownReasons": {
+          "runtime-inheritance": 56,
+          "missing-base": 24,
+          "unresolved-shared-membership": 231,
+          "unbound-summon-task": 71,
+          "unbound-creation-task": 5
+        }
+      },
+      "cards": {
+        "relations": 2502,
+        "shared": 50,
+        "configured": 2112,
+        "hpUnknown": 340,
+        "speedUnknown": 79,
+        "toughnessUnknown": 97,
+        "anyUnknown": 364,
+        "runtime": 45,
+        "sharedUncertain": 231,
+        "self": 2,
+        "sameWave": 188,
+        "sameWaveOther": 186,
+        "unknownReasons": {
+          "runtime-inheritance": 45,
+          "missing-base": 24,
+          "unresolved-shared-membership": 231,
+          "unbound-summon-task": 71,
+          "unbound-creation-task": 5
+        }
+      },
+      "duplicateCardKeys": 0,
+      "multiHostWaveTargets": 3,
+      "varyingMultiHostTargets": 52,
+      "multipleStages": 177,
+      "possibleShared": 231
+    }
+  },
+  "addedTemplates": [
+    1002011, 1002012, 1002015, 1002016, 1005014, 1012040, 2002020, 2002021, 2022051, 2022072,
+    2022082, 2022092, 2022100, 2022102, 2023012, 2023032, 2032011, 2032022, 2033022, 3002011,
+    3002012, 3002021, 3002022, 3002041, 3002042, 3003013, 3003014, 3003015, 3012030, 3013012,
+    3021022, 3021032, 3021042, 3022010, 3022011, 4012060, 4012070, 4012071, 4012076, 4012077,
+    4012080, 4012090, 4012091, 4014012, 4014021, 4032020, 4032021, 4032060, 4032070, 4035020,
+    5012031, 5012070, 5012071, 5012080, 5012081, 5013042, 5013052, 5013062, 5013072, 5014011,
+    5032010, 8003012, 8003022, 8012146, 8012147, 8012204, 8012214, 8013145, 8022012, 8022021,
+    8022031, 8032030, 8032033, 8032034, 8032040
+  ],
+  "examples": [
+    [
+      "moc/100/7/1/30001071/1/1003010/1002040",
+      "银鬃尉官",
+      "银鬃近卫",
+      "[\"2219.1745095\",[\"2219.1745095\"],\"83\",\"20\",1]"
+    ],
+    [
+      "moc/113/1307/2/30007222/3/1003010/1002040",
+      "银鬃尉官",
+      "银鬃近卫",
+      "[\"20707.795524\",[\"20707.795524\"],\"99.6\",\"20\",1]"
+    ],
+    [
+      "moc/113/1307/2/30007222/3/1004030/1002040",
+      "布洛妮娅",
+      "银鬃近卫",
+      "[\"20707.795524\",[\"20707.795524\"],\"99.6\",\"20\",1]"
+    ],
+    [
+      "moc/100/15/2/30001152/2/1004010/1002011",
+      "可可利亚",
+      "冰锋",
+      "[\"5151.4322850\",[\"5151.4322850\"],\"100\",\"20\",1]"
+    ],
+    [
+      "moc/1012/3105/2/30102052/2/100401004/1002011",
+      "可可利亚",
+      "冰锋",
+      "[\"10822.9380075\",[\"10822.9380075\"],\"120.0\",\"20\",1]"
+    ],
+    [
+      "as/3001/30011/1/420101/1/100401401/100402601",
+      "无望冽风的幻灭者",
+      "杰帕德",
+      "[\"36775.09323000\",[\"36775.09323000\"],\"125\",\"100\",1]"
+    ],
+    [
+      "as/3008/30081/2/420241/1/203401401/2032011",
+      "雷奔云谲的恶狼主",
+      "玄爪狼卒",
+      "[\"4903.34576400\",[\"4903.34576400\"],\"120\",\"70\",1]"
+    ],
+    [
+      "as/3008/30082/2/420242/1/203401402/2032011",
+      "雷奔云谲的恶狼主",
+      "玄爪狼卒",
+      "[\"17667.613620\",[\"17667.613620\"],\"132.0\",\"70\",1]"
+    ],
+    [
+      "aa/1/102:preliminary/1/30501012/305010121/4053010/4052010",
+      "波涛夫人",
+      "浪花侍女",
+      "[\"272343.0879000\",[\"272343.0879000\"],\"190.08\",\"40\",1]"
+    ],
+    [
+      "aa/4/404:normal/1/30504021/305040212/5014010/5012070",
+      "火花大会@Official",
+      "1号输出端",
+      "[\"unresolved\",null,\"158.40\",\"100\",1]"
+    ],
+    [
+      "aa/4/404:hard/1/30504022/305040222/501401003/5012070",
+      "火花大会@Official",
+      "1号输出端",
+      "[\"unresolved\",null,\"180.0\",\"100\",1]"
+    ]
+  ],
+  "addedCards": {
+    "relations": 894,
+    "shared": 44,
+    "configured": 547,
+    "hpUnknown": 303,
+    "speedUnknown": 79,
+    "toughnessUnknown": 97,
+    "anyUnknown": 327,
+    "runtime": 45,
+    "sharedUncertain": 194,
+    "self": 0,
+    "sameWave": 0,
+    "sameWaveOther": 0,
+    "unknownReasons": {
+      "runtime-inheritance": 45,
+      "missing-base": 24,
+      "unresolved-shared-membership": 194,
+      "unbound-summon-task": 71,
+      "unbound-creation-task": 5
+    }
+  },
+  "addedWithNoNumericHp": [
+    2022051, 3003013, 3002021, 3002011, 3002041, 4014012, 4032020, 4012070, 4012071, 5012070,
+    5012080, 5012031, 5014011, 8032040, 8012146, 8013145, 8012147, 3022011, 3002022, 3002012,
+    3003015, 3002042, 2033022, 4012076, 4012077, 5012071, 5012081, 4012090, 4012091, 3022010
+  ]
+}

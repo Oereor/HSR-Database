@@ -12,17 +12,19 @@
   import { localizedHref } from '$lib/i18n/routing';
 
   export let occurrence: EndgameEnemyCardView;
+  export let linkToEnemy = true;
   export let variant: EndgameEnemyCardVariant = 'standard';
   export let level: number | undefined = undefined;
 
+  $: enemyHref = linkToEnemy ? occurrence.enemyHref : undefined;
   let imageMissing = !occurrence.portraitUrl?.trim();
 </script>
 
 <article
   class:endgame-enemy--compact={variant === 'compact'}
-  class:endgame-enemy--link={!!occurrence.enemyHref}
+  class:endgame-enemy--link={!!enemyHref}
   class:endgame-enemy--with-art={!imageMissing}
-  class={`endgame-enemy ${occurrence.enemyHref ? 'group cursor-pointer' : ''} has-[:focus-visible]:ring-ring/50 relative isolate block h-full w-full max-w-[260px] min-w-0 justify-self-start rounded-lg has-[:focus-visible]:ring-3`}
+  class={`endgame-enemy ${enemyHref ? 'group cursor-pointer' : ''} has-[:focus-visible]:ring-ring/50 relative isolate block h-full w-full max-w-[260px] min-w-0 justify-self-start rounded-lg has-[:focus-visible]:ring-3`}
   data-endgame-enemy-card
   data-enemy-card-variant={variant}
   data-monster-id={occurrence.monsterId}
@@ -92,9 +94,9 @@
         <h5
           class="endgame-enemy__name text-foreground group-hover:text-primary m-0 text-sm leading-relaxed font-semibold wrap-anywhere"
         >
-          {#if occurrence.enemyHref}
+          {#if enemyHref}
             <a
-              href={localizedHref(occurrence.enemyHref)}
+              href={localizedHref(enemyHref)}
               class="outline-none after:absolute after:inset-0 after:z-10 after:rounded-lg"
               data-endgame-enemy-link><GameText text={occurrence.name} /></a
             >

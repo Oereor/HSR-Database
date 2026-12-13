@@ -1,3 +1,4 @@
+import { readSignatures, validateSignatures } from './signatures.js';
 import { enhancementComparisonArtifact } from '../../src/lib/domain/enhancement-comparison.js';
 import { buildEnhancementComparisons } from './domain/enhancement-comparison.js';
 import {
@@ -104,6 +105,8 @@ import {
   type LocaleConfig
 } from './locale-registry.js';
 import { getLocaleProjectionPolicy } from './projection/policy.js';
+import { assertEnemyOccurrenceParity } from './validation/enemy-occurrences.js';
+import { buildEnemyOccurrenceShards } from './enemy-occurrences.js';
 import { buildEndgameOccurrenceShards } from './endgame-occurrence-shards.js';
 import { assertCrossLocaleStructuralParity } from './structural-parity.js';
 import { assertEnglishCjkReport, auditEnglishCjk } from './english-cjk.js';
@@ -608,7 +611,9 @@ export async function syncData(): Promise<DataManifest> {
   const allTables = tables as Record<string, Raw[]>;
   const tableSubset = (names: readonly string[]): Record<string, Raw[]> =>
     Object.fromEntries(names.map((name) => [name, allTables[name] ?? []]));
+  const signatures = await readSignatures();
   const lightConeDomains = buildLightConeDomain({
+    signatures: signatures.index,
     tables: tableSubset([
       'EquipmentConfig',
       'EquipmentSkillConfig',
@@ -666,6 +671,7 @@ export async function syncData(): Promise<DataManifest> {
   ]);
   const characterBuild = buildCharacterDomain({ tables: characterDomainSource });
   const characterDomains = characterBuild.characters;
+  validateSignatures(signatures.index, characterDomains, lightConeDomains);
   const enhancementBuild = buildEnhancementComparisons(characterDomainSource, characterDomains);
   const enhancementComparisonIds = enhancementBuild.comparisons.map(({ avatarId }) => avatarId);
   const enhancementSkillRows = comparisonSkillRows(characterDomainSource);
@@ -756,21 +762,6 @@ export async function syncData(): Promise<DataManifest> {
         )
       })
     );
-    const lightCones = lightConeDomains.map((domain) =>
-      withVariants((resolver) => projectLightCone(domain, { locale: config.locale, resolver }))
-    );
-    const lightConeCatalog: CatalogEntry[] = lightCones.map((lightCone) => {
-      const catalog: Partial<typeof lightCone> = { ...lightCone };
-      delete catalog.kind;
-      delete catalog.story;
-      delete catalog.passive;
-      delete catalog.baseStats;
-      delete catalog.trailblazerText;
-      return {
-        ...(catalog as CatalogEntry),
-        ...catalogTrailblazerText(lightCone, Object.keys(catalog))
-      };
-    });
     const relics = relicDomains.map((domain) =>
       withVariants((resolver) =>
         projectRelic(domain, {
@@ -813,6 +804,24 @@ export async function syncData(): Promise<DataManifest> {
       )
     );
     const characterViewsById = new Map(characters.map((character) => [character.id, character]));
+    const lightCones = lightConeDomains.map((domain) =>
+      withVariants((resolver) =>
+        projectLightCone(domain, { locale: config.locale, resolver, characterViewsById })
+      )
+    );
+    const lightConeCatalog: CatalogEntry[] = lightCones.map((lightCone) => {
+      const catalog: Partial<typeof lightCone> = { ...lightCone };
+      delete catalog.kind;
+      delete catalog.signatureCharacter;
+      delete catalog.story;
+      delete catalog.passive;
+      delete catalog.baseStats;
+      delete catalog.trailblazerText;
+      return {
+        ...(catalog as CatalogEntry),
+        ...catalogTrailblazerText(lightCone, Object.keys(catalog))
+      };
+    });
     const enhancementComparisons = enhancementBuild.comparisons.map((comparison) =>
       projectEnhancementComparison(
         comparison,
@@ -944,13 +953,17 @@ export async function syncData(): Promise<DataManifest> {
       sourceMetadata.gameVersion
     );
     assertHomepageVersionData(homepage, homepageCatalogs);
-    const occurrenceShards = buildEndgameOccurrenceShards({
+    const occurrenceInput = {
       locale: config.locale,
       datasets: endgame.datasets,
       enemies,
-      targets: globalSearchIndex.endgameTargets,
       presentation: projectionPolicy.endgameView
+    };
+    const occurrenceShards = buildEndgameOccurrenceShards({
+      ...occurrenceInput,
+      targets: globalSearchIndex.endgameTargets
     });
+    const enemyOccurrences = buildEnemyOccurrenceShards(occurrenceInput);
     return {
       config,
       runtime,
@@ -978,6 +991,7 @@ export async function syncData(): Promise<DataManifest> {
       searchInputs,
       globalSearchIndex,
       occurrenceShards,
+      enemyOccurrences,
       homepage,
       enemyAudit
     };
@@ -992,6 +1006,7 @@ export async function syncData(): Promise<DataManifest> {
         assertCrossLocaleStructuralParity(baseProjection, projection)
       ])
   );
+  assertEnemyOccurrenceParity(projections[0].enemyOccurrences, projections[1].enemyOccurrences);
   const nextGeneratedRoot = `${generatedRoot}.next`;
   const nextStaticGeneratedRoot = `${staticGeneratedRoot}.next`;
   await resetDirectory(nextGeneratedRoot);
@@ -1105,6 +1120,13 @@ export async function syncData(): Promise<DataManifest> {
         `static/generated/${filename}`
       );
     }
+    for (const [id, shard] of Object.entries(projection.enemyOccurrences))
+      await writeArtifact(
+        nextGeneratedRoot,
+        `views/${projectedLocale}/enemy-occurrences/${id}`,
+        shard,
+        { locale: projectedLocale }
+      );
     if (projectedLocale === 'en')
       for (const [targetId, shard] of Object.entries(projection.occurrenceShards))
         await writeArtifact(
@@ -1197,6 +1219,12 @@ export async function syncData(): Promise<DataManifest> {
           textMapDigest: projection.runtime.textMapDigest,
           counts: countsOf(projection),
           endgame: projection.endgame.audit.summary,
+          enemyOccurrences: Object.fromEntries(
+            Object.entries(projection.enemyOccurrences).map(([id, shard]) => [
+              id,
+              Object.keys(shard.variants)
+            ])
+          ),
           search: {
             documents: projection.globalSearchIndex.documents.length,
             endgameTargets: projection.globalSearchIndex.endgameTargets.length,
@@ -1229,6 +1257,7 @@ export async function syncData(): Promise<DataManifest> {
   );
   const manifestWithoutRevision: Omit<DataManifest, 'dataRevision'> = {
     schemaVersion: DATA_MANIFEST_SCHEMA_VERSION,
+    signatureInput: signatures.metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput()).metadata,
     ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
     sourceCommit: commit,

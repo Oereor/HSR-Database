@@ -6,6 +6,7 @@
 
   export let enemies: EnemyOccurrenceView[] = [];
   export let items: EndgameEnemyGridItem[] | undefined = undefined;
+  export let linkToEnemy = true;
   export let variant: EndgameEnemyCardVariant = 'standard';
   export let level: number | undefined = undefined;
 
@@ -21,7 +22,7 @@
 <div class={endgameEnemyGridClass} data-enemy-grid>
   {#each renderedItems as item (item.key)}
     {#if item.occurrence.summonTargets?.length}
-      <EndgameEnemyCard occurrence={item.occurrence} {variant} level={item.level}>
+      <EndgameEnemyCard {linkToEnemy} occurrence={item.occurrence} {variant} level={item.level}>
         <EndgameSummonDialog
           slot="actions"
           name={item.occurrence.name}
@@ -30,7 +31,7 @@
         />
       </EndgameEnemyCard>
     {:else}
-      <EndgameEnemyCard occurrence={item.occurrence} {variant} level={item.level} />
+      <EndgameEnemyCard {linkToEnemy} occurrence={item.occurrence} {variant} level={item.level} />
     {/if}
   {/each}
 </div>

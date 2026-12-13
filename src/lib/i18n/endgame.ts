@@ -1,4 +1,5 @@
-import type { EndgameEncounter, EndgameMode } from '../domain/endgame.js';
+import type { EndgameSeasonMetadata } from '../domain/endgame-occurrences.js';
+import type { EndgameEncounter, EndgameGroup, EndgameMode } from '../domain/endgame.js';
 import type { EndgamePeriodPresentation } from '../domain/endgame-view.js';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -59,6 +60,9 @@ export function getEndgameSearchEncounterLabel(
       ? name
       : m.endgame_local_stage_current({ label: number }, options);
   if (mode === 'pf') return m.endgame_local_difficulty_label({ number }, options);
+  // AS names can repeat the season name. The occurrence heading already includes it.
+  if (mode === 'as' && ordinal !== undefined)
+    return m.endgame_local_difficulty_label({ number: String(ordinal).padStart(2, '0') }, options);
   if (name && useName) return name;
   if (mode === 'as') return m.endgame_local_difficulty_label({ number }, options);
   if (variant === 'preliminary') return m.endgame_search_knight({ number }, options);
@@ -81,4 +85,30 @@ export function getEndgamePeriodPresentation(locale: Locale): EndgamePeriodPrese
   return {
     groupName: (mode, groupId) => getEndgamePeriodFallbackName(mode, groupId, locale)
   };
+}
+
+/** Derive labels and positions from every sibling, even for partially matched encounters. */
+export function getEndgameEncounterMetadata(
+  { mode, encounters }: EndgameGroup,
+  locale: Locale
+): EndgameSeasonMetadata {
+  return Object.fromEntries(
+    encounters.map((encounter) => [
+      encounter.id,
+      {
+        label: getEndgameSearchEncounterLabel(
+          mode,
+          encounter,
+          locale,
+          !encounters.some((other) => other !== encounter && other.name === encounter.name)
+        ),
+        waveCountsBySlot: Object.fromEntries(
+          encounter.battles.map(({ slot, stages }) => [
+            slot,
+            stages.map(({ waveModel }) => waveModel.waves.length)
+          ])
+        )
+      }
+    ])
+  );
 }

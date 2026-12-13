@@ -1,6 +1,15 @@
+import { readSignatures, validateSignatures } from '../signatures.js';
+import {
+  assertEnemyOccurrenceParity,
+  validateEnemyOccurrenceProjection
+} from './enemy-occurrences.js';
+import {
+  assertEnemyOccurrenceShard,
+  type EnemyOccurrenceShard
+} from '../../../src/lib/domain/enemy-occurrences.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../../src/lib/domain/endgame.js';
 import { assertSummonArtifacts } from './endgame-summons.js';
-import type { Character } from '../../../src/lib/domain/types.js';
+import type { Character, LightCone } from '../../../src/lib/domain/types.js';
 import type { EnhancementComparison } from '../../../src/lib/domain/enhancement-comparison.js';
 import {
   assertComparisonProfileReferences,
@@ -89,6 +98,7 @@ export interface BuildInputValidationOptions {
   sourceRoot?: string;
   sourceMetadata?: PreparedSourceMetadata;
   expectedCommit?: string;
+  signatureFile?: string;
   ratingV2PolicyFile?: string;
 }
 
@@ -282,6 +292,23 @@ export async function validateBuildInputs(
   if (manifest.dataRevision !== computeDataRevision(manifest))
     throw new Error('Generated data revision is stale');
 
+  const signatures = await readSignatures(options.signatureFile);
+  if (
+    stableBenchmarkSerialize(signatures.metadata) !==
+    stableBenchmarkSerialize(manifest.signatureInput)
+  )
+    throw new Error('Stale signature profile');
+  const signatureEntity = ({ id, rarity, path, name }: Character | LightCone) => ({
+    id,
+    rarity: rarity ?? 0,
+    pathCode: path ?? '',
+    name
+  });
+  const signatureCharacters = new Map<string, ReturnType<typeof signatureEntity>>();
+  const signatureCones = new Map<
+    string,
+    ReturnType<typeof signatureEntity> & Pick<LightCone, 'signatureCharacter'>
+  >();
   const catalogs = Object.fromEntries(
     manifest.generatedLocales.map((locale) => [locale, {}])
   ) as Record<Locale, Partial<Record<RouteCategory, string[]>>>;
@@ -294,6 +321,10 @@ export async function validateBuildInputs(
   const searchTargets = new Map<Locale, string[]>();
   const enemySearchDocuments = new Map<Locale, Map<string, Record<string, unknown>>>();
   const enemySearchInputs = new Map<Locale, unknown>();
+  const enemyOccurrences: Record<Locale, Record<string, EnemyOccurrenceShard>> = {
+    'zh-CN': {},
+    en: {}
+  };
   const englishShards = new Map<string, EndgameOccurrenceShard>();
   const playerEquipment = new Map<Locale, { lightCones: string[]; relicSets: string[] }>();
 
@@ -328,11 +359,23 @@ export async function validateBuildInputs(
           comparisons.push(value);
           return;
         }
+        const coneMatch = logicalPath.match(
+          /^views\/(zh-CN|en)\/details\/light-cones\/(\d+)\.json$/
+        );
+        if (coneMatch) {
+          const cone = value as LightCone;
+          signatureCones.set(coneMatch[1] + ':' + coneMatch[2], {
+            ...signatureEntity(cone),
+            signatureCharacter: cone.signatureCharacter
+          });
+          return;
+        }
         const characterDetailMatch = logicalPath.match(
           /^views\/(zh-CN|en)\/details\/characters\/(\d+)\.json$/
         );
         if (characterDetailMatch) {
           const [, locale, id] = characterDetailMatch;
+          signatureCharacters.set(locale + ':' + id, signatureEntity(value as Character));
           const profiles = (value as Partial<Character>).profiles;
           if (!!profiles?.enhanced !== enhancementIds.has(id))
             throw new Error(`[enhancement] Profile inventory differs for ${locale}:${id}`);
@@ -442,6 +485,19 @@ export async function validateBuildInputs(
           return;
         }
         assertArtifactLocale(logicalPath, metadata);
+        const reverse = logicalPath.match(/^views\/(zh-CN|en)\/enemy-occurrences\/(\d+)$/);
+        if (reverse) {
+          const locale = reverse[1] as Locale;
+          const id = reverse[2];
+          assertEnemyOccurrenceShard(
+            value,
+            locale,
+            id,
+            manifest.locales[locale].enemyOccurrences[id] ?? []
+          );
+          enemyOccurrences[locale][id] = value;
+          return;
+        }
         const enemyDetailMatch = logicalPath.match(
           /^views\/(zh-CN|en)\/details\/enemies\/(\d+)\.json$/
         );
@@ -459,6 +515,11 @@ export async function validateBuildInputs(
         if (catalogMatch) {
           const [, locale, category] = catalogMatch as [string, Locale, RouteCategory];
           catalogs[locale][category] = decimalIds(value, `${locale} ${category} catalog`);
+          if (
+            category === 'light-cones' &&
+            (value as LightCone[]).some((row) => 'signatureCharacter' in row)
+          )
+            throw new Error('Signature leaked into catalog');
           if (category === 'enemies') enemyCatalogs.set(locale, value as EnemyCatalogEntry[]);
           return;
         }
@@ -604,6 +665,26 @@ export async function validateBuildInputs(
     }
   );
 
+  for (const locale of manifest.generatedLocales) {
+    const characters = manifest.routes.characters
+      .map((id) => signatureCharacters.get(locale + ':' + id))
+      .filter((row) => row !== undefined);
+    const cones = manifest.routes['light-cones']
+      .map((id) => signatureCones.get(locale + ':' + id))
+      .filter((row) => row !== undefined);
+    validateSignatures(signatures.index, characters, cones);
+    for (const cone of cones) {
+      const id = signatures.index.get(cone.id);
+      const reference = cone.signatureCharacter;
+      if (
+        id
+          ? reference?.id !== id ||
+            reference.name !== signatureCharacters.get(locale + ':' + id)?.name
+          : reference !== undefined
+      )
+        throw new Error('Invalid localized signature ' + locale + ':' + cone.id);
+    }
+  }
   if (
     !trainingShared ||
     !exactSet(
@@ -713,6 +794,12 @@ export async function validateBuildInputs(
     }
     if (ENDGAME_MODES.some((mode) => !datasets[mode]))
       throw new Error(`${locale} Endgame build inputs are incomplete`);
+    validateEnemyOccurrenceProjection(
+      locale,
+      datasets as EndgameDatasetByMode,
+      enemyDetails.get(locale) ?? [],
+      enemyOccurrences[locale]
+    );
     const inventory = buildGeneratedRouteInventory(
       manifest.routes,
       datasets as EndgameDatasetByMode,
@@ -732,6 +819,7 @@ export async function validateBuildInputs(
       throw new Error(`${locale} search target inventory does not resolve to enemy routes`);
   }
 
+  assertEnemyOccurrenceParity(enemyOccurrences['zh-CN'], enemyOccurrences.en);
   if (!exactSet([...englishShards.keys()], searchTargets.get('en') ?? []))
     throw new Error('English Endgame occurrence shard inventory does not match search targets');
 

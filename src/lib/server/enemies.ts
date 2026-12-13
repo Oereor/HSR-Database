@@ -1,14 +1,17 @@
 import type { EnemyDetailPageData, EnemySummonView } from '$lib/domain/enemy-view';
 import { localizedHref } from '$lib/i18n/routing';
 import { getEnemyCardImageUrl, getEnemyHeroImageUrl } from '$lib/server/enemy-assets';
-import { getEnemyDetailArtifact } from '$lib/server/generated';
+import { getEnemyDetailArtifact, getEnemyOccurrenceIndex } from '$lib/server/generated';
 import type { SearchLocale } from '$lib/domain/search-index';
 
 export async function getEnemyDetail(
   locale: SearchLocale,
   id: string
 ): Promise<EnemyDetailPageData> {
-  const detail = await getEnemyDetailArtifact(locale, id);
+  const [detail, index] = await Promise.all([
+    getEnemyDetailArtifact(locale, id),
+    getEnemyOccurrenceIndex()
+  ]);
   if (detail.template.monsterTemplateId !== id) throw new Error(`Enemy ${id} identity mismatch`);
   const summonTemplateIds = [
     ...new Set(
@@ -36,6 +39,8 @@ export async function getEnemyDetail(
   };
   return {
     ...detail,
+    occurrenceMonsterIds: index[locale][id] ?? [],
+    occurrenceRevision: index.revision,
     ...(portraitUrl ? { portraitUrl } : {}),
     monsters: detail.monsters.map((monster) => ({
       ...monster,

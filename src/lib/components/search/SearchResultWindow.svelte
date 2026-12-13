@@ -1,12 +1,13 @@
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
+  export let summary: string | undefined = undefined;
   export let shown: number;
   export let total: number;
   export let onLoadMore: () => void;
 </script>
 
 <div class="search-result-window" data-search-total={total}>
-  <p>{m.search_result_window({ shown: Math.min(shown, total), total })}</p>
+  <p>{summary ?? m.search_result_window({ shown: Math.min(shown, total), total })}</p>
   {#if shown < total}
     <button type="button" on:click={onLoadMore}>{m.search_load_more()}</button>
   {/if}

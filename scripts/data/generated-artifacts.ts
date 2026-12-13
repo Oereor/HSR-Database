@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DataManifest, GeneratedArtifactMetadata } from '../../src/lib/domain/types.js';
+import { ENEMY_OCCURRENCE_SCHEMA_VERSION } from '../../src/lib/domain/enemy-occurrences.js';
 import { DATA_MANIFEST_SCHEMA_VERSION } from '../../src/lib/domain/data-manifest.js';
 import { TEAM_RECOMMENDATIONS_ARTIFACT } from '../../src/lib/domain/team-recommendation.js';
 import { generatedRoot, staticGeneratedRoot } from './paths.js';
@@ -33,6 +34,12 @@ export function assertDataManifest(value: unknown): asserts value is DataManifes
     throw new Error('Unsupported generated data manifest schema');
   if (
     typeof value.sourceCommit !== 'string' ||
+    !isRecord(value.signatureInput) ||
+    value.signatureInput.schemaVersion !== 1 ||
+    !Number.isSafeInteger(value.signatureInput.bytes) ||
+    Number(value.signatureInput.bytes) <= 0 ||
+    typeof value.signatureInput.sha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(value.signatureInput.sha256) ||
     !isRecord(value.ratingV2PolicyInput) ||
     value.ratingV2PolicyInput.schemaVersion !== 2 ||
     !Number.isSafeInteger(value.ratingV2PolicyInput.bytes) ||
@@ -59,6 +66,7 @@ export function assertDataManifest(value: unknown): asserts value is DataManifes
     !isRecord(value.counts) ||
     !isRecord(value.routes) ||
     !Array.isArray(value.routes.characters) ||
+    !Array.isArray(value.routes.enemies) ||
     !Array.isArray(value.enhancementComparisonIds) ||
     value.enhancementComparisonIds.some((id) => typeof id !== 'string' || !/^\d+$/.test(id)) ||
     new Set(value.enhancementComparisonIds).size !== value.enhancementComparisonIds.length ||
@@ -90,10 +98,32 @@ export function assertDataManifest(value: unknown): asserts value is DataManifes
       !isRecord(entry.counts) ||
       !isRecord(entry.endgame) ||
       !isRecord(entry.search) ||
+      !isRecord(entry.enemyOccurrences) ||
       !isRecord(entry.localization) ||
       !isRecord(entry.artifacts)
     )
       throw new Error(`Generated data manifest locale is incomplete: ${locale}`);
+    const prefix = `views/${locale}/enemy-occurrences/`;
+    const inventory = Object.entries(entry.enemyOccurrences);
+    if (
+      Object.keys(value.artifacts).filter((key) => key.startsWith(prefix)).length !==
+      inventory.length
+    )
+      throw new Error(`Enemy occurrence inventory mismatch: ${locale}`);
+    for (const [templateId, ids] of inventory) {
+      const artifact = value.artifacts[prefix + templateId];
+      if (
+        !value.routes.enemies.includes(templateId) ||
+        !Array.isArray(ids) ||
+        !ids.length ||
+        ids.some((id) => typeof id !== 'string' || !/^\d+$/.test(id)) ||
+        new Set(ids).size !== ids.length ||
+        !isRecord(artifact) ||
+        artifact.locale !== locale ||
+        artifact.schemaVersion !== ENEMY_OCCURRENCE_SCHEMA_VERSION
+      )
+        throw new Error(`Invalid enemy occurrence inventory: ${locale}/${templateId}`);
+    }
     const health = entry.localization;
     if (
       !isRecord(health.statuses) ||

@@ -5,6 +5,7 @@ import { lightConeStatFields, normalizeStatProgression } from '../stats.js';
 import { byId, parameterized, params, rows, textSource, type Raw } from './shared.js';
 
 export interface LightConeSource {
+  signatures: ReadonlyMap<string, string>;
   tables: Record<string, unknown>;
 }
 
@@ -29,7 +30,8 @@ export function buildLightConeDomain(source: LightConeSource): LightConeDomain[]
       (a, b) => Number(a.Level ?? 1) - Number(b.Level ?? 1)
     );
     return {
-      schemaVersion: 3,
+      schemaVersion: 4,
+      signatureAvatarId: source.signatures.get(id),
       id,
       rarity: rarityFromCode(String(equipment.Rarity ?? '')) ?? 0,
       pathCode: String(equipment.AvatarBaseType ?? ''),

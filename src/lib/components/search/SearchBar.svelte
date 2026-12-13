@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { withSearchQuery } from '$lib/search/presentation';
   import SearchInputGroup from '$lib/components/shared/SearchInputGroup.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { localizedHref } from '$lib/i18n/routing';
@@ -12,7 +14,13 @@
   export let onSubmit: (() => void | Promise<void>) | undefined = undefined;
 
   function handleSubmit(event: SubmitEvent) {
-    if (!onSubmit) return;
+    if (!onSubmit) {
+      if (variant === 'sidebar' && window.location.pathname === action) {
+        event.preventDefault();
+        void goto(withSearchQuery(new URL(window.location.href), value.trim()));
+      }
+      return;
+    }
     event.preventDefault();
     void onSubmit();
   }

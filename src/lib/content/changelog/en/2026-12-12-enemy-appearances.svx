@@ -1,0 +1,7 @@
+---
+title: 'Enemy details now show Endgame appearances'
+---
+
+Select an enemy variant to see its Endgame appearances below its skills. Choose a stage name to open that encounter. Possible summons list their summoner. 
+
+This new design also applies to enemy search results. 

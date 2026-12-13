@@ -19,6 +19,7 @@
   import { localizedHref } from '$lib/i18n/routing';
   import { matchEndgamePeriods, type ExpandedEndgameResults } from '$lib/search/endgame';
   import type { createEndgameOccurrenceSearch } from '$lib/search/search';
+  import { withSearchQuery } from '$lib/search/presentation';
   import { formatDocumentTitle } from '$lib/site';
   import type { PageData } from './$types';
 
@@ -50,8 +51,9 @@
     expanded && Object.values(expanded.results).some((seasons) => seasons.length > 0);
 
   afterNavigate(({ to }) => {
-    clock.refresh();
     const query = to?.url.searchParams.get('q')?.trim() ?? '';
+    if (query === appliedQuery) return;
+    clock.refresh();
     draftQuery = query;
     void applyQuery(query);
   });
@@ -104,15 +106,12 @@
 
   async function submitSearch() {
     const query = draftQuery.trim();
-    const url = new URL($page.url);
-    if (query) url.searchParams.set('q', query);
-    else url.searchParams.delete('q');
-    if (url.href === $page.url.href) {
+    if (query === appliedQuery) {
       draftQuery = query;
-      await applyQuery(query);
+      if (indexUnavailable || expanded?.unavailable) await applyQuery(query);
       return;
     }
-    await goto(url, { noScroll: true, keepFocus: true });
+    await goto(withSearchQuery($page.url, query), { noScroll: true, keepFocus: true });
   }
 </script>
 
@@ -164,11 +163,16 @@
     {/if}
 
     {#if occurrenceMatches && expanded}
-      <EndgameSearchResults
-        results={expanded.results}
-        encounterMetadata={data.encounterMetadata}
-        locale={data.locale}
-      />
+      <section aria-labelledby="endgame-search-occurrences" class="grid min-w-0 gap-3">
+        <SectionHeading id="endgame-search-occurrences"
+          >{m.endgame_search_occurrences({}, { locale: data.locale })}</SectionHeading
+        >
+        <EndgameSearchResults
+          results={expanded.results}
+          encounterMetadata={data.encounterMetadata}
+          locale={data.locale}
+        />
+      </section>
     {/if}
 
     {#if pending}

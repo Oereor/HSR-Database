@@ -145,6 +145,23 @@ GitHub main PR 随后复用 build 执行 smoke；本地复用方式见[部署指
 - 敌人技能解析与数值解释：[敌人技能专题](enemy-skill-details/README.md)。
 - 可选本地私有 Enka 验收：既有[本地 mock 报告的启动步骤](investigations/player-local-enka-mock.md#入口与安全)。默认关闭，使用 loopback，不提交玩家原文；后文结果是历史验收，不能视为本次验证。
 
+## 敌方出现位置验证
+
+[契约与缓存](architecture/localization-and-data-generation.md#enemy-appearances)由数据架构文档维护。修改关卡标签后，先编译消息，再运行 `pnpm data:ensure`。修改投影逻辑时重新运行 `pnpm data:sync` 并按契约变化更新版本。对照当前生产构建，可在仓库根运行以下只读检查，逐项核对双语关卡、搜索、具体变体及召唤关系。
+
+```sh
+node docs/investigations/endgame-occurrence-architecture/scripts/verify-implementation.mjs
+node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/verify-filter.mjs
+```
+
+[节点分组及模式筛选](architecture/localization-and-data-generation.md#occurrence-results)的浏览器回归覆盖 `tests/e2e/` 下的 `enemy-occurrences.spec.ts`、`endgame.spec.ts` 和 `search-v2.spec.ts`。仅当构建来自本次改动时使用 `PLAYWRIGHT_REUSE_BUILD=1`。
+
+## 专属光锥关联
+
+版本更新工作流在刷新锁文件后运行 `pnpm data:signature-light-cones:update --prepare`，单独检出新 pin 的六张维护表。审核更新 PR 中新增的 AvatarID / EquipmentID 和异常提示，并检查 `data/signature-light-cones/profile.json` 的差异。若来源不可用，工作流保留已有关系并报告原因。普通构建仅读取已提交的 Profile。
+
+本地使用与锁文件一致的完整 `HSR_DATA_ROOT`，默认指向相邻 TurnBasedGameData。运行 `pnpm data:signature-light-cones:audit` 只读核对，再用 `pnpm data:signature-light-cones:update` 追加有效限定关系。输出中的 pools 为角色池 ID，对应光锥池 ID 加 1000。复刻、推荐变化和历史池缺失不会覆盖旧值。若出现冲突，先核对原始卡池类型和预制体路径，再修正解析规则并重新运行。常驻组仅由维护者确认修改。更新后执行 `pnpm data:ensure` 和 `pnpm data:validate:full`。
+
 ## 中英文 changelog
 
 在 `src/lib/content/changelog/zh-CN/` 与 `src/lib/content/changelog/en/` 新建两个同名 `.svx` 文件：

@@ -1,3 +1,4 @@
+import { readSignatures } from './signatures.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
@@ -23,6 +24,7 @@ import {
 import { assertDataRoot, generatedRoot, resolveDataRoot, sourceCommit } from './paths.js';
 import { ensureSearchDocuments, searchArtifactPaths } from './search-documents.js';
 import { getGeneratedLocales } from './locale-registry.js';
+import { occurrenceLabelCheck } from './validation/enemy-occurrences.js';
 import { syncData } from './sync.js';
 import { withProcessTelemetry } from '../deployment/telemetry.js';
 import { readTextMapWithDigest } from './source-metadata.js';
@@ -48,6 +50,7 @@ export interface DataEnsureDependencies {
 async function cacheValid(candidate: DataManifest | undefined): Promise<boolean> {
   if (!candidate) return false;
   try {
+    if (candidate.signatureInput.sha256 !== (await readSignatures()).metadata.sha256) return false;
     if (candidate.ratingV2PolicyInput.sha256 !== (await readRatingV2PolicyInput()).metadata.sha256)
       return false;
     if (
@@ -55,7 +58,9 @@ async function cacheValid(candidate: DataManifest | undefined): Promise<boolean>
       JSON.stringify(await readRatingV2BenchmarkInput())
     )
       return false;
-    await validateGeneratedArtifacts(candidate);
+    const labels = occurrenceLabelCheck();
+    await validateGeneratedArtifacts(candidate, undefined, labels);
+    if (!labels.matches()) return false;
     for (const { locale } of getGeneratedLocales()) {
       const productRoot = path.join(generatedRoot, 'views', locale);
       const homepage: HomepageVersionData = JSON.parse(
@@ -115,6 +120,7 @@ async function cacheMatchesAvailableSource(
   );
   return (
     manifest.sourceCommit === source.commit &&
+    manifest.signatureInput.sha256 === (await readSignatures()).metadata.sha256 &&
     manifest.ratingV2PolicyInput.sha256 === (await readRatingV2PolicyInput()).metadata.sha256 &&
     !getGeneratedLocales().some(
       ({ locale }) => manifest.locales[locale].textMapDigest !== currentTextMapDigests[locale]

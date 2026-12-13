@@ -65,6 +65,9 @@ jobs:
       - name: Update upstream locks
         run: pnpm upstreams:update
 
+      - name: Append new signature light cones
+        run: pnpm data:signature-light-cones:update --prepare
+
       - name: Refresh enemy snapshot
         run: pnpm update:enemy-assets
 
@@ -84,8 +87,8 @@ jobs:
         id: changes
         shell: bash
         run: |
-          git add upstream.lock.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json static/generated-enemy-assets
-          if git diff --cached --quiet -- upstream.lock.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json static/generated-enemy-assets; then
+          git add upstream.lock.json data/signature-light-cones/profile.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json static/generated-enemy-assets
+          if git diff --cached --quiet -- upstream.lock.json data/signature-light-cones/profile.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json static/generated-enemy-assets; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
             echo 'No maintained output changes detected.'
           else
@@ -134,18 +137,22 @@ jobs:
               printf '| %s | `%s` | `%s` | %s |\n' "$label" "${old_sha:0:7}" "${new_sha:0:7}" "$status"
             done
             echo
+            echo '### Signature light cones'
+            jq -r '"- Added AvatarID/EquipmentID: " + (if .added == [] then "none" else (.added | join(", ")) end), (.warnings[] | "- Review: " + (. | @json))' data/audit/signature-update.json
+            echo
             echo '### Enemy snapshot'
             jq -r 'def names: if length == 0 then "-" else join(", ") end; "- Nanoka observed version: `\(.observedVersion)`\n- Catalog: \(.stats.catalog); mapped: \(.stats.mapped); unavailable: \(.stats.unavailable); unique images: \(.stats.images)\n- Detail requests: \(.stats.detailRequests); downloads: \(.stats.imageDownloads); reused: \(.stats.reusedImages)\n- New TemplateIDs: \(.stats.newTemplateIds | names)\n- Changed mappings: \(.stats.changedMappings | names)\n- New images: \(.stats.newImages | names); repaired: \(.stats.repairedImages | names); pruned: \(.stats.prunedImages | names)\n- Enemy image byte delta: \(.stats.byteDelta)"' "$ENEMY_UPDATE_REPORT"
             echo
             echo 'Managed file diff:'
             echo '```text'
-            git diff --stat origin/develop...HEAD -- upstream.lock.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json static/generated-enemy-assets
+            git diff --stat origin/develop...HEAD -- upstream.lock.json data/signature-light-cones/profile.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json static/generated-enemy-assets
             echo '```'
             git diff --name-status origin/develop...HEAD -- static/generated-enemy-assets | awk 'BEGIN { added=0; changed=0; removed=0 } /^A[[:space:]]/ { added++ } /^M[[:space:]]/ { changed++ } /^D[[:space:]]/ { removed++ } END { printf "Enemy files: added %d, changed %d, removed %d\n", added, changed, removed }'
             echo
             echo 'Checks passed:'
             echo '- `pnpm install --frozen-lockfile`'
             echo '- `pnpm messages:compile`'
+            echo '- `pnpm data:signature-light-cones:update --prepare`'
             echo '- `pnpm data:search-names:update`'
             echo '- `pnpm data:player-aliases:sync`'
             echo '- `pnpm data:search-names:check`'

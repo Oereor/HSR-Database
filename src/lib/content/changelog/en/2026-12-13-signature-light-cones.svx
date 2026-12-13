@@ -1,0 +1,5 @@
+---
+title: 'Character links on signature Light Cones'
+---
+
+Some 5-star Light Cones now show a character portrait and name beside the Path. Select the name or portrait to open the character’s page.

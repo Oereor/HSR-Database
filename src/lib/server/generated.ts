@@ -31,6 +31,20 @@ async function readRootJson<T>(...segments: string[]): Promise<T> {
 }
 
 export const getManifest = () => readRootJson<DataManifest>('manifest.json');
+// Share only the compact availability map across prerendered pages. Dev reads live files.
+async function readOccurrenceIndex() {
+  const { locales, dataRevision } = await getManifest();
+  return {
+    revision: dataRevision,
+    'zh-CN': locales['zh-CN'].enemyOccurrences,
+    en: locales.en.enemyOccurrences
+  };
+}
+let occurrenceIndex: ReturnType<typeof readOccurrenceIndex> | undefined;
+export const getEnemyOccurrenceIndex = () =>
+  import.meta.env.PROD ? (occurrenceIndex ??= readOccurrenceIndex()) : readOccurrenceIndex();
+export const getEnemyOccurrenceArtifact = (locale: SearchLocale, id: string) =>
+  readJson<unknown>(locale, 'enemy-occurrences', id);
 export const getEnhancementComparison = (locale: SearchLocale, id: string) =>
   readJson<EnhancementComparison>(locale, 'enhancement-comparisons', `${id}.json`);
 let teamRecommendations: Promise<CharacterTeamRecommendations> | undefined;
