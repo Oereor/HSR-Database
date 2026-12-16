@@ -21,10 +21,10 @@ async function expectTheme(page: Page, mode: 'light' | 'dark') {
   await expect(page.locator('html.dark.light')).toHaveCount(0);
   await expect(root).toHaveClass(new RegExp('\\b' + mode + '\\b'));
   const meta = page.locator('meta[name="theme-color"]');
-  await expect(meta).toHaveAttribute('content', mode === 'light' ? /^#f5f5f5$/i : /^#050505$/);
+  await expect(meta).toHaveAttribute('content', mode === 'light' ? /^#e7e7e7$/i : /^#050505$/);
   await expect(page.locator('body')).toHaveCSS(
     'background-color',
-    mode === 'light' ? 'rgb(245, 245, 245)' : 'rgb(5, 5, 5)'
+    mode === 'light' ? 'rgb(231, 231, 231)' : 'rgb(5, 5, 5)'
   );
 }
 
@@ -163,7 +163,7 @@ test('a direct static detail paints light before hydration and themes a trace no
     '[data-sonner-toaster][data-sonner-theme="light"] [data-sonner-toast]'
   );
   await expect(toast).toBeVisible();
-  await expect(toast).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(toast).toHaveCSS('background-color', 'rgb(242, 242, 242)');
 });
 
 for (const state of ['invalid', 'unavailable']) {

@@ -26,7 +26,7 @@ it.each([':root', ':root.light'])('checks actual game text tokens on %s surfaces
   );
   expect(entries.length).toBeGreaterThanOrEqual(25);
   for (const [key, color] of entries) {
-    for (const surface of ['background', 'card', 'popover', 'sidebar', 'accent']) {
+    for (const surface of ['background', 'card', 'popover', 'sidebar', 'secondary', 'accent']) {
       expect(contrastRatio(color, colors[surface]), key + ' on ' + surface).toBeGreaterThanOrEqual(
         4.5
       );
@@ -34,6 +34,34 @@ it.each([':root', ':root.light'])('checks actual game text tokens on %s surfaces
     const badge = colors.card.map((v, i) => Math.round(v * 0.9 + color[i] * 0.1));
     expect(contrastRatio(color, badge), key + ' badge').toBeGreaterThanOrEqual(4.5);
   }
+});
+
+it('keeps light controls, focus and artwork badges legible on the least favorable surface', () => {
+  const colors = palette(':root.light');
+  for (const base of ['background', 'sidebar', 'card', 'popover', 'secondary', 'accent']) {
+    for (const key of ['input', 'tree-line', 'primary']) {
+      expect(contrastRatio(colors[key], colors[base]), key + ' on ' + base).toBeGreaterThanOrEqual(
+        3
+      );
+    }
+    for (const key of [
+      'foreground',
+      'secondary-foreground',
+      'text-muted',
+      'gold-soft',
+      'destructive',
+      'info'
+    ]) {
+      expect(contrastRatio(colors[key], colors[base]), key + ' on ' + base).toBeGreaterThanOrEqual(
+        4.5
+      );
+    }
+  }
+  const badge = colors.card.map((v) => Math.floor(v * 0.95));
+  for (const rarity of [2, 3, 4, 5]) {
+    expect(contrastRatio(colors['rarity-' + rarity], badge)).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(contrastRatio(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5);
 });
 
 it('normalizes only opaque aliases and keeps unknown text readable after compositing', () => {
