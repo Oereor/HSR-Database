@@ -2,11 +2,10 @@
   import * as Card from '$lib/components/ui/card';
   import { Badge } from '$lib/components/ui/badge';
   import { Separator } from '$lib/components/ui/separator';
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import DescriptionText from '$lib/components/shared/DescriptionText.svelte';
   import GameText from '$lib/components/shared/GameText.svelte';
   import SkillExtraEffects from '$lib/components/shared/SkillExtraEffects.svelte';
-  import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
   import type { Eidolon, ExEidolon, DescriptionToken } from '$lib/domain/types';
   import type { PlayerEidolonState } from '$lib/player/character';
   import { m } from '$lib/paraglide/messages.js';
@@ -31,9 +30,9 @@
   data-eidolon-kind={'rank' in eidolon ? 'rank' : 'ex-rank'}
 >
   <Card.Header class="flex flex-row items-center gap-3">
-    <AssetImage
+    <CharacterDetailIcon
       class="rank-icon"
-      src={getCharacterDetailIconUrl(eidolon.iconKey)}
+      iconKey={eidolon.iconKey}
       alt=""
       fallbackClass="rank-icon"
     />

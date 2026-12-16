@@ -1,6 +1,5 @@
 <script lang="ts">
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
-  import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
+  import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import LevelSlider from '$lib/components/shared/LevelSlider.svelte';
   import SectionHeading from '$lib/components/shared/SectionHeading.svelte';
   import type { TrainingLevelControl, TrainingSkillTarget } from '$lib/domain/training/detail-view';
@@ -42,8 +41,8 @@
             data-training-key={skill.key}
             data-training-level={skill.trainingLevel}
           >
-            <AssetImage
-              src={getCharacterDetailIconUrl(skill.iconKey)}
+            <CharacterDetailIcon
+              iconKey={skill.iconKey}
               alt=""
               width={32}
               height={32}

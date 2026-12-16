@@ -92,3 +92,51 @@ test('hydrates an image whose error event fired before listeners were attached',
   await expect(page.locator('#app [data-image-fallback]')).toHaveText('?');
   expect(errors).toEqual([]);
 });
+
+test('a mask inherits its local tone and unmounts on image failure', async ({ page }) => {
+  await page.goto('/');
+  const stage = page.locator('.icon-stage');
+  const icon = stage.locator('[data-monochrome-icon]');
+  await expect(icon).toHaveCSS('width', '36px');
+  await expect(icon).toHaveCSS('mask-image', /valid-a\.svg/);
+  await expect(stage.getByRole('img', { name: 'Synthetic icon' })).toHaveCount(1);
+  await stage.evaluate((node) => {
+    node.style.color = 'seagreen';
+  });
+  await expect(icon).toHaveCSS('background-color', 'rgb(46, 139, 87)');
+  const source = page.getByLabel('Source');
+  await source.selectOption('/broken.png');
+  await expect(stage).toHaveAttribute('data-missing', 'true');
+  await expect(icon).toHaveCount(0);
+  await expect(stage.getByRole('img', { name: 'Synthetic icon' })).toHaveText('?');
+  await source.selectOption('/valid-b.svg');
+  await expect(icon).toHaveCSS('mask-image', /valid-b\.svg/);
+  await expect(stage).toHaveAttribute('data-missing', 'false');
+  await page.getByLabel('Decorative').check();
+  await source.selectOption({ label: 'Whitespace' });
+  await expect(stage.locator('*')).toHaveCount(0);
+});
+
+test('semantic labels tint element symbols while retaining character artwork', async ({ page }) => {
+  await page.route('**/generated-assets/**/*.png', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="gold"/></svg>'
+    })
+  );
+  await page.goto('/');
+  const element = page.locator('[data-icon-kind="element"]');
+  const character = page.locator('[data-icon-kind="character"]');
+  await expect(element.locator('[data-monochrome-icon]')).toHaveCSS(
+    'background-color',
+    'rgb(102, 51, 153)'
+  );
+  await expect(element.locator('[data-monochrome-icon]')).toHaveCSS('mask-image', /Fire\.png/);
+  await expect(element.locator('.semantic-icon-label__text')).toHaveCSS(
+    'color',
+    'rgb(102, 51, 153)'
+  );
+  await expect(character.locator('[data-monochrome-icon]')).toHaveCount(0);
+  await expect(character.locator('img')).toHaveCSS('filter', 'none');
+  await expect(character.locator('img')).toHaveCSS('opacity', '1');
+});

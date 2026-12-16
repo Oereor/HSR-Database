@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import { Tooltip as TooltipPrimitive } from 'bits-ui';
   import type { HTMLButtonAttributes } from 'svelte/elements';
@@ -61,7 +61,7 @@
 </script>
 
 {#snippet icon(src: string | undefined)}
-  <AssetImage {src} alt="" aria-hidden="true" class="tree-icon" fallbackClass="tree-fallback" />
+  <MonochromeIcon {src} alt="" aria-hidden="true" class="tree-icon" fallbackClass="tree-fallback" />
 {/snippet}
 
 {#if layout}
@@ -77,7 +77,7 @@
         style:--tree-accent={accent}
         style:--tree-crop={layout.cropRatio}
       >
-        <AssetImage src={getPathIconUrl(path, 'large')} decorative class="tree-path" />
+        <MonochromeIcon src={getPathIconUrl(path, 'large')} decorative class="tree-path" />
         <svg
           class="tree-connections"
           viewBox={skillTreeViewBox(layout.halfSize)}
@@ -86,8 +86,7 @@
           fill="none"
         >
           <g
-            stroke={skillTreeLineStyle.stroke}
-            opacity={skillTreeLineStyle.opacity}
+            stroke="var(--tree-line)"
             stroke-width={skillTreeLineStyle.width * layout.referenceRadius}
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -218,8 +217,9 @@
     place-items: center;
     padding: 0;
     border-radius: 50%;
-    background: #000;
-    color: #fff;
+    background: var(--tree-node);
+    color: var(--tree-symbol);
+    box-shadow: 0 0 0 1px var(--tree-line);
   }
 
   .tree-connections {
@@ -235,14 +235,19 @@
   }
 
   .tree-node:is([aria-pressed='true'], [data-trace-state='active']) {
-    background: #fff;
-    color: #000;
+    background: var(--tree-symbol);
+    color: var(--tree-node);
     box-shadow: 0 0 0 2px var(--tree-accent);
+  }
+
+  button.tree-node:hover {
+    outline: 2px solid var(--tree-accent);
+    outline-offset: 2px;
   }
 
   .tree-node:focus-visible {
     z-index: 2;
-    outline: 2px solid #fff;
+    outline: 2px solid var(--ring);
     outline-offset: 3px;
   }
 
@@ -250,16 +255,11 @@
     width: 66%;
     height: 66%;
     object-fit: contain;
-    filter: brightness(0) invert(1);
   }
 
   .tree-node--trace > :global(.tree-icon) {
     width: 84%;
     height: 84%;
-  }
-
-  .tree-node:is([aria-pressed='true'], [data-trace-state='active']) > :global(.tree-icon) {
-    filter: brightness(0);
   }
 
   .tree-node > :global(.tree-fallback) {

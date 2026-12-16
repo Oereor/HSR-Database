@@ -18,7 +18,9 @@ describe('DescriptionText SSR', () => {
       props: { tokens: result.descriptionTokens, characterAccent: '#abcdef' }
     }).body;
     expect(colored).toContain('var(--character-accent)');
-    expect(colored).toMatch(/style="color: #123456;?"[^>]*>9/);
+    expect(colored).toMatch(
+      /data-game-color="#123456"[^>]*style="color: var\(--game-color-override, light-dark\([^"]+">9/
+    );
     const generic = render(DescriptionText, { props: { tokens: result.descriptionTokens } }).body;
     expect(generic).not.toContain('var(--character-accent)');
     expect(formatGameMarkup(source, [3, 0.5, 9]).text).not.toContain('fixed-param');

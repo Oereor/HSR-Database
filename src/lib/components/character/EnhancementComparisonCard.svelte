@@ -1,9 +1,8 @@
 <script lang="ts">
   import * as Card from '$lib/components/ui/card';
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import DescriptionText from '$lib/components/shared/DescriptionText.svelte';
   import LevelSlider from '$lib/components/shared/LevelSlider.svelte';
-  import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
   import {
     visibleComparisonText,
     type ComparisonItem,
@@ -115,9 +114,9 @@
   <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
     <div class="flex min-w-0 items-center gap-3">
       {#if item.iconKey}
-        <AssetImage
+        <CharacterDetailIcon
           class="size-8 shrink-0 object-contain sm:size-9"
-          src={getCharacterDetailIconUrl(item.iconKey)}
+          iconKey={item.iconKey}
           decorative
           width={36}
           height={36}

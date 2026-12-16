@@ -1,4 +1,4 @@
-/* Dark by default on the server. A future light theme can override semantic colors. */
+/* Default to dark even without JavaScript. */
 @custom-variant dark (&:is(.dark *));
 /* Current shadcn styles name the states emitted by the installed Bits UI. */
 @custom-variant data-active (&[data-active="true"]);
@@ -11,6 +11,29 @@
 
 :root {
   color-scheme: dark;
+  --tree-line: #888b90;
+  --tree-node: #000000;
+  --tree-symbol: #ffffff;
+  --info: #9fc4ff;
+  --game-emphasis: #f29e38;
+  --game-coral: #de7a66;
+  --game-red: #ff7a7a;
+  --game-pink: #f9b0f0;
+  --element-physical: #b6b6b6;
+  --element-fire: #f25a44;
+  --element-ice: #6dc4ea;
+  --element-lightning: #d46aeb;
+  --element-wind: #7ad8a5;
+  --element-quantum: #8a86de;
+  --element-imaginary: #fee554;
+  --rarity-5: #ffd700;
+  --rarity-4: #c77dff;
+  --rarity-3: #6090ff;
+  --rarity-2: #8ae1e3;
+  --endgame-moc: #9a79f3;
+  --endgame-pf: #4fa4e1;
+  --endgame-as: #d068ed;
+  --endgame-aa: #fb4e5d;
   --background: #050505;
   --foreground: #f5f5f5;
   --card: #141414;
@@ -52,6 +75,61 @@
   --surface-border: var(--border);
   --surface-border-strong: rgb(215 181 109 / 42%);
   --border-strong: var(--surface-border-strong);
+  --positive: #72c697;
+  --negative: #ff8790;
+  --warning: #f1c76c;
+  --art-shadow: rgb(0 0 0 / 40%);
+  --star-glow: 0 0 10px currentColor;
+}
+
+:root.light {
+  color-scheme: light;
+  --tree-line: #797979;
+  --tree-node: #ffffff;
+  --tree-symbol: #222222;
+  --info: #205f95;
+  --game-emphasis: #914200;
+  --game-coral: #a13c2d;
+  --game-red: #ae2323;
+  --game-pink: #89357e;
+  --element-physical: #595959;
+  --element-fire: #b52e20;
+  --element-ice: #17678e;
+  --element-lightning: #9a319e;
+  --element-wind: #216f4a;
+  --element-quantum: #5147a5;
+  --element-imaginary: #795f00;
+  --rarity-5: #7c5e00;
+  --rarity-4: #853fba;
+  --rarity-3: #345dbb;
+  --rarity-2: #256d71;
+  --endgame-moc: #6341b5;
+  --endgame-pf: #1f6797;
+  --endgame-as: #9535ac;
+  --endgame-aa: #ba293d;
+  --background: #e7e7e7;
+  --foreground: #262626;
+  --card: #efefef;
+  --popover: #f2f2f2;
+  --sidebar: #ececec;
+  --primary: #805d20;
+  --primary-foreground: #ffffff;
+  --secondary: #e3e3e3;
+  --secondary-foreground: #373737;
+  --muted-foreground: #565656;
+  --accent: #e0e0e0;
+  --destructive: #ae2336;
+  --border: #cccccc;
+  --input: #7a7a7a;
+  --text-muted: #606060;
+  --gold-soft: #72541a;
+  --skill-scaling-value-color: #973f0d;
+  --surface-border-strong: rgb(128 93 32 / 60%);
+  --positive: #19603c;
+  --negative: #a22231;
+  --warning: #785000;
+  --art-shadow: rgb(0 0 0 / 14%);
+  --star-glow: none;
 }
 
 :root {
@@ -85,6 +163,10 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-info: var(--info);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);

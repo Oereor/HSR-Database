@@ -57,7 +57,12 @@ describe('重构 invariants', () => {
 
   it('站点样式为技能数值色提供唯一的语义 token', async () => {
     const css = await siteStyles();
-    expect(css.match(/--skill-scaling-value-color\s*:/g)).toHaveLength(1);
+    const blocks = [...css.matchAll(/(:root(?:\.light)?)\s*\{([^}]+)\}/g)];
+    const declarations = blocks.flatMap(([, selector, body]) =>
+      [...body.matchAll(/--skill-scaling-value-color\s*:/g)].map(() => selector)
+    );
+    expect(declarations.sort()).toEqual([':root', ':root.light']);
+    expect(css.match(/--skill-scaling-value-color\s*:/g)).toHaveLength(declarations.length);
     expect(css).toContain('var(--skill-scaling-value-color)');
   });
 

@@ -65,14 +65,14 @@
 
 <style>
   .mechanic-section-card {
-    --mechanic-accent: #d7b56d;
+    --mechanic-accent: var(--primary);
     --mechanic-title-color: var(--gold-soft);
 
     container: mechanic / inline-size;
   }
 
   .mechanic-section-card--debuff {
-    --mechanic-accent: #fb4554;
+    --mechanic-accent: var(--negative);
     --mechanic-title-color: color-mix(in srgb, var(--mechanic-accent) 78%, var(--text-primary));
   }
 
@@ -113,8 +113,8 @@
     line-height: 1.4;
   }
 
-  .mechanic-section-card--debuff :global([data-game-color]) {
-    color: color-mix(in srgb, var(--mechanic-accent) 84%, var(--text-primary)) !important;
+  .mechanic-section-card--debuff {
+    --game-color-override: color-mix(in srgb, var(--mechanic-accent) 84%, var(--text-primary));
   }
 
   @container mechanic (min-width: 600px) {

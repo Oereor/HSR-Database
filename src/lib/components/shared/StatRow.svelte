@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Separator } from '$lib/components/ui/separator';
   import { cn } from '$lib/utils.js';
-  import AssetImage from './AssetImage.svelte';
+  import MonochromeIcon from './MonochromeIcon.svelte';
 
   export let label: string;
   export let value: string | number;
@@ -22,7 +22,7 @@
     >
       {#if iconUrl}
         <span class="hero-stat-icon flex w-6 items-center justify-center" aria-hidden="true">
-          <AssetImage class="size-5 shrink-0 object-contain" decorative src={iconUrl} alt="" />
+          <MonochromeIcon class="size-5 shrink-0" decorative src={iconUrl} alt="" />
         </span>
       {/if}
       <span class="hero-stat-label-text col-start-[-2] min-w-0"

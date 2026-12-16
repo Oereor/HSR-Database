@@ -1,11 +1,11 @@
 export const ELEMENT_COLORS = {
-  Physical: '#b6b6b6',
-  Fire: '#f25740',
-  Ice: '#6dc4ea',
-  Lightning: '#d46aeb',
-  Wind: '#7ad8a5',
-  Quantum: '#8a86de',
-  Imaginary: '#fee554'
+  Physical: 'var(--element-physical)',
+  Fire: 'var(--element-fire)',
+  Ice: 'var(--element-ice)',
+  Lightning: 'var(--element-lightning)',
+  Wind: 'var(--element-wind)',
+  Quantum: 'var(--element-quantum)',
+  Imaginary: 'var(--element-imaginary)'
 } as const;
 
 export type ElementType = keyof typeof ELEMENT_COLORS;
@@ -16,7 +16,7 @@ export function normalizeElementType(element: string | undefined): string | unde
 }
 
 export function isElementType(element: string | undefined): element is ElementType {
-  return Boolean(element && element in ELEMENT_COLORS);
+  return Boolean(element && Object.hasOwn(ELEMENT_COLORS, element));
 }
 
 /** Canonical element text colour. Unknown upstream values remain readable. */

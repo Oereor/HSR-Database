@@ -3,10 +3,10 @@ import { getRarityColor } from '../../src/lib/domain/rarity';
 
 describe('rarity presentation', () => {
   it.each([
-    [5, '#ffd700'],
-    [4, '#c77dff'],
-    [3, '#6090ff'],
-    [2, '#8ae1e3']
+    [5, 'var(--rarity-5)'],
+    [4, 'var(--rarity-4)'],
+    [3, 'var(--rarity-3)'],
+    [2, 'var(--rarity-2)']
   ])('maps %s-star rarity to its shared presentation color', (rarity, color) => {
     expect(getRarityColor(rarity)).toBe(color);
   });

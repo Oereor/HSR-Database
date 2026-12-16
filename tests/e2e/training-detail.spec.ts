@@ -201,7 +201,8 @@ test('trace buttons preserve branch dependencies and update the character receip
   await page.keyboard.press('Escape');
   await expect(credit).toBeFocused();
 
-  const background = tree.locator('img.tree-path');
+  const background = tree.locator('.tree-path img');
+  await expect(tree.locator('.tree-path')).toHaveCSS('mask-image', /Knight.png/);
   await expect(background).toHaveAttribute('src', '/generated-assets/paths/large/Knight.png');
   await expect
     .poll(() => background.evaluate((img) => (img as HTMLImageElement).naturalWidth))
@@ -230,7 +231,7 @@ test('trace buttons preserve branch dependencies and update the character receip
         canvas: rect(element),
         settings: rect(settings),
         sliders: rect(settings.querySelector('.training-target__skills')!),
-        pathIcon: rect(element.querySelector('img.tree-path')!)
+        pathIcon: rect(element.querySelector('.tree-path')!)
       };
     });
     expect(Math.abs(canvas.width - canvas.height)).toBeLessThan(1);

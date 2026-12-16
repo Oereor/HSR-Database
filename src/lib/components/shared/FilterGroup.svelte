@@ -3,7 +3,7 @@
   import * as ToggleGroup from '$lib/components/ui/toggle-group';
   import { Toggle } from '$lib/components/ui/toggle';
   import RarityStars from './RarityStars.svelte';
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import { getElementColor } from '$lib/domain/elements';
   import { getElementIconUrl, getPathIconUrl } from '$lib/data/visual-assets';
 
@@ -57,7 +57,8 @@
           data-filter-value={option.value}
           style={iconKind === 'element' ? `color: ${getElementColor(option.value)}` : undefined}
         >
-          {#if icon}<AssetImage
+          {#if icon}<MonochromeIcon
+              class="size-4.5 shrink-0"
               decorative
               src={icon}
               alt=""
@@ -102,3 +103,10 @@
     {/if}
   </div>
 </section>
+
+<style>
+  .filter-group :global([data-filter-value]:is([aria-pressed='true'], [data-state='on'])) {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+</style>

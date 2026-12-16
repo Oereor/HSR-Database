@@ -25,7 +25,7 @@ export interface EndgameModeMetadata {
   label: string;
   shortLabel: string;
   description: string;
-  accent: `#${string}`;
+  accent: `var(--endgame-${EndgameMode})`;
   iconKey: EndgameModeIconKey;
 }
 
@@ -34,28 +34,28 @@ export const ENDGAME_MODE_META: Record<EndgameMode, EndgameModeMetadata> = {
     label: '混沌回忆',
     shortLabel: '混沌',
     description: '按楼层查看固定编队、波次、弱点与配置生命值。',
-    accent: '#8157f0',
+    accent: 'var(--endgame-moc)',
     iconKey: 'AbyssThemeTabIcon'
   },
   pf: {
     label: '虚构叙事',
     shortLabel: '虚构',
     description: '按波次查看可能出现的敌人类型，不展开运行时重复生成顺序。',
-    accent: '#4fa4e1',
+    accent: 'var(--endgame-pf)',
     iconKey: 'ChallengeStory'
   },
   as: {
     label: '末日幻影',
     shortLabel: '末日',
     description: '以首领为中心查看各难度、队伍关卡、阶段与生命机制。',
-    accent: '#d068ed',
+    accent: 'var(--endgame-as)',
     iconKey: 'ChallengeBoss'
   },
   aa: {
     label: '异相仲裁',
     shortLabel: '仲裁',
     description: '分别查看骑士关卡、普通王棋与绝境王棋的实际敌方实例。',
-    accent: '#fb4554',
+    accent: 'var(--endgame-aa)',
     iconKey: 'StopFightingIcon'
   }
 };

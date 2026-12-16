@@ -62,7 +62,7 @@
             >
               <Badge
                 variant="outline"
-                class="endgame-enemy__voracity border-red-400/30 bg-red-950/75 text-red-300"
+                class="endgame-enemy__voracity border-negative/40 bg-card/95 text-negative"
                 data-voracity-level={occurrence.voracityLevel}
                 >{m.endgame_enemy_voracity({ level: occurrence.voracityLevel })}</Badge
               >

@@ -1,5 +1,5 @@
 import { selectTrailblazer } from '../helpers/trailblazer';
-import { openLanguageSelect, switchLanguage } from '../helpers/language';
+import { openSettings, switchLanguage } from '../helpers/language';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -58,13 +58,13 @@ test('Trailblazer selection survives locale navigation and filters search and di
   await expect(card('8001')).toHaveCount(0);
 });
 
-test('sidebar language Select supports keyboard, focus return and outside dismissal', async ({
+test('sidebar settings supports keyboard, focus return and outside dismissal', async ({
   page,
   isMobile
 }) => {
   await page.goto('/');
-  const trigger = await openLanguageSelect(page);
-  const panel = page.getByRole('listbox');
+  const trigger = await openSettings(page);
+  const panel = page.locator('[data-settings-panel]');
   await expect(trigger).toHaveAccessibleName(/.+/);
   const box = await panel.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -85,7 +85,12 @@ test('sidebar language Select supports keyboard, focus return and outside dismis
   }
   await trigger.focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.press('ArrowDown');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-theme-option="dark"]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.locator('[data-locale="zh-CN"]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.locator('[data-locale="en"]')).toBeFocused();
   await Promise.all([
     page.waitForURL('**/en/', { waitUntil: 'load' }),
     page.keyboard.press('Enter')
@@ -97,14 +102,14 @@ async function switchTo(page: Page, locale: 'en' | 'zh-CN', pathname: string) {
   const previous = new URL(page.url());
   const target = `${pathname.endsWith('/') ? pathname : `${pathname}/`}${previous.search}${previous.hash}`;
   await switchLanguage(page, locale, target);
-  await openLanguageSelect(page);
-  const selected = page.getByRole('option', { selected: true });
+  await openSettings(page);
+  const selected = page.locator('[data-settings-panel] a[aria-current=page]');
   await expect(selected).toHaveAttribute('data-locale', locale);
   await page.evaluate(() =>
     document.documentElement.setAttribute('data-navigation-marker', 'retained')
   );
   await selected.click();
-  await expect(page.getByRole('listbox')).toBeHidden();
+  await expect(page.locator('[data-settings-panel]')).toBeHidden();
   await expect(page.locator('html')).toHaveAttribute('data-navigation-marker', 'retained');
 }
 

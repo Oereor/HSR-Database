@@ -18,6 +18,7 @@ async function checkCard(card: Locator, entry: Entry) {
   for (const label of labels) {
     const icon = metadata.getByRole('img', { name: label, exact: true });
     await expect(icon).toBeVisible();
+    await expect(icon.locator('[data-monochrome-icon]')).toHaveCSS('mask-image', /^url\(/);
     await expect(icon.locator('img')).toHaveAttribute('alt', '');
     await expect
       .poll(() => icon.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))

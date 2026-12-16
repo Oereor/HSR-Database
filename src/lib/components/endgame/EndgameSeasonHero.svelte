@@ -34,7 +34,7 @@
     {:else if period.status === 'upcoming'}
       <Badge
         variant="outline"
-        class="endgame-inline-status endgame-inline-status--upcoming text-[#9fc4ff]"
+        class="endgame-inline-status endgame-inline-status--upcoming text-info"
         >{m.endgame_period_upcoming()}</Badge
       >
     {/if}

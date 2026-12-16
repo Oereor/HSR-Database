@@ -43,7 +43,7 @@
 
   .relic-icon-stage--card {
     min-height: 184px;
-    border-bottom: 1px solid rgb(255 255 255 / 5%);
+    border-bottom: 1px solid var(--border);
     background: var(--secondary);
   }
 
@@ -79,7 +79,7 @@
 
   .relic-icon-stage.relic-icon-stage--hero :global(img) {
     transform: translate(18%, -12%);
-    filter: drop-shadow(0 1rem 1.25rem rgb(0 0 0 / 34%));
+    filter: drop-shadow(0 1rem 1.25rem var(--art-shadow));
   }
 
   .relic-icon-stage.relic-icon-stage--header :global(img) {

@@ -140,7 +140,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #72c697;
+  background: var(--positive);
 }
 main {
   display: flex;
@@ -250,12 +250,10 @@ main {
   font: inherit;
   line-height: inherit;
   cursor: pointer;
-  transition:
-    filter 120ms ease,
-    opacity 120ms ease;
 }
 .special-effect-trigger:hover {
-  filter: brightness(1.16);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .special-effect-trigger:focus-visible {
   border-radius: var(--radius-badge);
@@ -544,7 +542,7 @@ main {
   margin: 0;
   border: 1px dashed var(--border);
   border-radius: var(--radius-card);
-  background: rgb(255 255 255 / 2%);
+  background: color-mix(in srgb, var(--foreground) 2%, transparent);
   padding: 1rem;
   color: var(--faint);
   font-size: 0.78rem;
@@ -625,7 +623,7 @@ main {
 .enemy-weakness-list .semantic-icon-label {
   border: 1px solid color-mix(in srgb, currentColor 35%, var(--border));
   border-radius: 999px;
-  background: rgb(255 255 255 / 3%);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
   padding: 0.32rem 0.58rem;
   font-size: var(--font-helper);
 }
@@ -657,7 +655,7 @@ main {
   gap: 0.8rem;
   margin-top: 0.9rem;
   border-radius: var(--radius-control);
-  background: rgb(255 255 255 / 2%);
+  background: color-mix(in srgb, var(--foreground) 2%, transparent);
   padding: 0.85rem 1rem;
 }
 .enemy-extra-effects__body section {

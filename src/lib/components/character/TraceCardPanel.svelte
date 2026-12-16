@@ -1,13 +1,12 @@
 <script lang="ts">
   import * as Card from '$lib/components/ui/card';
   import { Separator } from '$lib/components/ui/separator';
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import GameText from '$lib/components/shared/GameText.svelte';
   import * as Collapsible from '$lib/components/ui/collapsible';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import TraceEntryContent from './TraceEntryContent.svelte';
   import { traceRequirementText } from './trace-requirements';
-  import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
   import { summarizeTraceStats, formatTraceBonus } from '$lib/domain/trace-summary';
   import type { Trace } from '$lib/domain/types';
   import { getLocale } from '$lib/paraglide/runtime.js';
@@ -52,8 +51,8 @@
         >
           <Card.Header class="flex flex-row flex-wrap items-center gap-x-4 gap-y-2">
             <Card.Title class="flex max-w-full min-w-0 items-center gap-3 text-lg">
-              <AssetImage
-                src={getCharacterDetailIconUrl(stat.nodes[0].trace.iconKey)}
+              <CharacterDetailIcon
+                iconKey={stat.nodes[0].trace.iconKey}
                 alt=""
                 class="size-8 shrink-0 object-contain"
                 fallbackClass="size-8 shrink-0"

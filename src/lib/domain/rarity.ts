@@ -1,8 +1,8 @@
 const RARITY_COLORS: Readonly<Partial<Record<number, string>>> = {
-  5: '#ffd700',
-  4: '#c77dff',
-  3: '#6090ff',
-  2: '#8ae1e3'
+  5: 'var(--rarity-5)',
+  4: 'var(--rarity-4)',
+  3: 'var(--rarity-3)',
+  2: 'var(--rarity-2)'
 };
 
 export const getRarityColor = (rarity: number | undefined): string | undefined =>

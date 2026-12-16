@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { HTMLImgAttributes } from 'svelte/elements';
   import ImageFallback from './ImageFallback.svelte';
 
@@ -11,6 +12,7 @@
     decorative?: boolean;
     fallbackClass?: string;
     missing?: boolean;
+    frame?: Snippet<[Snippet]>;
   }
 
   export let src: string | null | undefined = undefined;
@@ -18,6 +20,7 @@
   export let decorative = false;
   export let fallbackClass = '';
   export let missing = false;
+  export let frame: Snippet<[Snippet]> | undefined = undefined;
   let className = '';
   export { className as class };
 
@@ -46,13 +49,16 @@
 
 {#key src}
   {#if !missing}
-    <img
-      {...$$restProps}
-      class={className || undefined}
-      src={attempt.source}
-      alt={decorative ? '' : alt}
-      use:observeImage={attempt}
-    />
+    {#snippet image()}
+      <img
+        {...$$restProps}
+        class={className || undefined}
+        src={attempt.source}
+        alt={decorative ? '' : alt}
+        use:observeImage={attempt}
+      />
+    {/snippet}
+    {#if frame}{@render frame(image)}{:else}{@render image()}{/if}
   {:else if !decorative}
     <ImageFallback
       class={fallbackClass}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolveGameTextColor } from './game-text-color';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
   import type { InlineGameTextIcon } from '$lib/domain/types';
 
@@ -12,9 +13,11 @@
     unbreak?: boolean;
   };
   export let characterAccent: string | undefined = undefined;
-  $: resolvedColor =
-    token.color ??
-    (token.type === 'fixed-param' && characterAccent ? 'var(--character-accent)' : undefined);
+  $: resolvedColor = token.color
+    ? `var(--game-color-override, ${resolveGameTextColor(token.color)})`
+    : token.type === 'fixed-param' && characterAccent
+      ? 'var(--character-accent)'
+      : undefined;
   export let iconUrl: string | undefined = undefined;
 </script>
 

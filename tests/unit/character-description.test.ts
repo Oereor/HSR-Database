@@ -61,7 +61,9 @@ describe('character card parameter rendering', () => {
       expect(html).toMatch(
         /<u[^>]*style="color: var\(--character-accent\);?"[^>]*><em>4<\/em><\/u>/
       );
-      expect(html).toMatch(/style="color: #123456;?"[^>]*>9/);
+      expect(html).toMatch(
+        /data-game-color="#123456"[^>]*style="color: var\(--game-color-override, light-dark\([^"]+">9/
+      );
       expect(html).toContain('\nline');
     });
     it(`${kind} retains no-accent and legacy-description fallbacks`, () => {

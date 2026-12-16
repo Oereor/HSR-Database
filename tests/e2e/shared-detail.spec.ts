@@ -1,3 +1,4 @@
+import { renderedColor } from '../helpers/theme';
 import { expect, test } from '@playwright/test';
 
 test('共享 SectionNav 提供真实锚点、scroll spy、sticky offset 与窄屏滚动', async ({ page }) => {
@@ -197,9 +198,12 @@ test('角色与敌人属性文字使用统一颜色', async ({ page }) => {
   await page.goto('/characters/1005/');
   await expect(page.locator('.hero-identity-metadata').getByText('雷', { exact: true })).toHaveCSS(
     'color',
-    'rgb(212, 106, 235)'
+    await renderedColor(page, 'var(--element-lightning)')
   );
   await page.goto('/enemies/1002011/');
   const weaknesses = page.locator('.enemy-weakness-list');
-  await expect(weaknesses.getByText('火', { exact: true })).toHaveCSS('color', 'rgb(242, 87, 64)');
+  await expect(weaknesses.getByText('火', { exact: true })).toHaveCSS(
+    'color',
+    await renderedColor(page, 'var(--element-fire)')
+  );
 });
