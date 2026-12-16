@@ -47,7 +47,11 @@ test('SSR and hydrated descriptions preserve newlines and rich text like GameTex
       expect(await lineDistance(gameText)).toBe(item.linesBetween);
     }
     const rich = page.locator('[data-description-case="rich"]');
+    await rich.evaluate((node) => (node.style.colorScheme = 'light'));
     await expect(rich.locator('u')).toHaveCSS('color', 'rgb(18, 52, 86)');
+    await rich.evaluate((node) => (node.style.colorScheme = 'dark'));
+    await expect(rich.locator('u')).not.toHaveCSS('color', 'rgb(18, 52, 86)');
+    await expect(rich.locator('u')).toHaveAttribute('data-game-color', '#123456');
     await expect(rich.locator('u')).toHaveCSS('text-decoration-line', 'underline');
     await expect(rich.locator('em')).toHaveCSS('font-style', 'italic');
     await expect(rich.locator('.scaling-value')).toHaveCSS('font-weight', '650');

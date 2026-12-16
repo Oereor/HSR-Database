@@ -11,6 +11,10 @@
 
 :root {
   color-scheme: dark;
+  --game-emphasis: #f29e38;
+  --game-coral: #de7a66;
+  --game-red: #ff7a7a;
+  --game-pink: #f9b0f0;
   --element-physical: #b6b6b6;
   --element-fire: #f25a44;
   --element-ice: #6dc4ea;
@@ -76,6 +80,10 @@
 
 :root.light {
   color-scheme: light;
+  --game-emphasis: #914200;
+  --game-coral: #a13c2d;
+  --game-red: #ae2323;
+  --game-pink: #89357e;
   --element-physical: #595959;
   --element-fire: #b52e20;
   --element-ice: #17678e;
