@@ -4,6 +4,8 @@
 
 ## 当前规范
 
+[双主题与图标维护](architecture/themes.md) · [迁移与人工验收](audits/dual-theme.md)
+
 | 主题                                                 | 权威来源                                                                                          |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | 双语路由、数据生成、验证边界、养成材料与敌人技能详情 | [Localization and Data Generation Architecture](architecture/localization-and-data-generation.md) |

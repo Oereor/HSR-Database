@@ -24,7 +24,7 @@ shadcn-svelte 是网站统一 UI 基础。迁移分支为 `refactor/shadcn-found
 
 - 手动维护 `$lib/components/ui/` 中的标准组件[^manual]，不执行 CLI overwrite 或重新初始化。`components.json` 保留 new-york 标识；后续 CLI 已使用新的默认风格，不能据此覆盖现有实现。
 - `app.css` 保留业务色板、排版、布局与专用状态；`theme.css` 将既有深蓝黑 / 金色映射到 shadcn 语义变量与 Tailwind。原 `--muted` 正文引用已迁到 `--text-body`，`--radius-panel` 与标准圆角尺度分开；不为统一命名批量改写业务引用。
-- 根 HTML 默认 dark，无主题探测脚本或浅色切换。保留 Bits UI 的 open / closed、checked / unchecked、horizontal / vertical 等状态变体及 Tailwind token 映射。
+- 根 HTML 默认 dark，首绘前恢复[双主题偏好](architecture/themes.md)。保留 Bits UI 的 open / closed、checked / unchecked、horizontal / vertical 等状态变体及 Tailwind token 映射。
 - 全局基础层保留字体、文字色、光标、键盘焦点与 reduced-motion；表单边框、背景、padding 和过渡由标准控件负责。无实际使用方的 table / select option 视觉规则已删除。
 - 动态布局使用完整工具类字面量或显式分支；OverviewHero 的动态编号仅为语义标记，位置工具类均是完整字面量。不要通过拼接片段构造 Tailwind 工具类。
 
@@ -34,7 +34,7 @@ shadcn-svelte 是网站统一 UI 基础。迁移分支为 `refactor/shadcn-found
 - Sidebar 标题显隐跟随宽度过渡完成事件，搜索聚焦等待实际可见，不用固定计时器。展开态和移动端禁用 Tooltip，避免拦截 Escape。版本信息使用 status，不产生无操作按钮。
 - Breadcrumb、内容与 Footer 共用最大宽度和边距；锚点使用累计 Sticky Offset，保留安全区、详情 SectionNav 与 Endgame 局部导航。
 - Dialog / Sheet / Popover 复用 Bits UI 的定位、滚动锁和焦点管理。特殊效果、材料与更新日志保留真实触发元素及焦点恢复；删除的独立 Close 包装组件不影响 Content 内部的 primitive Close。
-- 根布局外仅挂载一个深色 Sonner，保留原通知替换、4 秒时长与切换 / 卸载时 dismiss 行为，避免 live region 占据页面布局。
+- 根布局外仅挂载一个跟随实际主题的 Sonner，保留原通知替换、4 秒时长与切换 / 卸载时 dismiss 行为，避免 live region 占据页面布局。
 - 搜索统一使用 InputGroup[^input-group]，保留 GET、Enter、显式 label、语言路径及 query / hash。语言切换仍由 URL 决定，不增加可变 locale 状态。
 
 ### 业务展示与分页
