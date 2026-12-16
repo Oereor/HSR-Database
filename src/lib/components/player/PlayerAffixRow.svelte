@@ -1,6 +1,6 @@
 <script lang="ts">
   import { cn } from '$lib/utils.js';
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import { getRelicPropertyIconUrl } from '$lib/data/visual-assets';
   import { m } from '$lib/paraglide/messages.js';
   import type { PlayerRelicAffixView } from '$lib/player/equipment';
@@ -22,8 +22,8 @@
   data-recommended={affix.recommended}
 >
   <span class="flex min-w-0 items-center gap-2 wrap-anywhere">
-    <AssetImage
-      class={cn('size-5 shrink-0 object-contain', presentation === 'main' && 'size-6')}
+    <MonochromeIcon
+      class={cn('size-5 shrink-0', presentation === 'main' && 'size-6')}
       decorative
       src={imageUrl}
       alt=""

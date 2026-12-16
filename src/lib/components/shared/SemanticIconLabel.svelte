@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MonochromeIcon from './MonochromeIcon.svelte';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
   import { getCharacterIconUrl, getElementIconUrl, getPathIconUrl } from '$lib/data/visual-assets';
 
@@ -31,7 +32,9 @@
   role={showLabel ? undefined : 'img'}
   aria-label={showLabel ? undefined : label}
 >
-  <AssetImage
+  <svelte:component
+    this={kind === 'character' ? AssetImage : MonochromeIcon}
+    class="semantic-icon-label__image"
     src={source}
     alt=""
     decorative={showLabel}
@@ -52,7 +55,7 @@
     gap: var(--semantic-icon-gap, 0.32rem);
   }
 
-  .semantic-icon-label :global(img) {
+  .semantic-icon-label :global(.semantic-icon-label__image) {
     display: block;
     width: var(--semantic-icon-image-size, 1rem);
     height: var(--semantic-icon-image-size, 1rem);
@@ -87,7 +90,7 @@
     line-height: 1.2;
   }
 
-  .semantic-icon-label[data-label-size='large'] :global(img),
+  .semantic-icon-label[data-label-size='large'] :global(.semantic-icon-label__image),
   .semantic-icon-label[data-label-size='large'] :global(.semantic-icon-label__fallback) {
     width: 1.15rem;
     height: 1.15rem;
@@ -101,7 +104,7 @@
     line-height: 1.2;
   }
 
-  .semantic-icon-label[data-label-size='hero'] :global(img),
+  .semantic-icon-label[data-label-size='hero'] :global(.semantic-icon-label__image),
   .semantic-icon-label[data-label-size='hero'] :global(.semantic-icon-label__fallback) {
     width: 1.5rem;
     height: 1.5rem;
@@ -113,7 +116,7 @@
     flex: 0 1 auto;
     border: 1px solid var(--border);
     border-radius: 999px;
-    background: rgb(255 255 255 / 3%);
+    background: color-mix(in srgb, currentColor 3%, transparent);
     padding: 0.38rem 0.68rem;
     color: var(--text-secondary);
     white-space: nowrap;
@@ -146,11 +149,12 @@
     justify-content: center;
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
-    background: rgb(255 255 255 / 3%);
+    background: color-mix(in srgb, currentColor 3%, transparent);
     color: var(--text-secondary);
   }
 
-  .semantic-icon-label[data-icon-presentation='overview-icon'] :global(img) {
+  .semantic-icon-label[data-icon-presentation='overview-icon']
+    :global(.semantic-icon-label__image) {
     width: var(--semantic-icon-image-size);
     height: var(--semantic-icon-image-size);
   }

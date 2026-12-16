@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
   import CharacterOverviewCard from '$lib/components/character/CharacterOverviewCard.svelte';
   import LightConeOverviewCard from '$lib/components/light-cone/LightConeOverviewCard.svelte';
@@ -107,7 +108,12 @@
   <nav class="home-directory" aria-label={m.home_categories_aria()}>
     {#each directoryItems as item}
       <a class="home-directory__entry" href={item.href}>
-        <AssetImage src={getNavigationIconUrl(item.iconKey)} alt="" decorative />
+        <MonochromeIcon
+          class="size-8 shrink-0"
+          src={getNavigationIconUrl(item.iconKey)}
+          alt=""
+          decorative
+        />
         <strong>{item.label}</strong><span aria-hidden="true">→</span>
       </a>
     {/each}
@@ -284,7 +290,7 @@
     right: 6%;
     top: 29%;
     transform: rotate(12deg);
-    filter: drop-shadow(0 12px 18px rgb(0 0 0 / 50%));
+    filter: drop-shadow(0 12px 18px var(--art-shadow));
   }
   .home-hero__cone :global(img) {
     width: 100%;
@@ -309,12 +315,7 @@
   .home-directory__entry:hover {
     border-color: var(--gold);
   }
-  .home-directory__entry :global(img) {
-    width: 32px;
-    height: 32px;
-    object-fit: contain;
-  }
-  .home-directory__entry > span {
+  .home-directory__entry > span:last-child {
     margin-left: auto;
     color: var(--gold);
   }

@@ -1,21 +1,24 @@
 <script lang="ts">
   import { Badge } from '$lib/components/ui/badge';
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import GameText from '$lib/components/shared/GameText.svelte';
-  import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
   import type { Trace } from '$lib/domain/types';
   import * as m from '$lib/paraglide/messages.js';
   import { traceRequirementText } from './trace-requirements';
 
   export let trace: Trace;
 
-  $: iconUrl = getCharacterDetailIconUrl(trace.iconKey);
   $: requirements = traceRequirementText(trace.promotionLimit, trace.characterLevelLimit);
 </script>
 
 <div class="trace-card__heading trace-card__heading--icon">
   <div class="trace-card__identity">
-    <AssetImage src={iconUrl} alt="" fallbackClass="trace-card__icon-fallback" />
+    <CharacterDetailIcon
+      class="size-12 shrink-0"
+      iconKey={trace.iconKey}
+      alt=""
+      fallbackClass="trace-card__icon-fallback"
+    />
     <div>
       <h3><GameText text={trace.name} /></h3>
       <div class="trace-card__condition flex-wrap items-center">

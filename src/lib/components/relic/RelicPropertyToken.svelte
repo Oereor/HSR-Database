@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import type { RelicProperty } from '$lib/domain/types';
   import { getRelicPropertyIconUrl } from '$lib/data/visual-assets';
 
@@ -10,8 +10,8 @@
 </script>
 
 <span class:relic-property-token--chip={chip} class="relic-property-token">
-  <AssetImage
-    class="size-5.5 shrink-0 object-contain"
+  <MonochromeIcon
+    class="size-5.5 shrink-0"
     decorative
     src={imageUrl}
     alt=""

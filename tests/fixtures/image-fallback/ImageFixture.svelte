@@ -1,9 +1,12 @@
 <script lang="ts">
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
+  import SemanticIconLabel from '$lib/components/shared/SemanticIconLabel.svelte';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
 
   let src: string | undefined = '/valid-a.svg';
   let decorative = false;
   let missing = false;
+  let iconMissing = false;
 </script>
 
 <label
@@ -28,6 +31,18 @@
     bind:missing
   />
 </div>
+
+<div class="icon-stage" data-missing={iconMissing}>
+  <MonochromeIcon
+    {src}
+    {decorative}
+    alt="Synthetic icon"
+    style="width: 36px; height: 36px"
+    bind:missing={iconMissing}
+  />
+</div>
+<SemanticIconLabel kind="element" code="Fire" label="Element" color="rebeccapurple" />
+<SemanticIconLabel kind="character" code="1001" label="Character" />
 
 <style>
   .stage {

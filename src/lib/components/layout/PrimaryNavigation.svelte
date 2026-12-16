@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
+  import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { m } from '$lib/paraglide/messages.js';
   import { getNavigationIconUrl } from '$lib/data/visual-assets';
@@ -29,9 +29,10 @@
               onclick={() => onSelect?.()}
             >
               <span
-                class="primary-navigation__icon size-6 shrink-0 [&_.navigation-image-fallback]:size-full [&_img]:size-full [&_img]:object-contain"
+                class="primary-navigation__icon size-6 shrink-0 [&_.navigation-image-fallback]:size-full"
                 aria-hidden="true"
-                ><AssetImage
+                ><MonochromeIcon
+                  class="size-full"
                   src={getNavigationIconUrl(item.iconKey)}
                   alt=""
                   fallbackClass="navigation-image-fallback"

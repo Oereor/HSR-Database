@@ -1,7 +1,6 @@
 <script lang="ts">
   export let characterAccent: string | undefined = undefined;
-  import AssetImage from '$lib/components/shared/AssetImage.svelte';
-  import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
+  import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import { Badge } from '$lib/components/ui/badge';
   import DescriptionText from '$lib/components/shared/DescriptionText.svelte';
   import GameText from '$lib/components/shared/GameText.svelte';
@@ -31,8 +30,8 @@
   <slot name="prefix" />
   <div class="skill-variant__heading">
     {#if !compactHeading}
-      <AssetImage
-        src={getCharacterDetailIconUrl(variant.iconKey)}
+      <CharacterDetailIcon
+        iconKey={variant.iconKey}
         alt=""
         class="size-10 shrink-0 object-contain"
         fallbackClass="size-10 shrink-0"
