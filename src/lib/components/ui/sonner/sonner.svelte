@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Toaster as Sonner, type ToasterProps as SonnerProps } from 'svelte-sonner';
+  import { theme } from '$lib/client/theme';
   import Loader2Icon from '@lucide/svelte/icons/loader-2';
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
   import OctagonXIcon from '@lucide/svelte/icons/octagon-x';
@@ -10,7 +11,7 @@
 </script>
 
 <Sonner
-  theme="dark"
+  theme={$theme.resolved}
   class="toaster group"
   style="font-family: var(--font-family-sans); --normal-bg: var(--popover); --normal-text: var(--popover-foreground); --normal-border: var(--border);"
   toastOptions={{

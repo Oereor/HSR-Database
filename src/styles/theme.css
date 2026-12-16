@@ -1,4 +1,4 @@
-/* Dark by default on the server. A future light theme can override semantic colors. */
+/* Default to dark even without JavaScript. */
 @custom-variant dark (&:is(.dark *));
 /* Current shadcn styles name the states emitted by the installed Bits UI. */
 @custom-variant data-active (&[data-active="true"]);
@@ -52,6 +52,38 @@
   --surface-border: var(--border);
   --surface-border-strong: rgb(215 181 109 / 42%);
   --border-strong: var(--surface-border-strong);
+  --positive: #72c697;
+  --negative: #ff8790;
+  --warning: #f1c76c;
+  --art-shadow: rgb(0 0 0 / 40%);
+  --star-glow: 0 0 10px currentColor;
+}
+
+:root.light {
+  color-scheme: light;
+  --background: #f5f5f5;
+  --foreground: #171717;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --sidebar: #fafafa;
+  --primary: #805d20;
+  --primary-foreground: #ffffff;
+  --secondary: #eaeaea;
+  --secondary-foreground: #373737;
+  --muted-foreground: #565656;
+  --accent: #e5e5e5;
+  --destructive: #ae2336;
+  --border: #d4d4d4;
+  --input: #858585;
+  --text-muted: #606060;
+  --gold-soft: #72541a;
+  --skill-scaling-value-color: #973f0d;
+  --surface-border-strong: rgb(128 93 32 / 60%);
+  --positive: #19603c;
+  --negative: #a22231;
+  --warning: #785000;
+  --art-shadow: rgb(0 0 0 / 14%);
+  --star-glow: none;
 }
 
 :root {
@@ -85,6 +117,9 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);

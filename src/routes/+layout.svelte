@@ -117,7 +117,6 @@
 </Tooltip.Provider>
 
 <Toaster
-  theme="dark"
   position="top-center"
   duration={4000}
   visibleToasts={1}
