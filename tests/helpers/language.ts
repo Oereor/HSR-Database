@@ -1,16 +1,16 @@
 import { expect, type Page } from '@playwright/test';
 
-export async function openLanguageSelect(page: Page) {
+export async function openSettings(page: Page) {
   await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
-  const trigger = page.locator('[data-language-select]');
+  const trigger = page.locator('[data-settings-trigger]');
   if (!(await trigger.isVisible())) await page.locator('[data-slot="sidebar-trigger"]').click();
   await trigger.click();
-  await expect(page.getByRole('listbox')).toBeVisible();
+  await expect(page.locator('[data-settings-panel]')).toBeVisible();
   return trigger;
 }
 
 export async function switchLanguage(page: Page, locale: 'en' | 'zh-CN', href: string) {
-  await openLanguageSelect(page);
+  await openSettings(page);
   const target = new URL(href, page.url()).href;
   const [response] = await Promise.all([
     page.waitForResponse(
@@ -19,7 +19,7 @@ export async function switchLanguage(page: Page, locale: 'en' | 'zh-CN', href: s
         response.request().resourceType() === 'document' &&
         response.url() === target.split('#')[0]
     ),
-    page.locator(`[role="option"][data-locale="${locale}"]`).click()
+    page.locator(`a[data-locale="${locale}"]`).click()
   ]);
   expect(response.ok()).toBe(true);
   await expect(page).toHaveURL(target);

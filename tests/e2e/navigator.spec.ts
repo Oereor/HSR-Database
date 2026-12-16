@@ -21,7 +21,9 @@ for (const prefix of ['', '/en']) {
     await expect(panel.locator('a[aria-current="page"]')).toHaveAttribute('href', `${prefix}/`);
     for (const key of NAVIGATION_ICON_KEYS)
       await expect(
-        panel.locator(`img[src="/generated-assets/navigation/${key}.png"]`)
+        panel.locator(
+          `[data-monochrome-icon]:has(img[src="/generated-assets/navigation/${key}.png"])`
+        )
       ).toBeVisible();
     await page.keyboard.press('Tab');
     await panel.locator(`a[href="${prefix}/characters/"]`).focus();

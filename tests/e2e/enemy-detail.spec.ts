@@ -210,7 +210,7 @@ test('Variant selection keeps text, combat data and history in sync', async ({
 
   if (isMobile) await page.goto('/en/enemies/1002015/?monster=100201506');
   else {
-    await page.locator('[data-language-select]').click();
+    await page.locator('[data-settings-trigger]').click();
     await page.locator('[data-locale="en"]').click();
     await expect(page).toHaveURL(/\/en\/enemies\/1002015\/\?keep=1&monster=100201506#monsters$/);
   }
