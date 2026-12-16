@@ -1,0 +1,8 @@
+---
+title: 'New light theme and system appearance option'
+---
+
+Open **Settings** at the bottom of the sidebar and choose **Light**, **Dark**, or **System** under **Appearance**. The site starts in Dark mode and remembers your choice. With **System** selected, the site follows your device’s light or dark mode.
+
+The light theme uses a soft gray background. We’ve also adjusted the colors for Combat Types, rarities, and skill values to keep them easy to read in both themes.
+You can also change the site language and choose Stelle or Caelus as your Trailblazer in **Settings**.
