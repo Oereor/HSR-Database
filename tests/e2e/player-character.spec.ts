@@ -260,6 +260,7 @@ test('detail back navigation: language switch preserves the Player source and bu
   await page.goto('/player/?uid=100000001');
   const query = '?uid=100000001&build=area%3Ashowcase%3Aposition%3A1%3Aorder%3A0&from=player';
   await page.locator(`a[href="/characters/1304/${query}"]`).click();
+  await expect(page).toHaveURL(`/characters/1304/${query}`);
   for (const prefix of ['/en', '']) {
     await switchLanguage(page, prefix ? 'en' : 'zh-CN', `${prefix}/characters/1304/${query}`);
     await expect(page).toHaveURL(`${prefix}/characters/1304/${query}`);

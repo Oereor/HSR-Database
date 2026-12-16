@@ -6,6 +6,22 @@
 
 Svelte 通过 $lib/client/theme 的 readable 订阅同一个控制器。Settings 读取 preference 并调用 setThemePreference，Sonner 使用 resolved。避免在服务端按主题分叉渲染业务结构。增补设置时复用 Settings 的分组与语义标签、在两个 messages 文件增加对应键，保留语言的 URL 权威和开拓者自己的持久化。修改背景需同步 app.html 中的浏览器工具栏颜色并跑首绘测试。
 
+## 设置面板
+
+侧栏设置保留一个 Popover 和三行控件。外观与开拓者使用单选 Toggle Group，受控值忽略取消选中产生的空字符串。外观图标的 Tooltip 和可访问名称共用本地化文案，Monitor 表示 system，即使系统外观变化也保持选中。语言选项是与其他分段控件同宽的真实链接，使用 aria-current 标识当前 URL。不要给全站 Toggle Group 追加仅用于偏好的样式。
+
+## 浅色表面
+
+| 语义 | 色值 |
+| --- | --- |
+| 页面 / 正文 | `#e7e7e7` / `#262626` |
+| 卡片 / 浮层 / 侧栏 | `#efefef` / `#f2f2f2` / `#ececec` |
+| 次级 / 交互强调表面 | `#e3e3e3` / `#e0e0e0` |
+| 装饰边框 / 输入边界 | `#cccccc` / `#7a7a7a` |
+| 主金色 / 柔和金色 | `#805d20` / `#72541a` |
+
+主金色对 `#dadada` 的对比度只有 4.29:1，对 `#e0e0e0` 为 4.54:1。因此采用后者作为交互表面，次级表面相应上移，保持两者不同。目录卡片星级徽章使用 95% 卡片底色，防止深色画面透底影响星级可读性。
+
 ## 色彩与美术
 
 - 先查看 src/styles/theme.css 的公共语义。在 :root 和 :root.light 定义新色，只有需要 Tailwind 工具类时才补 @theme inline。使用 color-mix 处理半透明，禁止拼接 HEX 后缀。主题变量只用于展示。
@@ -24,7 +40,7 @@ pnpm exec vitest run tests/unit/theme.test.ts tests/unit/invariants.test.ts test
 pnpm test:components
 pnpm ci:validate
 $env:PLAYWRIGHT_REUSE_BUILD='1'
-pnpm test:e2e tests/e2e/theme.spec.ts
+pnpm test:e2e tests/e2e/theme.spec.ts tests/e2e/preferences.spec.ts tests/e2e/localization-correctness.spec.ts
 ```
 
 对照[人工验收清单](../audits/dual-theme.md)检查浅色和深色。对比度测试读取真实 CSS，页面、卡片、侧栏、浮层、选中表面及合成徽章的普通文本目标 4.5:1，重要控件和图形目标 3:1。渐变和美术叠加仍需直接检查。
