@@ -12,10 +12,16 @@ test('traces and eidolons render parameter tokens in their character element col
       const character = JSON.parse(
         readFileSync(`src/lib/generated/views/${locale}/details/characters/${id}.json`, 'utf8')
       ) as Character;
-      const hex = getElementColor(character.element).slice(1);
-      const color = `rgb(${[0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
       await page.goto(`${locale === 'en' ? '/en' : ''}/characters/${id}/`);
       await page.waitForLoadState('networkidle');
+      const color = await page.evaluate((value) => {
+        const probe = document.createElement('span');
+        probe.style.color = value;
+        document.body.append(probe);
+        const result = getComputedStyle(probe).color;
+        probe.remove();
+        return result;
+      }, getElementColor(character.element));
       const profile = character.profiles.base;
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });

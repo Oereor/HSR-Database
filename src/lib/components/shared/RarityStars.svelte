@@ -20,7 +20,7 @@
 <style>
   .rarity-stars {
     letter-spacing: 0.06em;
-    text-shadow: 0 0 10px currentColor;
+    text-shadow: var(--star-glow);
   }
 
   .rarity-stars[data-rarity-size='hero'] {

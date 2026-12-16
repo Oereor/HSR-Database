@@ -49,10 +49,10 @@ describe('Endgame 模式视觉 metadata', () => {
         ])
       )
     ).toEqual({
-      moc: ['AbyssThemeTabIcon', '#8157f0'],
-      pf: ['ChallengeStory', '#4fa4e1'],
-      as: ['ChallengeBoss', '#d068ed'],
-      aa: ['StopFightingIcon', '#fb4554']
+      moc: ['AbyssThemeTabIcon', 'var(--endgame-moc)'],
+      pf: ['ChallengeStory', 'var(--endgame-pf)'],
+      as: ['ChallengeBoss', 'var(--endgame-as)'],
+      aa: ['StopFightingIcon', 'var(--endgame-aa)']
     });
   });
 });

@@ -1007,15 +1007,15 @@ describe('真实数据管线', () => {
 
   it('七种属性文字颜色来自唯一规范映射', () => {
     expect(ELEMENT_COLORS).toEqual({
-      Physical: '#b6b6b6',
-      Fire: '#f25740',
-      Ice: '#6dc4ea',
-      Lightning: '#d46aeb',
-      Wind: '#7ad8a5',
-      Quantum: '#8a86de',
-      Imaginary: '#fee554'
+      Physical: 'var(--element-physical)',
+      Fire: 'var(--element-fire)',
+      Ice: 'var(--element-ice)',
+      Lightning: 'var(--element-lightning)',
+      Wind: 'var(--element-wind)',
+      Quantum: 'var(--element-quantum)',
+      Imaginary: 'var(--element-imaginary)'
     });
-    expect(getElementColor('Thunder')).toBe('#d46aeb');
+    expect(getElementColor('Thunder')).toBe('var(--element-lightning)');
     expect(getElementColor('Unknown')).toBe('inherit');
   });
 

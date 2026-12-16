@@ -435,10 +435,10 @@ test('Endgame floating switcher 保持四项页面导航与独立页面标题', 
 test('Endgame floating switcher 使用模式 accent 并在长页面滚动时吸附', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   const expectations = [
-    ['/endgame/moc/', '#8157f0'],
-    ['/endgame/pf/', '#4fa4e1'],
-    ['/endgame/as/', '#d068ed'],
-    ['/endgame/aa/', '#fb4554']
+    ['/endgame/moc/', '--endgame-moc'],
+    ['/endgame/pf/', '--endgame-pf'],
+    ['/endgame/as/', '--endgame-as'],
+    ['/endgame/aa/', '--endgame-aa']
   ] as const;
 
   for (const [url, accent] of expectations) {
@@ -449,7 +449,12 @@ test('Endgame floating switcher 使用模式 accent 并在长页面滚动时吸�
       await active.evaluate((element) =>
         getComputedStyle(element).getPropertyValue('--endgame-accent').trim()
       )
-    ).toBe(accent);
+    ).toBe(
+      await page.evaluate(
+        (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+        accent
+      )
+    );
   }
 
   await page.goto('/endgame/moc/');

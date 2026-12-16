@@ -11,6 +11,21 @@
 
 :root {
   color-scheme: dark;
+  --element-physical: #b6b6b6;
+  --element-fire: #f25a44;
+  --element-ice: #6dc4ea;
+  --element-lightning: #d46aeb;
+  --element-wind: #7ad8a5;
+  --element-quantum: #8a86de;
+  --element-imaginary: #fee554;
+  --rarity-5: #ffd700;
+  --rarity-4: #c77dff;
+  --rarity-3: #6090ff;
+  --rarity-2: #8ae1e3;
+  --endgame-moc: #9a79f3;
+  --endgame-pf: #4fa4e1;
+  --endgame-as: #d068ed;
+  --endgame-aa: #fb4e5d;
   --background: #050505;
   --foreground: #f5f5f5;
   --card: #141414;
@@ -61,6 +76,21 @@
 
 :root.light {
   color-scheme: light;
+  --element-physical: #595959;
+  --element-fire: #b52e20;
+  --element-ice: #17678e;
+  --element-lightning: #9a319e;
+  --element-wind: #22724c;
+  --element-quantum: #5147a5;
+  --element-imaginary: #7b6100;
+  --rarity-5: #7f6000;
+  --rarity-4: #853fba;
+  --rarity-3: #345dbb;
+  --rarity-2: #256d71;
+  --endgame-moc: #6341b5;
+  --endgame-pf: #20699a;
+  --endgame-as: #9535ac;
+  --endgame-aa: #ba293d;
   --background: #f5f5f5;
   --foreground: #171717;
   --card: #ffffff;
