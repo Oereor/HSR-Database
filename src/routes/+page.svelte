@@ -262,6 +262,8 @@
     line-height: 1.1;
   }
   .home-search {
+    background: var(--card);
+    border-radius: var(--radius-control);
     margin-top: var(--space-4);
     width: 100%;
   }

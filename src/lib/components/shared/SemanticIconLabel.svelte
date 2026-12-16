@@ -131,7 +131,7 @@
   .semantic-icon-label[data-icon-presentation='character-element-identity'][data-label-size='hero'] {
     border: 1px solid var(--border-strong);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--background) 72%, transparent);
+    background: color-mix(in srgb, var(--background) 94%, transparent);
     color: var(--gold-soft);
     font-weight: 500;
   }

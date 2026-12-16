@@ -103,3 +103,10 @@
     {/if}
   </div>
 </section>
+
+<style>
+  .filter-group :global([data-filter-value]:is([aria-pressed='true'], [data-state='on'])) {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+</style>
