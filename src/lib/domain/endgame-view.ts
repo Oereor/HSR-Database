@@ -25,7 +25,7 @@ export interface EndgameModeMetadata {
   label: string;
   shortLabel: string;
   description: string;
-  accent: `#${string}`;
+  accent: `var(--endgame-${EndgameMode})`;
   iconKey: EndgameModeIconKey;
 }
 
