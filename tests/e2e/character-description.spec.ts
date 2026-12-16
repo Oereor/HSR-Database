@@ -1,3 +1,4 @@
+import { renderedColor } from '../helpers/theme';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { getElementColor } from '../../src/lib/domain/elements';
@@ -14,14 +15,7 @@ test('traces and eidolons render parameter tokens in their character element col
       ) as Character;
       await page.goto(`${locale === 'en' ? '/en' : ''}/characters/${id}/`);
       await page.waitForLoadState('networkidle');
-      const color = await page.evaluate((value) => {
-        const probe = document.createElement('span');
-        probe.style.color = value;
-        document.body.append(probe);
-        const result = getComputedStyle(probe).color;
-        probe.remove();
-        return result;
-      }, getElementColor(character.element));
+      const color = await renderedColor(page, getElementColor(character.element));
       const profile = character.profiles.base;
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });

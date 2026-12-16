@@ -1090,7 +1090,12 @@ test('PF 非 canonical Monster 展示具体实例弱点', async ({ page }) => {
     ['img', '雷'],
     ['img', '虚数']
   ]);
-  await expect(weaknesses.locator(':scope > span')).toHaveCount(0);
+  await expect(weaknesses.locator('.semantic-icon-label__text')).toHaveCount(0);
+  await expect(weaknesses.locator('[data-monochrome-icon]')).toHaveCount(await weaknesses.count());
+  await expect(weaknesses.first().locator('[data-monochrome-icon]')).toHaveCSS(
+    'mask-image',
+    /elements\//
+  );
   await expect(enemy.locator('[data-endgame-speed]')).toHaveText('120');
   await expect(enemy.locator('[data-endgame-toughness]')).toHaveText('30');
 });
@@ -1119,7 +1124,14 @@ test('四种 Endgame 模式的统一敌方卡使用整卡链接并显示可访�
       '[data-endgame-enemy-card] .endgame-weaknesses [data-icon-kind="element"]'
     );
     expect(await weaknesses.count()).toBeGreaterThan(0);
-    await expect(weaknesses.locator(':scope > span')).toHaveCount(0);
+    await expect(weaknesses.locator('.semantic-icon-label__text')).toHaveCount(0);
+    await expect(weaknesses.locator('[data-monochrome-icon]')).toHaveCount(
+      await weaknesses.count()
+    );
+    await expect(weaknesses.first().locator('[data-monochrome-icon]')).toHaveCSS(
+      'mask-image',
+      /elements\//
+    );
     expect(
       await weaknesses.evaluateAll((items) =>
         items.every(
@@ -1182,7 +1194,12 @@ test('AS 多阶段生命值显示完整整数、阶段数和属性图标', async
     'src',
     /generated-assets\/elements\/.+\.png/
   );
-  await expect(weaknesses.locator(':scope > span')).toHaveCount(0);
+  await expect(weaknesses.locator('.semantic-icon-label__text')).toHaveCount(0);
+  await expect(weaknesses.locator('[data-monochrome-icon]')).toHaveCount(await weaknesses.count());
+  await expect(weaknesses.first().locator('[data-monochrome-icon]')).toHaveCSS(
+    'mask-image',
+    /elements\//
+  );
   expect(
     await weaknesses.evaluateAll((items) =>
       items.map((item) => [item.getAttribute('role'), item.getAttribute('aria-label')])

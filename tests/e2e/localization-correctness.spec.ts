@@ -86,7 +86,9 @@ test('sidebar settings supports keyboard, focus return and outside dismissal', a
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
-  await panel.locator('[data-locale="zh-CN"]').focus();
+  await expect(panel.locator('[data-theme-option="dark"]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.locator('[data-locale="zh-CN"]')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(panel.locator('[data-locale="en"]')).toBeFocused();
   await Promise.all([

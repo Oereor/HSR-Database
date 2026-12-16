@@ -111,7 +111,9 @@ test('only system mode tracks changes to the OS color scheme', async ({ page, is
   await expect(system).toHaveAttribute('aria-checked', 'true');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expectTheme(page, 'dark');
-  await page.locator('[data-theme-option="dark"]').click();
+  for (const choice of ['light', 'system', 'light', 'dark']) {
+    await page.locator(`[data-theme-option="${choice}"]`).click();
+  }
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('[data-theme-option="dark"]')).toHaveAttribute('aria-checked', 'true');
   await expectTheme(page, 'dark');
@@ -146,7 +148,16 @@ test('a direct static detail paints light before hydration and themes a trace no
   await expectTheme(page, 'light');
   expect(errors).toEqual([]);
   await expect(page.locator('#training')).toHaveAttribute('data-training-state', 'ready');
-  await setSliderValue(page.locator('#training-character-level-1001'), 75);
+  const level = page.locator('#training-character-level-1001');
+  await setSliderValue(level, 70);
+  await setSliderValue(level, 75);
+  const node = page.locator('[data-training-tree] [data-point-id="1001209"]');
+  await expect(node).toHaveAttribute('aria-pressed', 'false');
+  const inactive = await node.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await node.press('Space');
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
+  await expect(node).not.toHaveCSS('background-color', inactive);
+  await expect(node.locator('[data-monochrome-icon]')).toHaveCSS('background-color', inactive);
   await page.locator('[data-training-tree] [data-point-id="1001210"]').click();
   const toast = page.locator(
     '[data-sonner-toaster][data-sonner-theme="light"] [data-sonner-toast]'
