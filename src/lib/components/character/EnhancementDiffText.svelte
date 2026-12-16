@@ -28,11 +28,12 @@
     text-decoration: none;
   }
   .removed {
-    background: color-mix(in srgb, var(--destructive) 20%, transparent);
-    box-shadow: inset 0 -1px color-mix(in srgb, var(--destructive) 85%, transparent);
+    text-decoration: line-through;
+    background: color-mix(in srgb, var(--negative) 8%, transparent);
+    box-shadow: inset 0 -1px color-mix(in srgb, var(--negative) 85%, transparent);
   }
   .added {
-    background: color-mix(in srgb, var(--color-emerald-400) 18%, transparent);
-    box-shadow: inset 0 -1px color-mix(in srgb, var(--color-emerald-400) 80%, transparent);
+    background: color-mix(in srgb, var(--positive) 8%, transparent);
+    box-shadow: inset 0 -1px color-mix(in srgb, var(--positive) 80%, transparent);
   }
 </style>

@@ -11,6 +11,10 @@
 
 :root {
   color-scheme: dark;
+  --tree-line: #888b90;
+  --tree-node: #000000;
+  --tree-symbol: #ffffff;
+  --info: #9fc4ff;
   --game-emphasis: #f29e38;
   --game-coral: #de7a66;
   --game-red: #ff7a7a;
@@ -80,6 +84,10 @@
 
 :root.light {
   color-scheme: light;
+  --tree-line: #797979;
+  --tree-node: #ffffff;
+  --tree-symbol: #222222;
+  --info: #205f95;
   --game-emphasis: #914200;
   --game-coral: #a13c2d;
   --game-red: #ae2323;
@@ -155,6 +163,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-info: var(--info);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
