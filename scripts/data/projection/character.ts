@@ -521,7 +521,7 @@ function projectProfile(
         kind: 'direct',
         ref: {
           kind: 'hash',
-          hash: '5057575626871868393' as import('../../../src/lib/domain/types.js').TextHash
+          hash: '17432769083266920987' as import('../../../src/lib/domain/types.js').TextHash
         }
       },
       { domain: 'character', entityId: domain.id, field: 'exEidolon.badge' },

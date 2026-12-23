@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { TURN_BASED_DEPLOYMENT_PATHS } from '../data/source-requirements.js';
+import { bakedTableSourcePaths } from '../data/raw.js';
 import { readUpstreamLock, type UpstreamLock } from './lock.js';
 import { prepareCheckout, type CheckoutPreparationResult } from './git.js';
 
@@ -48,7 +49,9 @@ export async function prepareTurnBasedGameData(lock: UpstreamLock): Promise<Prep
     directory,
     lock.turnBasedGameData,
     TURN_BASED_DEPLOYMENT_PATHS,
-    upstreamRoot
+    upstreamRoot,
+    undefined,
+    bakedTableSourcePaths
   );
   return { directory, result };
 }

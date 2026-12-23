@@ -42,10 +42,38 @@ export async function readRaw<T = unknown>(root: string, relativePath: string): 
   return parseRawJson<T>(text);
 }
 
+const bakedTablePaths: Readonly<Record<string, string>> = {
+  AvatarSkillConfig: 'ExcelOutputGameCore/AvatarSkillConfig',
+  AvatarSkillConfigLD: 'ExcelOutputGameCore/AvatarSkillConfigLD',
+  AvatarSkillTreeConfigLD: 'ExcelOutputGameCore/AvatarSkillTreeConfigLD',
+  AvatarPromotionConfigLD: 'ExcelOutputGameCore/AvatarPromotionConfigLD',
+  MonsterSkillConfig: 'ExcelOutputGameCore/MonsterSkillConfig',
+  MazeBuff: 'ExcelOutputGameCore/MazeBuff',
+  PlaneEvent: 'ExcelOutput/PlaneEvent'
+};
+
+const bakedPaths = new Map(
+  Object.entries(bakedTablePaths).map(([name, file]) => [
+    name,
+    `ExcelOutput/BakedConfig/${file}.bytes.json`
+  ])
+);
+export const bakedTableSourcePaths = [...bakedPaths.values()];
+
 export async function readTable<T = Record<string, unknown>>(
   root: string,
   name: string
 ): Promise<T[]> {
+  const baked = bakedPaths.get(name);
+  if (baked) {
+    try {
+      return await readRaw<T[]>(root, baked);
+    } catch (error) {
+      // Historical snapshots only have the flat exports.
+      if (!(error instanceof Error) || (error.cause as NodeJS.ErrnoException)?.code !== 'ENOENT')
+        throw error;
+    }
+  }
   return readRaw<T[]>(root, `ExcelOutput/${name}.json`);
 }
 
