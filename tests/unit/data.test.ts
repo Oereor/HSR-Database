@@ -30,6 +30,7 @@ import {
 } from '../../scripts/data/localization';
 import { getPublicLocale } from '../../scripts/data/locale-registry';
 import { getLocaleProjectionPolicy } from '../../scripts/data/projection/policy';
+import { loadHomepageBaseline } from '../../scripts/data/homepage';
 import { parseGameVersion } from '../../scripts/data/source-metadata';
 import { normalizeLevelledDescriptions } from '../../scripts/data/levelled';
 import {
@@ -749,7 +750,12 @@ describe('真实数据管线', () => {
       await readFile(path.join(localizedRoot, 'details', 'light-cones', '20000.json'), 'utf8')
     ) as LightCone;
     expect(manifest.schemaVersion).toBe(DATA_MANIFEST_SCHEMA_VERSION);
-    expect(manifest).toMatchObject(parseGameVersion(manifest.sourceVersion));
+    const baseline = await loadHomepageBaseline(manifest.sourceCommit);
+    const versionCommit = baseline.versionCommit ?? manifest.sourceCommit;
+    const production = baseline.evidence.find(({ sha }) => sha === versionCommit);
+    expect(production).toBeDefined();
+    expect(manifest.sourceVersion).toBe(baseline.evidence[0].subject);
+    expect(manifest).toMatchObject(parseGameVersion(production!.subject));
     expect(character.name).toBe('三月七');
     expect(character.baseStats.iconKeys).toEqual({
       hp: 'property--MaxHP',

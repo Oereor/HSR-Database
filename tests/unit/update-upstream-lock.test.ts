@@ -1,7 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { refreshHomepageBaseline } from '../../scripts/data/homepage-history';
 import type { GitCommandRunner } from '../../scripts/deployment/git';
 import {
   compareAndUpdateLock,
@@ -71,6 +72,27 @@ describe('upstream lock updater', () => {
     expect(JSON.parse(await readFile(path.join(root, 'upstream.lock.json'), 'utf8'))).toEqual(
       valid
     );
+  });
+  it('does not publish a baseline or the lock for an unverified upstream head', async () => {
+    const root = await fixture();
+    const lockPath = path.join(root, 'upstream.lock.json');
+    const before = await readFile(lockPath, 'utf8');
+    await expect(
+      realUpdate(root, runner(turnNew), undefined, (directory, pin) =>
+        refreshHomepageBaseline(directory, pin, {
+          commit: async (sha) => ({
+            sha,
+            subject: sha === turnNew ? 'Update README' : 'OSPRODWin4.7.0',
+            parent: sha === turnNew ? turnOld : null
+          }),
+          table: async () => {
+            throw new Error('Must verify history before reading baseline tables');
+          }
+        })
+      )
+    ).rejects.toThrow(/missing metadata-only version evidence/);
+    expect(await readFile(lockPath, 'utf8')).toBe(before);
+    await expect(stat(path.join(root, 'data/homepage'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
   it('does not write when both upstreams are unchanged', async () => {
     const root = await fixture();

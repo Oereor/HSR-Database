@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sourceCommit } from './paths.js';
+import { readLocalHistoryCommit } from './homepage-evidence.js';
 
 export interface GameVersionMetadata {
   gameVersionFull: string | null;
@@ -12,6 +12,7 @@ export interface GameVersionMetadata {
 export interface PreparedSourceMetadata extends GameVersionMetadata {
   sourceCommit: string;
   sourceVersion: string;
+  versionCommit?: string;
 }
 
 const OSPROD_VERSION_PATTERN = /^OSPRODWin(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:_|$)/;
@@ -26,14 +27,32 @@ export function parseGameVersion(sourceVersion: string): GameVersionMetadata {
   };
 }
 
-export function readPreparedSourceMetadata(root: string): PreparedSourceMetadata {
+export async function readPreparedSourceMetadata(
+  root: string,
+  baselineRoot?: string
+): Promise<PreparedSourceMetadata> {
   const commit = sourceCommit(root);
-  const sourceVersion = execFileSync(
-    'git',
-    ['-c', `safe.directory=${root.replaceAll('\\', '/')}`, '-C', root, 'log', '-1', '--pretty=%s'],
-    { encoding: 'utf8', windowsHide: true }
-  ).trim();
-  return { sourceCommit: commit, sourceVersion, ...parseGameVersion(sourceVersion) };
+  const { subject: sourceVersion, parent, tree } = readLocalHistoryCommit(root, commit);
+  const version = parseGameVersion(sourceVersion);
+  if (version.gameVersion) return { sourceCommit: commit, sourceVersion, ...version };
+
+  const { loadHomepageBaseline } = await import('./homepage.js');
+  const baseline = await loadHomepageBaseline(commit, baselineRoot);
+  const [head] = baseline.evidence;
+  if (
+    head.subject !== sourceVersion ||
+    head.parent !== parent ||
+    head.metadataOnly?.after.sha !== tree
+  )
+    throw new Error('Homepage version evidence does not match prepared source HEAD');
+  const production = baseline.evidence.find(({ sha }) => sha === baseline.versionCommit);
+  if (!production) throw new Error('Homepage prepared source has no production version');
+  return {
+    sourceCommit: commit,
+    sourceVersion,
+    versionCommit: production.sha,
+    ...parseGameVersion(production.subject)
+  };
 }
 
 export function canonicalJsonDigest(value: unknown): string {

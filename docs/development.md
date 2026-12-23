@@ -189,9 +189,13 @@ title: '更新标题'
 
 首页在构建期比较当前数据与上一游戏版本的稳定实体 ID。`pnpm upstreams:update` 在写入新 lock 前自动准备 `data/homepage/<pin SHA>.json`；自动化更新 PR 同时提交快照。普通 CI 和 Vercel 构建离线读取快照，缺失或摘要不符时明确失败，不依赖 shallow checkout 中的历史。
 
-单独刷新当前 pin 使用 `pnpm homepage:refresh`。本地已有完整上游历史时可使用 `pnpm homepage:refresh --source-root ../TurnBasedGameData`，该入口只读取外部仓库。网络入口沿 GitHub 第一父链查找上一实际游戏版本，仅获取五张身份表；设置 `GITHUB_TOKEN` 可使用认证 API 配额。本机网络操作需按环境设置代理（Node 24 使用 `NODE_USE_ENV_PROXY=1` 与 `HTTPS_PROXY`），不得绕过代理规则。提交生成快照后再运行数据生成。
+单独刷新当前 pin 使用 `pnpm homepage:refresh`。本地已有完整上游历史时可使用 `pnpm homepage:refresh --source-root ../TurnBasedGameData`，该入口只读取外部仓库。网络入口沿 GitHub 第一父链查找上一实际游戏版本，需要新基线时只下载五张身份表。设置 `GITHUB_TOKEN` 可使用认证 API 配额。本机网络操作需按环境设置代理（Node 24 使用 `NODE_USE_ENV_PROXY=1` 与 `HTTPS_PROXY`），不得绕过代理规则。提交生成快照后再运行数据生成。
 
-快照记录完整来源 SHA、提交标题、相邻第一父关系、版本和规范 JSON 摘要；摘要用于完整性校验，不是数字签名。已缓存 pin 不重复获取数据，同版本更新复用相同历史基线并验证版本边界，历史异常或未知生产版本格式会报错。版本跨度按上游实际序列处理，例如 3.8 到 4.0。
+生产数据提交沿用严格的 `OSPRODWin<major>.<minor>.<patch>` 标题格式。标题无法解析时，更新器比较该提交和第一父提交的完整根树。只有改动局限于根目录的普通元信息文件（`.gitattributes`、`.gitignore`、`README.md`、`LICENSE`、`LICENSE.md`）才继承最近的生产版本。完整树条目中的模式和 Git 对象 ID 同时覆盖新增、删除和内容变更，数据目录的树 ID 必须保持相同。
+
+lock、checkout 和生成 manifest 的 `sourceCommit` 都使用实际 pin，`sourceVersion` 保留实际提交标题。发生继承时，快照的 `versionCommit` 记录生产提交 SHA，数据准备和构建用其标题解析有效版本。比如 4.7 后的元信息提交仍展示 4.7，其首页基线和新增实体保持不变。下一次正式 4.8 选择最近的 4.7 生产提交作为基线，元信息提交仍保留在第一父链证据中。
+
+快照记录从 pin 到不同版本基线的连续第一父链、需要的根树证据、身份集合和 JSON 完整性摘要。构建离线核对摘要和历史，继承版本时还核对实际 checkout 的 SHA、标题、父 SHA 与树 SHA。正常浅克隆无需补历史，早期生产 pin 的有效快照也可继续使用。遇到未知数据变更、证据不全或身份不符、断链、循环、版本回退或同版本基线不一致时，更新器中止并保留原 lock。已验证的同版本 pin 复用身份集合。跨大版本按实际上游顺序选择基线，例如从 3.8 到 4.0。
 
 角色合并 AvatarConfig 与 AvatarConfigLD，光锥使用 EquipmentID，遗器使用 SetID，敌方单位使用 MonsterTemplateID。生成器检查身份提取与当前 catalog 完全一致；详情路由仍由同一 catalog 生成。新增列表去重并按数值 ID 排序，页面使用当前语言 catalog 展示。首页展示上限分别为 6、6、4、6，完整新增 ID 保留在生成数据中，分类标题链接到对应 overview。
 

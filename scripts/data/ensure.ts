@@ -27,7 +27,7 @@ import { getGeneratedLocales } from './locale-registry.js';
 import { occurrenceLabelCheck } from './validation/enemy-occurrences.js';
 import { syncData } from './sync.js';
 import { withProcessTelemetry } from '../deployment/telemetry.js';
-import { readTextMapWithDigest } from './source-metadata.js';
+import { readPreparedSourceMetadata, readTextMapWithDigest } from './source-metadata.js';
 import { readRatingV2PolicyInput, readRatingV2BenchmarkInput } from './relic-rating-v2.js';
 
 export interface DataEnsureSource {
@@ -110,6 +110,15 @@ async function cacheMatchesAvailableSource(
   manifest: DataManifest,
   source: DataEnsureSource
 ): Promise<boolean> {
+  if (manifest.sourceCommit !== source.commit) return false;
+  const metadata = await readPreparedSourceMetadata(source.root);
+  if (
+    manifest.sourceCommit !== metadata.sourceCommit ||
+    manifest.sourceVersion !== metadata.sourceVersion ||
+    manifest.gameVersionFull !== metadata.gameVersionFull ||
+    manifest.gameVersion !== metadata.gameVersion
+  )
+    return false;
   const currentTextMapDigests = Object.fromEntries(
     await Promise.all(
       getGeneratedLocales().map(async ({ locale, textMapCode }) => {
@@ -119,7 +128,6 @@ async function cacheMatchesAvailableSource(
     )
   );
   return (
-    manifest.sourceCommit === source.commit &&
     manifest.signatureInput.sha256 === (await readSignatures()).metadata.sha256 &&
     manifest.ratingV2PolicyInput.sha256 === (await readRatingV2PolicyInput()).metadata.sha256 &&
     !getGeneratedLocales().some(
