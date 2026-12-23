@@ -1,17 +1,17 @@
 {
   "schemaVersion": 2,
-  "sourceCommit": "312b4597691e0a29cf9828a15b592757dba86949",
+  "sourceCommit": "19bc581507c870c31024f8ff27acd31dac5c7c86",
   "sourceDigests": {
-    "RelicMainAffixAvatarValue": "c258beef134f4de106d672be03db9e909d7adec09457227f8055463339638f1c",
-    "RelicSubAffixAvatarValue": "be8ea658fdbc7046d652a6e09e8336568333f2b5c22963252e7d845b4aaae04b",
+    "RelicMainAffixAvatarValue": "e9d0d3fc38d6f9566a8ca522567b0a93fa544247af485feed793f1535397f150",
+    "RelicSubAffixAvatarValue": "d81317d7a592c00c5d65761d74c1fac1d25d1c1150feb05bd842bdc6d6818028",
     "RelicMainAffixBaseValue": "074e97ccdfcf200d26f10b6e88900bd01ad9b1dff5018e2a6d5cffabdca54f92",
     "RelicSubAffixBaseValue": "db9d9705a986a8dff0d6cc6cb9a777bc1952fd75e9d95f66d23674b2c2981c57",
-    "AvatarConfig": "144c808597841df79e9fb940d35f3ae9e1270b0d9119a7c4724561d71b9d5bbb",
-    "AvatarConfigLD": "bc125fff59a833d1f333200754a942ec34c112e3eb1ab6543197a3180a51b9ba",
-    "AvatarRelicRecommend": "dca1f2b29bbb4297d75d95e2a4da4c61eb1ca949e885f6cc6b0f887f9c145ae4",
-    "AvatarRelicRecommendLD": "8d0631250f8bb40d233ce0900dfaeee917dcea10f6bb432f3474ac497c1a8d96"
+    "AvatarConfig": "e0fca40c26e52416e43990a27559bd3327934c940284737bb91b53d4e03f146b",
+    "AvatarConfigLD": "33e8cc6cc33c2e9dfff682ab695abfa8de975221940bb3e004b38caeeca710e5",
+    "AvatarRelicRecommend": "1522ed2f5b8ec404cf8c6945d8e518abe29196dfc6e49a90e1aba17e786e4230",
+    "AvatarRelicRecommendLD": "25e8b8675d15985f83897a48385886a4a3fb232aa3c8ecb98ab313de151931a4"
   },
-  "basis": "Maintainer-approved relic-rating-v2-cutover-codex-prompt.md, 2026-10-10; inputs reviewed for the authorized v4.7 migration on 2026-11-11: existing weights/recommendations and override targets unchanged; added AvatarID 1511",
+  "basis": "Maintainer approved the reviewed v4.8 source update and retained all three existing overrides. The recommendations and weights for AvatarIDs 1505 and 1506 are unchanged, including the missing Physical orb weight for 1505. New weights and recommendations apply to AvatarIDs 1514 and 1515.",
   "mainWeights": [
     {
       "characterId": "1505",
