@@ -150,11 +150,7 @@ function projectSkillVariant(
         textContext(domain, context)
       )
     : undefined;
-  const buffTag = variant.source === 'avatar-global-buff' ? gameTextToPlain(type ?? '').trim() : '';
   const effectLabels = context.skillEffectLabels ?? SKILL_EFFECT_LABELS;
-  const buffEffect = buffTag
-    ? (Object.entries(effectLabels).find(([, label]) => label === buffTag)?.[0] ?? buffTag)
-    : undefined;
   const combatMetaLevels = (variant.combatLevels ?? []).map((combat) => {
     const resourceSource = {
       entity: 'character',
@@ -195,7 +191,7 @@ function projectSkillVariant(
       level: combat.level,
       combatMeta: normalizeSkillCombatMeta(
         {
-          skillEffect: buffEffect ?? combat.effectCode,
+          skillEffect: combat.effectCode,
           specialResource: resource,
           bpNeed: combat.bpNeed,
           bpAdd: combat.bpAdd,

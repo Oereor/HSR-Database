@@ -11,6 +11,7 @@ import type {
 import { rarityFromCode } from '../../../src/lib/domain/constants.js';
 import { configuredCharacterDetailIconKey } from '../character-detail-icons.js';
 import { decimalOf } from '../decimal.js';
+import { hashOf } from '../raw.js';
 import { characterStatFields, normalizeStatProgression } from '../stats.js';
 import { classifyAvatarSkill, classifyProductSkill, isPlayerFacingSkillConfig } from '../skills.js';
 import { normalizeSpecialEffectLinks } from '../special-effects.js';
@@ -36,6 +37,7 @@ const list = (value: unknown): unknown[] => {
 };
 const ids = (value: unknown): string[] => list(value).map(String);
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
+const supportGlobalBuffTagHash = '12601813654230214900';
 
 export function getSpecialEnergyAvatarIds(ultraSkills: readonly Raw[]): Set<string> {
   return new Set(
@@ -165,7 +167,9 @@ function buildProfile(
       if (!category) continue;
       const effectCode =
         (typeof buff.SkillEffect === 'string' && buff.SkillEffect.trim()) ||
-        variant?.combatLevels?.[0]?.effectCode;
+        (hashOf(buff.SkillTag) === supportGlobalBuffTagHash
+          ? 'Support'
+          : variant?.combatLevels?.[0]?.effectCode);
       skills.push({
         id: `${skillId}:global-buff:${index + 1}`,
         category,

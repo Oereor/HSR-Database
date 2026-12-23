@@ -9,6 +9,7 @@ export interface RelicProjectionContext {
   locale: Locale;
   resolver: TextResolver;
   categoryLabels: Record<'cavern' | 'planar', string>;
+  unavailableEffectDescription: string;
   formatEffectSummary: (required: 2 | 4, description: string) => string;
 }
 
@@ -35,12 +36,14 @@ export function projectRelic(domain: RelicSetDomain, context: RelicProjectionCon
         field: `effect.${effect.required}.description`
       },
       diagnosticDisposition: {
-        requirement: 'required',
+        requirement: effect.hasPlaceholderConfig ? 'optional' : 'required',
         visibility: 'emitted',
-        fallbackUsed: false,
+        fallbackUsed: effect.hasPlaceholderConfig,
         productRouteReachability: 'reachable'
       }
     });
+    if (effect.hasPlaceholderConfig && (result.status === 'missing' || result.status === 'empty'))
+      return { required: effect.required, description: '', descriptionTokens: [] };
     if (result.status !== 'available')
       throw new Error(
         `[relic.${domain.id}.effect.${effect.required}] localization ${result.status}`
@@ -55,7 +58,12 @@ export function projectRelic(domain: RelicSetDomain, context: RelicProjectionCon
     id: domain.id,
     name,
     description: effects
-      .map((effect) => context.formatEffectSummary(effect.required, effect.description))
+      .map((effect) =>
+        context.formatEffectSummary(
+          effect.required,
+          effect.description || context.unavailableEffectDescription
+        )
+      )
       .join(' '),
     version: domain.releaseVersion,
     category: domain.category,

@@ -771,6 +771,7 @@ export async function syncData(): Promise<DataManifest> {
             cavern: siteMessages.relic_category_cavern,
             planar: siteMessages.relic_category_planar
           },
+          unavailableEffectDescription: siteMessages.relic_effect_description_unavailable,
           formatEffectSummary: (required, description) =>
             siteMessages.relic_effect_summary
               .replace('{required}', String(required))
