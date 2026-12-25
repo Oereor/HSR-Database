@@ -805,7 +805,7 @@ describe('真实数据管线', () => {
       type: 'stat',
       propertyType: 'IceAddedRatio',
       statBonus: { propertyType: 'IceAddedRatio', value: 0.032, percent: true },
-      iconKey: 'property--IceAddedRatio',
+      iconKey: 'skill-tree--1001201',
       sourcePointType: 1,
       prerequisiteIds: [],
       anchorOrder: 9

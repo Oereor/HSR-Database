@@ -17,6 +17,7 @@ export async function runPrebuild(dependencies: PrebuildDependencies = {}): Prom
   const source = await resolveFormalDataSource(lock, env);
   const childEnv = {
     ...env,
+    HSR_DEPLOYMENT_BUILD: '1',
     HSR_DATA_ROOT: source.root,
     HSR_EXPECTED_DATA_COMMIT: source.commit
   };

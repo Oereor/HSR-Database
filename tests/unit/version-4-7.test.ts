@@ -153,7 +153,7 @@ it('keeps three ExRanks independent from ordinary E1 and retains missing activat
       expect(profile.eidolons.some((eidolon) => eidolon.id === ex.id)).toBe(true);
       expect(ex.entityId).toBe(`ex-rank:${character.id}:${ex.id}`);
       expect(ex.relatedSkillIds.length).toBeGreaterThan(0);
-      expect(ex.iconKey).toBeUndefined();
+      expect(ex.iconKey).toBe(`ex-rank--${ex.id}`);
       expect(ex.name && ex.description && ex.badgeLabel).toBeTruthy();
     }
   }

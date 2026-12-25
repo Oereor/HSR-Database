@@ -24,7 +24,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
     const occurrence = target.occurrences[0].locator;
     const item = shard.occurrences[endgameOccurrenceLocatorKey(occurrence)];
     const imageUrl = item.occurrence.portraitUrl!;
-    expect(imageUrl).toMatch(/^\/generated-enemy-assets\/icons\//);
+    expect(imageUrl).toMatch(/^\/generated-assets\/enemies\/icons\//);
     expect((await request.get(imageUrl)).ok()).toBe(true);
     await page.goto(`${prefix}/search/?q=${encodeURIComponent(target.name)}`);
     const card = page.locator(selector).first();
@@ -59,7 +59,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await page.goto(`${prefix}/enemies/?sort=id`);
     await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
     const overviewImage = page
-      .locator(`a[href^="${prefix}/enemies/"] img[src^="/generated-enemy-assets/icons/"]`)
+      .locator(`a[href^="${prefix}/enemies/"] img[src^="/generated-assets/enemies/icons/"]`)
       .first();
     await overviewImage.scrollIntoViewIfNeeded();
     await expect
@@ -71,7 +71,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
 
   test(`${locale} Search preserves fallback on portrait request failure`, async ({ page }) => {
     let attempted = false;
-    await page.route('**/generated-enemy-assets/icons/Monster_3024020.webp', async (route) => {
+    await page.route('**/generated-assets/enemies/icons/Monster_3024020.webp', async (route) => {
       attempted = true;
       await route.fulfill({ status: 404, body: '' });
     });

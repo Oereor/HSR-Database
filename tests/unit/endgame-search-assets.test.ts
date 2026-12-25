@@ -105,7 +105,7 @@ describe('Endgame Search portrait delivery', () => {
     for (const [key, item] of Object.entries(en!.occurrences)) {
       expect(item.occurrence.portraitUrl).toBeTruthy();
       expect(item.occurrence.portraitUrl).toBe(zh!.occurrences[key].occurrence.portraitUrl);
-      expect(item.occurrence.portraitUrl).toMatch(/^\/generated-enemy-assets\/icons\//);
+      expect(item.occurrence.portraitUrl).toMatch(/^\/generated-assets\/enemies\/icons\//);
     }
     expect(await getEndgameOccurrenceShard('../missing', 'en')).toBeUndefined();
   }, 30000);

@@ -50,9 +50,10 @@
     <Dialog.Header>
       <div class="flex min-w-0 items-center gap-3">
         <AssetImage
+          avatar
           src={getCharacterIconUrl(ownerCharacterId)}
           alt=""
-          class="size-10 shrink-0 rounded-md object-cover"
+          class="size-10 shrink-0"
           fallbackClass="size-10 shrink-0 rounded-md"
         />
         <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">

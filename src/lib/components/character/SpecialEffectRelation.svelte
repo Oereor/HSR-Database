@@ -32,6 +32,7 @@
     data-display-avatar-id={presentation.displayAvatarId}
   >
     <AssetImage
+      avatar
       src={getCharacterIconUrl(presentation.displayAvatarId)}
       alt=""
       width={servant ? '48' : '40'}

@@ -2,12 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { DataManifest } from '../../src/lib/domain/types.js';
-import {
-  loadDeploymentLock,
-  prepareStarRailRes,
-  prepareTurnBasedGameData,
-  siteRoot
-} from './prepare.js';
+import { loadDeploymentLock, siteRoot } from './prepare.js';
+import { resolveFormalDataSource } from './formal-source.js';
+import { resolveAssetRoot } from '../assets/paths.js';
 import { runPnpm } from './run-pnpm.js';
 import { logFileSummary, summarizeDirectory, withProcessTelemetry } from './telemetry.js';
 import {
@@ -29,14 +26,11 @@ const TIMING_ORDER = [
   'lock',
   'messages-compile',
   'prepare-turnbased',
-  'prepare-starrailres',
   'data-ensure',
   'relic-score-benchmarks-validate',
   'data-validate-full',
   'data-validate-build-inputs',
-  'enemy-assets-validate',
   'assets-ensure',
-  'assets-verify',
   'search-names-check',
   'check',
   'lint',
@@ -133,7 +127,6 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
       ...process.env,
       HSR_DEPLOYMENT_BUILD: '1',
       HSR_BUILD_VERSION: deploymentBuildVersion(process.env),
-      HSR_EXPECTED_ASSET_COMMIT: lock.starRailRes.commit,
       HSR_EXPECTED_DATA_COMMIT: lock.turnBasedGameData.commit
     };
     const settle = <T>(label: string, promise: Promise<T>) =>
@@ -147,11 +140,7 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
     );
     const turnBasedPreparation = settle(
       'prepare-turnbased',
-      timed('prepare-turnbased', () => prepareTurnBasedGameData(lock))
-    );
-    const starRailPreparation = settle(
-      'prepare-starrailres',
-      timed('prepare-starrailres', () => prepareStarRailRes(lock))
+      timed('prepare-turnbased', () => resolveFormalDataSource(lock, initialEnv))
     );
 
     const earlyErrors: Error[] = [];
@@ -159,18 +148,13 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
     if ('error' in messagesResult) earlyErrors.push(messagesResult.error);
     const turnBasedResult = await turnBasedPreparation;
     if ('error' in turnBasedResult) earlyErrors.push(turnBasedResult.error);
-    if (earlyErrors.length) {
-      const starRailResult = await starRailPreparation;
-      if ('error' in starRailResult) earlyErrors.push(starRailResult.error);
-      throwCollected(earlyErrors, 'Deployment prerequisites failed');
-    }
+    throwCollected(earlyErrors, 'Deployment prerequisites failed');
     if (!('value' in turnBasedResult)) throw turnBasedResult.error;
 
-    const starRailDirectory = path.join(siteRoot, '.upstream', 'StarRailRes');
     const env = {
       ...initialEnv,
-      HSR_DATA_ROOT: path.relative(siteRoot, turnBasedResult.value.directory).replaceAll('\\', '/'),
-      HSR_ASSET_ROOT: path.relative(siteRoot, starRailDirectory).replaceAll('\\', '/')
+      HSR_DATA_ROOT: turnBasedResult.value.root,
+      HSR_ASSET_ROOT: resolveAssetRoot()
     };
     console.log(`[data] HSR_DATA_ROOT=${env.HSR_DATA_ROOT}`);
     await timed('data-ensure', () => runPnpm(['data:ensure'], env));
@@ -185,47 +169,12 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
     else if (profile === 'production')
       await timed('data-validate-build-inputs', () => runPnpm(['data:validate:build-inputs'], env));
 
-    const starRailResult = await starRailPreparation;
-    if (!('value' in starRailResult)) throw starRailResult.error;
     console.log(`[assets] HSR_ASSET_ROOT=${env.HSR_ASSET_ROOT}`);
-    console.log(
-      `[deploy:cache] turnbased-checkout result=${turnBasedResult.value.result} reason=pinned-source`
+    const { ensureAssets } = await import('../assets/ensure.js');
+    const assets = await timed('assets-ensure', () =>
+      withProcessTelemetry('assets', () => ensureAssets({ env }))
     );
-    console.log(
-      `[deploy:cache] starrailres-checkout result=${starRailResult.value.result} reason=pinned-source`
-    );
-    const ignoredCheckoutEntries = new Set(['.git']);
-    const [turnBasedSummary, starRailSummary] = await Promise.all([
-      summarizeDirectory(turnBasedResult.value.directory, ignoredCheckoutEntries),
-      summarizeDirectory(starRailResult.value.directory, ignoredCheckoutEntries)
-    ]);
-    logFileSummary('turnbased-input', turnBasedSummary);
-    logFileSummary('starrailres-input', starRailSummary);
-
-    const [enemyResult, generalResult] = await Promise.allSettled([
-      timed('enemy-assets-validate', () => runPnpm(['validate:enemy-assets'], env)),
-      (async () => {
-        const { ensureAssets } = await import('../assets/ensure.js');
-        const context = await timed('assets-ensure', () =>
-          withProcessTelemetry('general-assets', () => ensureAssets({ env }))
-        );
-        logFileSummary('general-assets-output', context.observation.summary);
-        if (fullIntegrity) {
-          const { verifyAssets } = await import('../assets/verify.js');
-          await timed('assets-verify', () => verifyAssets(context, env));
-        }
-      })()
-    ]);
-    const assetErrors: Error[] = [];
-    if (enemyResult.status === 'rejected')
-      assetErrors.push(namedError('enemy-assets-validate', enemyResult.reason));
-    if (generalResult.status === 'rejected')
-      assetErrors.push(namedError('general-assets', generalResult.reason));
-    throwCollected(assetErrors, 'Asset preparation failed');
-    logFileSummary(
-      'enemy-assets-output',
-      await summarizeDirectory(path.join(siteRoot, 'static/generated-enemy-assets'))
-    );
+    logFileSummary('assets-output', assets.summary);
 
     if (repositoryChecks) {
       await timed('search-names-check', () => runPnpm(['data:search-names:check'], env));

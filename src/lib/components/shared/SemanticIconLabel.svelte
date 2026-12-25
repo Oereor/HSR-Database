@@ -63,6 +63,10 @@
     object-fit: contain;
   }
 
+  .semantic-icon-label[data-icon-kind='character'] :global(.semantic-icon-label__image) {
+    border-radius: 50%;
+  }
+
   .semantic-icon-label__text {
     position: var(--semantic-icon-label-position, static);
     display: inline;

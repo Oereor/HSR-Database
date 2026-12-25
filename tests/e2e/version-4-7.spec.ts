@@ -142,7 +142,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       const ex = page.locator('#eidolons [data-eidolon-kind="ex-rank"]');
       await expect(ex).toHaveCount(1);
       await expect(ex).not.toHaveAttribute('data-player-state');
-      await expect(ex.locator('img[src*="rank--"]')).toHaveCount(0);
+      await expect(ex.locator('img.rank-icon')).toBeVisible();
     }
   });
 }

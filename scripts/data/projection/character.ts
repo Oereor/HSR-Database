@@ -489,8 +489,8 @@ function projectProfile(
     if (!name && !description) return [];
     const iconKey = trace.iconPath
       ? configuredCharacterDetailIconKey(
-          trace.type === 'stat' ? 'property' : 'skill-tree',
-          trace.type === 'stat' ? (trace.propertyType ?? trace.id) : trace.id,
+          'skill-tree',
+          trace.id,
           trace.iconPath,
           `AvatarSkillTreeConfig.${trace.id}`
         )
@@ -601,8 +601,13 @@ function projectProfile(
       { domain: 'character', entityId: domain.id, field: `exEidolon.${eidolon.id}.description` },
       domain.gender
     ),
-    extraEffects: projectExtraEffects(domain, context, eidolon.extraEffectIds)
-    // The upstream skill-style path is retained in Neutral. No ordinary rank asset lookup.
+    extraEffects: projectExtraEffects(domain, context, eidolon.extraEffectIds),
+    iconKey: configuredCharacterDetailIconKey(
+      'ex-rank',
+      eidolon.id,
+      eidolon.iconPath,
+      `AvatarExRankConfig.${eidolon.id}`
+    )
   }));
   const { iconCode, iconPath, resourceStatus, ...energy } = profile.energy;
   const resourceName = resourceStatus && projectSpecialEnergyName(resourceStatus, context.resolver);

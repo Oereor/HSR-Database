@@ -61,6 +61,48 @@ test('overview hero artwork is decorative when requests fail', async ({ page }) 
   await expect(page.locator('.overview-hero__artwork [data-image-fallback]')).toHaveCount(0);
 });
 
+test('archive preview and reviewed enemy absence use the declared image format and fallback', async ({
+  page
+}) => {
+  await page.goto('/en/characters/');
+  const preview = page.locator('a[href="/en/characters/1514/"] img[src$=".webp"]').first();
+  await preview.scrollIntoViewIfNeeded();
+  const src = await preview.getAttribute('src');
+  expect(src).toMatch(/\/generated-assets\//);
+  expect((await page.request.get(src!)).headers()['content-type']).toContain('image/webp');
+  await expect
+    .poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await page.goto('/en/enemies/2002020/');
+  const art = page.locator('[data-enemy-portrait]').first();
+  await expect(art.locator('img')).toHaveCount(0);
+  await expect(art.locator('[data-image-fallback]')).toHaveText('?');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`character comparison uses a circular side avatar in ${colorScheme} mode`, async ({
+    page
+  }) => {
+    await page.addInitScript(
+      (theme) => localStorage.setItem('hsr-database-theme', theme),
+      colorScheme
+    );
+    await page.goto('/characters/1005/enhancement-comparison/');
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    const avatar = page.locator('img[src*="/characters/icons/"]').first();
+    await expect(avatar).toBeVisible();
+    await expect
+      .poll(() =>
+        avatar.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])
+      )
+      .toEqual([128, 128]);
+    expect(
+      await avatar.evaluate((image) => parseFloat(getComputedStyle(image).borderRadius))
+    ).toBeGreaterThanOrEqual(20);
+  });
+}
+
 test('missing ability icons retain identity while supporting stat icons disappear', async ({
   page
 }, testInfo) => {
