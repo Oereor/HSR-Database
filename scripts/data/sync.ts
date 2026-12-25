@@ -88,8 +88,11 @@ import {
 import { buildLightConeDomain } from './domain/light-cone.js';
 import { buildRelicDomain } from './domain/relic.js';
 import { buildPlayerRuntimeData } from './player-runtime.js';
+import { isKnownSkillEffect } from './skill-combat.js';
+import type { CharacterSkillTagDiagnostic } from './projection/character-skill-tag.js';
 import { projectCharacter } from './projection/character.js';
 import { projectLightCone, projectPlayerLightConeDetails } from './projection/light-cone.js';
+import { assertGameLabels, projectGameLabels } from './projection/game-labels.js';
 import { projectRelic } from './projection/relic.js';
 import { buildEnemyDomain } from './domain/enemy.js';
 import { textSource } from './domain/shared.js';
@@ -644,6 +647,7 @@ export async function syncData(): Promise<DataManifest> {
     'AvatarEnhancedHintConfig',
     'AvatarEnhancedSeason',
     'AvatarUltraSkillConfig',
+    'AvatarStatusConfig',
     'MultiplePathAvatarConfig',
     'FateRinOwner',
     'ItemConfigAvatar',
@@ -669,6 +673,7 @@ export async function syncData(): Promise<DataManifest> {
     'RelicDataInfo',
     'ExtraEffectConfig'
   ]);
+  characterDomainSource.AvatarSkillConfigLD = ldTables.AvatarSkillConfigLD;
   const characterBuild = buildCharacterDomain({ tables: characterDomainSource });
   const characterDomains = characterBuild.characters;
   validateSignatures(signatures.index, characterDomains, lightConeDomains);
@@ -745,12 +750,15 @@ export async function syncData(): Promise<DataManifest> {
   const maintainedPlayerAliases = await loadPlayerAliases();
 
   const projectLocale = async (runtime: (typeof localeRuntimes)[number]) => {
+    const skillTagDiagnostics = new Map<string, CharacterSkillTagDiagnostic>();
     const config: LocaleConfig = runtime.config;
     const variantResolver = await createTextResolver(config, runtime.textMap);
     const withVariants = <T extends object>(project: (resolver: typeof runtime.text) => T) =>
       projectWithTrailblazerText(runtime.text, variantResolver, project);
     const siteMessages = siteMessageCatalogs[config.siteMessageLocale];
     const projectionPolicy = getLocaleProjectionPolicy(config.locale);
+    const gameLabels = projectGameLabels(tables, runtime.text);
+    assertGameLabels(gameLabels, config.locale);
     const relicProperties: RelicProperty[] = relicPropertyDefinitions.map(
       ({ nameSource, ...definition }) => ({
         ...definition,
@@ -765,6 +773,7 @@ export async function syncData(): Promise<DataManifest> {
     const relics = relicDomains.map((domain) =>
       withVariants((resolver) =>
         projectRelic(domain, {
+          slotLabels: gameLabels.relicSlots,
           locale: config.locale,
           resolver,
           categoryLabels: {
@@ -800,7 +809,11 @@ export async function syncData(): Promise<DataManifest> {
           resolver,
           extraEffectsById,
           skillCategoryLabels: projectionPolicy.skillCategoryLabels,
-          skillEffectLabels: projectionPolicy.skillEffectLabels
+          onSkillTagDiagnostic: (diagnostic) => {
+            skillTagDiagnostics.set(JSON.stringify(diagnostic), diagnostic);
+            if (diagnostic.effectCode && !isKnownSkillEffect(diagnostic.effectCode))
+              unknownSkillEffects.add(diagnostic.effectCode);
+          }
         })
       )
     );
@@ -967,6 +980,8 @@ export async function syncData(): Promise<DataManifest> {
     const enemyOccurrences = buildEnemyOccurrenceShards(occurrenceInput);
     return {
       config,
+      skillTagDiagnostics: [...skillTagDiagnostics.values()],
+      gameLabels,
       runtime,
       materials: projectMaterials(training.materials, config.locale, runtime.text),
       materialDetails: projectMaterialDetails(
@@ -1068,6 +1083,12 @@ export async function syncData(): Promise<DataManifest> {
       nextGeneratedRoot,
       `views/${projectedLocale}/catalogs/relic-properties.json`,
       projection.relicProperties,
+      { locale: projectedLocale }
+    );
+    await writeArtifact(
+      nextGeneratedRoot,
+      `views/${projectedLocale}/catalogs/game-labels.json`,
+      projection.gameLabels,
       { locale: projectedLocale }
     );
     for (const [mode, dataset] of Object.entries(projection.endgame.datasets))
@@ -1347,6 +1368,7 @@ export async function syncData(): Promise<DataManifest> {
         projection.config.locale,
         {
           textDiagnostics: projection.runtime.text.getDiagnostics(),
+          skillTags: projection.skillTagDiagnostics,
           descriptionDiagnostics: projection.runtime.descriptionDiagnostics,
           enhancementComparison: projection.enhancementComparisons.flatMap(
             ({ diagnostics }) => diagnostics

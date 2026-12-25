@@ -29,7 +29,6 @@ import {
   type TextResolver
 } from '../../scripts/data/localization';
 import { getPublicLocale } from '../../scripts/data/locale-registry';
-import { getLocaleProjectionPolicy } from '../../scripts/data/projection/policy';
 import { loadHomepageBaseline } from '../../scripts/data/homepage';
 import { parseGameVersion } from '../../scripts/data/source-metadata';
 import { normalizeLevelledDescriptions } from '../../scripts/data/levelled';
@@ -56,7 +55,7 @@ import {
   loadCharacterDomainTables
 } from '../../scripts/data/character-sources';
 import {
-  SKILL_EFFECT_LABELS,
+  isKnownSkillEffect,
   normalizeSkillCombatMeta,
   normalizeStanceDisplay
 } from '../../scripts/data/skill-combat';
@@ -719,19 +718,22 @@ describe('真实数据管线', () => {
   });
 
   it('覆盖当前所有真实 SkillEffect 并对未知值降级', () => {
-    expect(SKILL_EFFECT_LABELS).toEqual({
-      SingleAttack: '单攻',
-      Blast: '扩散',
-      AoEAttack: '群攻',
-      Bounce: '弹射',
-      Enhance: '强化',
-      Impair: '妨害',
-      Support: '辅助',
-      Defence: '防御',
-      Restore: '回复',
-      Summon: '召唤',
-      MazeAttack: '秘技攻击'
-    });
+    expect(
+      [
+        'SingleAttack',
+        'Blast',
+        'AoEAttack',
+        'Bounce',
+        'Enhance',
+        'Impair',
+        'Support',
+        'Defence',
+        'Restore',
+        'Summon',
+        'MazeAttack'
+      ].every(isKnownSkillEffect)
+    ).toBe(true);
+    expect(isKnownSkillEffect('Assist')).toBe(false);
     expect(normalizeSkillCombatMeta({ skillEffect: 'FutureEffect' }).effect).toEqual({
       code: 'FutureEffect',
       label: 'FutureEffect',
@@ -906,6 +908,9 @@ describe('真实数据管线', () => {
   });
 
   it('将 Global Buff 作为同一 Talent Card 的静态普通形态', async () => {
+    const [tagsChs, tagsEn] = await Promise.all(
+      (['CHS', 'EN'] as const).map((language) => loadTextMap(resolveDataRoot(), language))
+    );
     for (const [id, expected] of [
       [
         '1407',
@@ -939,7 +944,7 @@ describe('真实数据管线', () => {
       expect(globalBuff).toMatchObject({
         source: 'avatar-global-buff',
         progressionId: null,
-        combatMeta: { effect: { code: 'Support', label: SKILL_EFFECT_LABELS.Support } }
+        combatMeta: { effect: { code: 'Support', label: tagsChs['12601813654230214900'] } }
       });
       const english = JSON.parse(
         await readFile(
@@ -949,7 +954,7 @@ describe('真实数据管线', () => {
       ) as Character;
       expect(variantOf(english, expected.ids[1])?.combatMeta.effect).toMatchObject({
         code: 'Support',
-        label: getLocaleProjectionPolicy('en').skillEffectLabels.Support
+        label: tagsEn['12601813654230214900']
       });
       expect(gameTextToPlain(globalBuff.name)).toBe(expected.name);
       expect(gameTextToPlain(globalBuff.levels[0].description)).toContain(expected.description);
@@ -1484,6 +1489,14 @@ describe('真实数据管线', () => {
       ['1506', 60],
       ['1511', 8]
     ]);
+    const textMaps = new Map(
+      await Promise.all(
+        (['zh-CN', 'en'] as const).map(
+          async (locale) =>
+            [locale, await loadTextMap(root, locale === 'en' ? 'EN' : 'CHS')] as const
+        )
+      )
+    );
     for (const [id, max] of expectedCaps) {
       const avatar = tables.AvatarConfig.find((row) => String(row.AvatarID) === id);
       expect(avatar).toBeDefined();
@@ -1495,7 +1508,7 @@ describe('真实数据管线', () => {
       expect(neutral.profiles.base.energy).toMatchObject({ kind, max, iconCode });
       if (id === '1006')
         expect(neutral.profiles.enhanced?.energy).toMatchObject({ kind, max, iconCode });
-      for (const locale of ['zh-CN', 'en']) {
+      for (const locale of ['zh-CN', 'en'] as const) {
         const detail = JSON.parse(
           await readFile(
             path.join(generatedRoot, 'views', locale, 'details', 'characters', `${id}.json`),
@@ -1503,7 +1516,14 @@ describe('真实数据管线', () => {
           )
         ) as Character;
         const energy = { kind, max, iconKey: `property--${iconCode}` };
-        expect(detail.profiles.base.energy).toEqual(energy);
+        expect(detail.profiles.base.energy).toEqual({
+          ...energy,
+          ...(id === '1408'
+            ? { resourceName: textMaps.get(locale)!['17271776077342767408'] }
+            : id === '1506'
+              ? { resourceName: textMaps.get(locale)!['5800336075907181415'] }
+              : {})
+        });
         if (id === '1006') expect(detail.profiles.enhanced?.energy).toEqual(energy);
       }
     }

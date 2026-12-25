@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import { Badge } from '$lib/components/ui/badge';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
@@ -10,6 +11,8 @@
   import type { EndgameEnemyCardVariant } from './presentation';
   import { m } from '$lib/paraglide/messages.js';
   import { localizedHref } from '$lib/i18n/routing';
+
+  const gameLabels = useGameLabels();
 
   export let occurrence: EndgameEnemyCardView;
   export let linkToEnemy = true;
@@ -110,11 +113,11 @@
         class="endgame-enemy__stats [&_dt]:text-muted-foreground m-0 grid gap-2 text-xs [&_dd]:m-0 [&_dd]:flex [&_dd]:min-w-0 [&_dd]:flex-wrap [&_dd]:items-center [&_dd]:justify-end [&_dd]:gap-1 [&_dd]:text-right [&_dt]:leading-relaxed [&_strong]:text-sm [&_strong]:leading-relaxed [&_strong]:wrap-anywhere [&_strong]:tabular-nums [&>div]:grid [&>div]:min-w-0 [&>div]:grid-cols-[3.85rem_minmax(0,1fr)] [&>div]:items-start [&>div]:gap-2"
       >
         <div>
-          <dt>{m.common_hp()}</dt>
+          <dt>{$gameLabels?.properties.MaxHP ?? m.common_hp()}</dt>
           <dd><HpDisplay hp={occurrence.hp} /></dd>
         </div>
         <div class="endgame-enemy__stat--short">
-          <dt>{m.common_speed()}</dt>
+          <dt>{$gameLabels?.properties.Speed ?? m.common_speed()}</dt>
           <dd><strong data-endgame-speed>{occurrence.speed.rounded}</strong></dd>
         </div>
         <div class="endgame-enemy__stat--short">

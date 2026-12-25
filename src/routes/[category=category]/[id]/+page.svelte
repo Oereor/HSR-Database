@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { provideGameLabels } from '$lib/i18n/game-labels';
   import DetailPage from '$lib/components/shared/DetailPage.svelte';
   import { categorySingular } from '$lib/i18n/product';
   import { page } from '$app/stores';
@@ -13,6 +14,8 @@
   import type { PageData } from './$types';
 
   export let data: PageData;
+  const gameLabels = provideGameLabels(data.gameLabels);
+  $: gameLabels.set(data.gameLabels);
   const trailblazer = useTrailblazerPreference().state;
   $: playerRoute =
     data.category === 'characters' &&

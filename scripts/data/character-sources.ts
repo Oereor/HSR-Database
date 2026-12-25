@@ -66,6 +66,7 @@ export const characterDomainTableNames = [
   'AvatarEnhancedHintConfig',
   'AvatarEnhancedSeason',
   'AvatarUltraSkillConfig',
+  'AvatarStatusConfig',
   'MultiplePathAvatarConfig',
   'FateRinOwner',
   'ItemConfigAvatar',
@@ -116,5 +117,6 @@ export async function loadCharacterDomainTables(
       spec.identityOf
     );
   }
+  tables.AvatarSkillConfigLD = additionalByName.get('AvatarSkillConfigLD') ?? [];
   return tables;
 }

@@ -1,12 +1,14 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import { Badge } from '$lib/components/ui/badge';
   import GameText from '$lib/components/shared/GameText.svelte';
   import RelicIcon from './RelicIcon.svelte';
   import { getRelicPieceIconUrl } from '$lib/data/visual-assets';
-  import { relicSlotLabel } from '$lib/i18n/product';
   import { m } from '$lib/paraglide/messages.js';
   import type { RelicSet } from '$lib/domain/types';
+  const gameLabels = useGameLabels();
+
   export let piece: RelicSet['pieces'][number];
 </script>
 
@@ -22,7 +24,7 @@
     <div class="grid min-w-0 gap-2">
       <Card.Title><GameText text={piece.name} /></Card.Title>
       <Badge class="relic-piece-card__slot max-w-full whitespace-normal"
-        >{relicSlotLabel(piece.slot) || m.relic_piece_type_unavailable()}</Badge
+        >{$gameLabels?.relicSlots[piece.slot] ?? m.relic_piece_type_unavailable()}</Badge
       >
     </div>
   </Card.Header>

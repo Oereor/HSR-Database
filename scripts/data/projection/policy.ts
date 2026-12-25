@@ -1,4 +1,3 @@
-import type { KnownSkillEffect } from '../../../src/lib/domain/types.js';
 import {
   ENDGAME_MISSING_VALUE,
   type EndgameViewPresentation
@@ -9,7 +8,6 @@ import type { SKILL_CATEGORY_LABELS } from '../skills.js';
 
 export interface LocaleProjectionPolicy {
   skillCategoryLabels: typeof SKILL_CATEGORY_LABELS;
-  skillEffectLabels: Record<KnownSkillEffect, string>;
   elementLabels: Record<string, string>;
   specialResistanceLabels: Record<string, string>;
   enemyName: (id: string) => string;
@@ -41,19 +39,6 @@ export const LOCALE_PROJECTION_POLICIES: Record<Locale, LocaleProjectionPolicy> 
       'memosprite-talent': '忆灵天赋',
       'elation-skill': '欢愉技',
       assist: '助战技'
-    },
-    skillEffectLabels: {
-      SingleAttack: '单攻',
-      Blast: '扩散',
-      AoEAttack: '群攻',
-      Bounce: '弹射',
-      Enhance: '强化',
-      Impair: '妨害',
-      Support: '辅助',
-      Defence: '防御',
-      Restore: '回复',
-      Summon: '召唤',
-      MazeAttack: '秘技攻击'
     },
     elementLabels: {
       Physical: '物理',
@@ -92,19 +77,6 @@ export const LOCALE_PROJECTION_POLICIES: Record<Locale, LocaleProjectionPolicy> 
       'memosprite-talent': 'Memosprite Talent',
       'elation-skill': 'Elation Skill',
       assist: 'Assist Skill'
-    },
-    skillEffectLabels: {
-      SingleAttack: 'Single Target',
-      Blast: 'Blast',
-      AoEAttack: 'AoE',
-      Bounce: 'Bounce',
-      Enhance: 'Enhance',
-      Impair: 'Impair',
-      Support: 'Support',
-      Defence: 'Defense',
-      Restore: 'Restore',
-      Summon: 'Summon',
-      MazeAttack: 'Technique Attack'
     },
     ...common,
     specialResistanceLabels: {

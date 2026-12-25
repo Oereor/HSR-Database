@@ -153,6 +153,7 @@ export function assertDataManifest(value: unknown): asserts value is DataManifes
       `views/${locale}/catalogs/light-cones.json`,
       `views/${locale}/catalogs/relics.json`,
       `views/${locale}/catalogs/enemies.json`,
+      `views/${locale}/catalogs/game-labels.json`,
       `views/${locale}/homepage.json`,
       `views/${locale}/search-inputs.json`,
       `static/generated/${locale}/search.json`,

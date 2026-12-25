@@ -6,8 +6,14 @@ import { validatePhaseHpSemantics } from './validation/phase-hp.js';
 import { validateSummonSemantics } from './validation/endgame-summons.js';
 import { normalizeEnemySkillKind, normalizeEnemySkillTag } from './enemy-skill-policy.js';
 import { createTextResolver } from './localization.js';
-import { parameterized } from './domain/shared.js';
-import { getSpecialEnergyAvatarIds, readCharacterEnergy } from './domain/character.js';
+import { parameterized, textSource } from './domain/shared.js';
+import { projectCharacterSkillTag } from './projection/character-skill-tag.js';
+import { assertGameLabels, projectGameLabels } from './projection/game-labels.js';
+import {
+  getSpecialEnergyAvatarIds,
+  readCharacterEnergy,
+  readCharacterSkillTag
+} from './domain/character.js';
 import {
   projectEnemyCamp,
   projectEnemyIdentityText,
@@ -52,8 +58,8 @@ import type {
   EnemyOccurrence
 } from '../../src/lib/domain/endgame.js';
 import { isElementType, normalizeElementType } from '../../src/lib/domain/elements.js';
-import { gameTextToPlain } from '../../src/lib/domain/game-text.js';
-import { SKILL_EFFECT_LABELS } from './skill-combat.js';
+import { gameTextToPlain, normalizeGameText } from '../../src/lib/domain/game-text.js';
+import { isKnownSkillEffect } from './skill-combat.js';
 import { isPlayerFacingSkillConfig } from './skills.js';
 import type { TextDiagnosticSummary } from './localization.js';
 import type { DescriptionDiagnosticSummary } from './levelled.js';
@@ -67,7 +73,7 @@ import {
   type AvatarSpecialSkillTreeAudit
 } from './avatar-special-skills.js';
 import { auditRoot, generatedRoot, staticGeneratedRoot } from './paths.js';
-import { numberOf, readTable } from './raw.js';
+import { hashOf, numberOf, readTable } from './raw.js';
 import { loadCharacterTeamRecommendations } from './team-recommendations.js';
 import { TEAM_RECOMMENDATIONS_ARTIFACT } from '../../src/lib/domain/team-recommendation.js';
 import {
@@ -582,6 +588,7 @@ const [
   rawAvatarSkills,
   rawAvatarSkillsLd,
   rawServantSkills,
+  rawGlobalBuffs,
   rawAvatarConfigs,
   rawAvatarConfigsLd,
   rawAvatarUltraSkills,
@@ -591,6 +598,7 @@ const [
   readTable<Record<string, any>>(rawRoot, 'AvatarSkillConfig'),
   readTable<Record<string, any>>(rawRoot, 'AvatarSkillConfigLD'),
   readTable<Record<string, any>>(rawRoot, 'AvatarServantSkillConfig'),
+  readTable(rawRoot, 'AvatarGlobalBuffConfig'),
   readTable<Record<string, any>>(rawRoot, 'AvatarConfig'),
   readTable(rawRoot, 'AvatarConfigLD'),
   readTable(rawRoot, 'AvatarUltraSkillConfig'),
@@ -678,14 +686,6 @@ const validateCharacterProfile = (
         throw new Error(`角色 ${character.id} 仍包含 HideInUI Memosprite Skill ${variant.id}`);
       const meta = variant.combatMeta;
       if (!meta) throw new Error(`角色 ${character.id} 技能 ${variant.id} 缺少战斗元数据`);
-      if (meta.effect?.known) {
-        const expectedLabel =
-          SKILL_EFFECT_LABELS[meta.effect.code as keyof typeof SKILL_EFFECT_LABELS];
-        if (!expectedLabel || meta.effect.label !== expectedLabel)
-          throw new Error(`角色 ${character.id} 技能 ${variant.id} 的 SkillEffect 映射异常`);
-      } else if (meta.effect && meta.effect.label !== meta.effect.code) {
-        throw new Error(`角色 ${character.id} 技能 ${variant.id} 的未知 SkillEffect 未保留原值`);
-      }
       if (meta.specialResource && !gameTextToPlain(meta.specialResource).trim())
         throw new Error(`角色 ${character.id} 技能 ${variant.id} 的特殊资源文本为空`);
       if (meta.specialResource && /#\d+(?:\[[^\]]+\])?%?/.test(meta.specialResource))
@@ -998,6 +998,37 @@ async function readLocaleProjection(locale: Locale) {
   };
 }
 
+const skillSources = [
+  ['AvatarSkillConfig', rawAvatarSkills],
+  ['AvatarSkillConfigLD', rawAvatarSkillsLd],
+  ['AvatarServantSkillConfig', rawServantSkills]
+] as const;
+const rawSkillLevels = new Map<
+  string,
+  { table: (typeof skillSources)[number][0]; rows: typeof rawAvatarSkills }
+>();
+for (const [table, rows] of skillSources) {
+  for (const row of rows) {
+    const key = `${table === 'AvatarServantSkillConfig' ? 'memosprite' : 'avatar'}:${row.SkillID}`;
+    const existing = rawSkillLevels.get(key);
+    if (!existing) rawSkillLevels.set(key, { table, rows: [row] });
+    else if (
+      !existing.rows.some((candidate) => Number(candidate.Level ?? 1) === Number(row.Level ?? 1))
+    )
+      existing.rows.push(row);
+  }
+}
+for (const { rows } of rawSkillLevels.values())
+  rows.sort((a, b) => Number(a.Level ?? 1) - Number(b.Level ?? 1));
+const labelTables = Object.fromEntries(
+  await Promise.all(
+    ['RelicBaseType', 'DamageType', 'AvatarPropertyConfig'].map(async (name) => [
+      name,
+      await readTable(rawRoot, name)
+    ])
+  )
+);
+
 const [zhProjection, enProjection, enSearchInputs] = await Promise.all([
   readLocaleProjection('zh-CN'),
   readLocaleProjection('en'),
@@ -1011,8 +1042,77 @@ for (const { locale, projection } of [
   { locale: 'zh-CN' as const, projection: zhProjection },
   { locale: 'en' as const, projection: enProjection }
 ]) {
-  const visibleById = displayableSkillIds.get(locale)!;
   const resolver = skillDescriptionResolvers.find((entry) => entry.locale === locale)!.resolver;
+  const labels = JSON.parse(
+    await readFile(
+      path.join(generatedRoot, 'views', locale, 'catalogs', 'game-labels.json'),
+      'utf8'
+    )
+  );
+  assertGameLabels(labels, locale);
+  if (!isDeepStrictEqual(labels, projectGameLabels(labelTables, resolver)))
+    throw new Error(`[${locale}] game labels differ from the pinned locale TextMap`);
+  for (const character of (projection.details as { characters: Character[] }).characters) {
+    for (const profile of Object.values(character.profiles)) {
+      if (!profile) continue;
+      for (const card of profile.skillCards) {
+        const officialTypes = new Map<string, string>();
+        for (const variant of card.variants) {
+          const [parentId, buffIndex] = variant.id.split(':global-buff:');
+          const buff = buffIndex
+            ? rawGlobalBuffs.filter(
+                (row) => String(row.AvatarID) === character.id && String(row.SkillID) === parentId
+              )[Number(buffIndex) - 1]
+            : undefined;
+          const raw = rawSkillLevels.get(`${buffIndex ? 'avatar' : variant.source}:${parentId}`);
+          if (!raw || (buffIndex && !buff))
+            throw new Error(`[${locale}] Skill ${variant.id} has no raw source`);
+          const first = raw.rows[0];
+          const typeSource = textSource(first.SkillTypeDesc);
+          if (!buff && typeSource) {
+            const type = resolver.resolve(typeSource, { gender: character.gender });
+            if (type.status === 'available')
+              officialTypes.set(JSON.stringify(typeSource.ref), normalizeGameText(type.value));
+          }
+          const fallbackBuffCode =
+            hashOf(buff?.SkillTag) === '12601813654230214900'
+              ? 'Support'
+              : String(first.SkillEffect ?? '');
+          for (const row of buff ? [buff] : raw.rows) {
+            const level = Number(row.Level ?? 1);
+            const code = String(row.SkillEffect ?? (buff ? fallbackBuffCode : '')).trim();
+            const label = projectCharacterSkillTag(
+              variant,
+              {
+                level,
+                effectCode: code,
+                ...readCharacterSkillTag(
+                  row.SkillTag,
+                  buff ? 'AvatarGlobalBuffConfig' : raw.table,
+                  variant.id,
+                  level
+                )
+              },
+              resolver,
+              { gender: character.gender }
+            );
+            const expected = code
+              ? { code, label: label ?? code, known: isKnownSkillEffect(code) }
+              : undefined;
+            if (!isDeepStrictEqual(variant.combatMeta.effect, expected))
+              throw new Error(
+                `[${locale}] Skill ${variant.id}:${level} effect differs from the pinned locale TextMap or SkillEffect`
+              );
+          }
+        }
+        if (officialTypes.size === 1 && card.displayLabel !== officialTypes.values().next().value)
+          throw new Error(
+            `[${locale}] Character ${character.id} ${card.category} differs from SkillTypeDesc`
+          );
+      }
+    }
+  }
+  const visibleById = displayableSkillIds.get(locale)!;
   const policy = getLocaleProjectionPolicy(locale);
   const published = (projection.details as { enemies: Enemy[] }).enemies;
   const namesByMonster = new Map<string, string>();

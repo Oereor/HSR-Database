@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import StatList from './StatList.svelte';
   import StatRow from './StatRow.svelte';
   import { formatBaseStat, getBaseStatsAtLevel, getPromotionAtLevel } from '$lib/domain/stats';
@@ -6,6 +7,8 @@
   import { getCharacterDetailIconUrl } from '$lib/data/visual-assets';
   import { m } from '$lib/paraglide/messages.js';
   import LevelSlider from '$lib/components/shared/LevelSlider.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let progression: BaseStatProgression;
   export let controlId: string;
@@ -49,21 +52,21 @@
     <StatList {hasIcons}>
       <StatRow
         data-base-stat="hp"
-        label={m.common_hp()}
+        label={$gameLabels?.properties.MaxHP ?? m.common_hp()}
         value={formatBaseStat(stats.hp)}
         iconUrl={hpIconUrl}
         tone="scaling"
       />
       <StatRow
         data-base-stat="attack"
-        label={m.common_attack()}
+        label={$gameLabels?.properties.Attack ?? m.common_attack()}
         value={formatBaseStat(stats.attack)}
         iconUrl={attackIconUrl}
         tone="scaling"
       />
       <StatRow
         data-base-stat="defence"
-        label={m.common_defence()}
+        label={$gameLabels?.properties.Defence ?? m.common_defence()}
         value={formatBaseStat(stats.defence)}
         iconUrl={defenceIconUrl}
         tone="scaling"
@@ -76,7 +79,7 @@
         />{/if}
       {#if energy}<StatRow
           data-base-stat="energy"
-          label={m.common_energy_max()}
+          label={$gameLabels?.properties.MaxSP ?? m.common_energy_max()}
           value={energy.kind === 'special'
             ? (specialEnergyValue ?? m.common_special_energy())
             : formatBaseStat(energy.max)}

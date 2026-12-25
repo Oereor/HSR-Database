@@ -5,7 +5,11 @@ import {
   type CharacterDomainBuild
 } from '../../scripts/data/domain/character';
 import { buildSeriesSkills } from '../../scripts/data/domain/character-extensions';
-import { createTextResolver, loadTextMap } from '../../scripts/data/localization';
+import {
+  createTextResolver,
+  loadTextMap,
+  type TextResolver
+} from '../../scripts/data/localization';
 import { projectCharacterView } from '../../scripts/data/projection/character';
 import { getLocaleProjectionPolicy } from '../../scripts/data/projection/policy';
 import { resolveDataRoot } from '../../scripts/data/paths';
@@ -13,11 +17,12 @@ import {
   resolvePlayerExEidolonState,
   resolvePlayerSkillLevel
 } from '../../src/lib/player/character';
-import * as m from '../../src/lib/paraglide/messages.js';
+import { normalizeGameText } from '../../src/lib/domain/game-text';
 import type { Character } from '../../src/lib/domain/types';
 
 let build: CharacterDomainBuild;
 const views = new Map<'zh-CN' | 'en', Character[]>();
+const resolvers = new Map<'zh-CN' | 'en', TextResolver>();
 beforeAll(async () => {
   const root = resolveDataRoot();
   build = buildCharacterDomain({ tables: await loadCharacterDomainTables(root) });
@@ -27,14 +32,14 @@ beforeAll(async () => {
       { locale, textMapCode: code },
       await loadTextMap(root, code)
     );
+    resolvers.set(locale, resolver);
     const policy = getLocaleProjectionPolicy(locale);
     const context = {
       locale,
       resolver,
       extraEffectsById: new Map(build.extraEffects.map((effect) => [effect.id, effect])),
       charactersById: new Map(build.characters.map((character) => [character.id, character])),
-      skillCategoryLabels: policy.skillCategoryLabels,
-      skillEffectLabels: policy.skillEffectLabels
+      skillCategoryLabels: policy.skillCategoryLabels
     };
     views.set(
       locale,
@@ -59,7 +64,13 @@ it('preserves all real series relations and external conditions without training
     )) {
       const profile = character.profiles.base;
       const card = profile.skillCards.find((card) => card.category === 'innate-trace')!;
-      expect(card.displayLabel).toBe(m.skill_category_innate_trace({}, { locale }));
+      const source = build.characters
+        .find(({ id }) => id === character.id)!
+        .profiles.base.skills.find(({ id }) => id === card.variants[0].id)!.typeSource!;
+      const official = resolvers.get(locale)!.resolve(source);
+      expect(official.status).toBe('available');
+      if (official.status === 'available')
+        expect(card.displayLabel).toBe(normalizeGameText(official.value));
       expect(card.progressions).toEqual([]);
       expect(card.variants[0].progressionId).toBeNull();
       expect(
@@ -90,7 +101,13 @@ it('preserves all real series relations and external conditions without training
       .variants.find((variant) => variant.source === 'avatar-global-buff');
     expect(globalBuff?.combatMeta.effect?.code).toBe('Support');
     const authority = aha.skillCards.find((card) => card.category === 'aeonic-authority')!;
-    expect(authority.displayLabel).toBe(m.skill_category_aeonic_authority({}, { locale }));
+    const authorityType = build.characters
+      .find(({ id }) => id === '1511')!
+      .profiles.base.skills.find(({ id }) => id === '151131')!.typeSource!;
+    const official = resolvers.get(locale)!.resolve(authorityType);
+    expect(official.status).toBe('available');
+    if (official.status === 'available')
+      expect(authority.displayLabel).toBe(normalizeGameText(official.value));
     expect(authority.variants.map((variant) => variant.id)).toEqual(['151131']);
     expect(authority.order).toBeGreaterThan(
       aha.skillCards.find((card) => card.category === 'talent')!.order

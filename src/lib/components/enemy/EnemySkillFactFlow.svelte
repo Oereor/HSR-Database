@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { GameLabels } from '$lib/domain/game-labels';
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import GameText from '$lib/components/shared/GameText.svelte';
   import type { DecimalString } from '$lib/domain/endgame';
   import { formatExactDecimal } from '$lib/domain/decimal';
@@ -27,6 +29,8 @@
   } from '$lib/domain/types';
   import type { ElementType } from '$lib/domain/elements';
   import * as m from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
 
   export let detail: EnemySkillDetail | undefined;
 
@@ -142,10 +146,23 @@
     return left ? m.enemy_skill_bounce_qualifier_pair({ left, right }) : right;
   }
 
+  const officialProperties = {
+    attack: 'Attack',
+    defence: 'Defence',
+    speed: 'Speed',
+    'critical-rate': 'CriticalChance',
+    'critical-damage': 'CriticalDamage',
+    'effect-resistance': 'StatusResistance'
+  } as const satisfies Partial<
+    Record<EnemyStatusProperty['property'], keyof GameLabels['properties']>
+  >;
+  type Labels = GameLabels | undefined;
+
   function resourcePresentation(
     fact: EnemySkillResourceFact,
     display: EnemyResourceReading = { fact, target: fact.target },
-    showTarget = true
+    showTarget = true,
+    labels?: GameLabels
   ) {
     let qualifier: string | undefined =
       showTarget && fact.kind !== 'skill-points' ? targetLabels[display.target]() : undefined;
@@ -217,7 +234,9 @@
         label = m.enemy_skill_dot_trigger();
         value = formatEnemySkillPercent(fact.ratio);
         qualifier = fact.element
-          ? m.enemy_skill_dot_element_target({ element: elementLabels[fact.element]() })
+          ? m.enemy_skill_dot_element_target({
+              element: labels?.elements[fact.element] ?? elementLabels[fact.element]()
+            })
           : m.enemy_skill_dot_target();
         break;
       case 'shared-damage':
@@ -240,7 +259,9 @@
       value = [
         ...new Set([
           value,
-          ...display.alternatives.map((other) => resourcePresentation(other).value)
+          ...display.alternatives.map(
+            (other) => resourcePresentation(other, undefined, true, labels).value
+          )
         ])
       ].join(' / ');
     }
@@ -363,7 +384,11 @@
     };
   }
 
-  function statusPresentation(effect: EnemyStatusEffect, showConditionName: boolean) {
+  function statusPresentation(
+    effect: EnemyStatusEffect,
+    showConditionName: boolean,
+    labels: Labels
+  ) {
     const name =
       effect.name ??
       (effect.kind === 'mind-control'
@@ -402,9 +427,17 @@
       : target;
     const readings = (effect.properties ?? []).map((property) => {
       const { element, unit, value } = property;
+      const propertyCode = (
+        officialProperties as Partial<
+          Record<EnemyStatusProperty['property'], keyof GameLabels['properties']>
+        >
+      )[property.property];
       const noun = element
-        ? m.enemy_status_element_resistance({ element: elementLabels[element]() })
-        : propertyLabels[property.property]();
+        ? m.enemy_status_element_resistance({
+            element: labels?.elements[element] ?? elementLabels[element]()
+          })
+        : ((propertyCode && labels?.properties[propertyCode]) ??
+          propertyLabels[property.property]());
       const lower = value.startsWith('-');
       let label = lower
         ? m.enemy_status_property_decrease({ property: noun })
@@ -437,7 +470,7 @@
             previous?.target === entry.target && previous.timing === entry.timing
               ? { ...entry, timing: undefined }
               : entry;
-          const reading = resourcePresentation(entry.fact, display, showTarget);
+          const reading = resourcePresentation(entry.fact, display, showTarget, labels);
           return { ...reading, kind: entry.fact.kind, resource: entry.fact };
         }),
         ...(effect.baseChance === undefined
@@ -473,7 +506,10 @@
     };
   }
 
-  function view(group: Exclude<EnemySkillFactGroup, { kind: 'status-effect' }>): FactView {
+  function view(
+    group: Exclude<EnemySkillFactGroup, { kind: 'status-effect' }>,
+    labels: Labels
+  ): FactView {
     switch (group.kind) {
       case 'damage':
         return {
@@ -644,11 +680,16 @@
         };
       }
       case 'resource': {
-        const { label, ...reading } = resourcePresentation(group.fact, {
-          fact: group.fact,
-          target: group.fact.target,
-          alternatives: group.alternatives
-        });
+        const { label, ...reading } = resourcePresentation(
+          group.fact,
+          {
+            fact: group.fact,
+            target: group.fact.target,
+            alternatives: group.alternatives
+          },
+          true,
+          labels
+        );
         return { label, readings: [reading] };
       }
     }
@@ -664,7 +705,7 @@
       {#each groups as group}
         {#if group.kind === 'status-effect'}
           {@const { effect, showConditionName } = group}
-          {@const status = statusPresentation(effect, showConditionName)}
+          {@const status = statusPresentation(effect, showConditionName, $gameLabels)}
           <li
             class="skill-facts__group skill-facts__status"
             data-enemy-fact="status-effect"
@@ -701,7 +742,7 @@
             {/each}
           </li>
         {:else}
-          {@const presentation = view(group)}
+          {@const presentation = view(group, $gameLabels)}
           <li
             class="skill-facts__group"
             data-enemy-fact={group.kind}

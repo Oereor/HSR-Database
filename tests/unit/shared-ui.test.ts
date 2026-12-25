@@ -114,9 +114,7 @@ describe('Character special energy messages', () => {
   it.each([
     ['1308', m.character_energy_acheron],
     ['1220', m.character_energy_feixiao],
-    ['1408', m.character_energy_phainon],
     ['1415', m.character_energy_cyrene],
-    ['1506', m.character_energy_silver_wolf_999],
     ['1511', m.character_energy_aha]
   ] as const)('uses the message for %s with the supplied cap', (id, message) => {
     for (const locale of ['zh-CN', 'en'] as const)
@@ -132,6 +130,27 @@ describe('Character special energy messages', () => {
       expect(characterSpecialEnergyValue('1407', { kind: 'special', max: null }, locale)).toBe(
         m.character_energy_castorice({}, { locale })
       );
+    }
+  );
+
+  it.each([
+    ['1408', m.character_energy_phainon, m.character_energy_phainon_resource_fallback],
+    [
+      '1506',
+      m.character_energy_silver_wolf_999,
+      m.character_energy_silver_wolf_999_resource_fallback
+    ]
+  ] as const)(
+    'formats a projected resource name or the audited fallback for %s',
+    (id, message, fallback) => {
+      for (const locale of ['zh-CN', 'en'] as const) {
+        const energy = { kind: 'special', max: 23 } as const;
+        for (const resourceName of ['Synthetic resource', undefined]) {
+          expect(characterSpecialEnergyValue(id, { ...energy, resourceName }, locale)).toBe(
+            message({ max: 23, resource: resourceName ?? fallback({}, { locale }) }, { locale })
+          );
+        }
+      }
     }
   );
 

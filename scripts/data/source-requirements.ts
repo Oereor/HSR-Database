@@ -14,6 +14,7 @@ export const DATA_GENERATION_TABLE_NAMES = [
   'AvatarEnhancedHintConfig',
   'AvatarEnhancedSeason',
   'AvatarUltraSkillConfig',
+  'AvatarStatusConfig',
   'MultiplePathAvatarConfig',
   'ItemConfigAvatar',
   'AvatarBaseType',

@@ -23,9 +23,6 @@ export function parseRelicEffectRequirement(value: unknown, setId: string): 2 | 
 }
 
 export function buildRelicDomain(source: RelicSource): RelicSetDomain[] {
-  const baseTypes = new Map(
-    rows(source.tables, 'RelicBaseType').map((row) => [String(row.Type), row])
-  );
   const sourceLabels = new Map<string, Raw[]>();
   for (const row of rows(source.tables, 'ItemComefrom')) {
     const id = String(row.ID);
@@ -46,7 +43,6 @@ export function buildRelicDomain(source: RelicSource): RelicSetDomain[] {
     const pieces = (piecesBySet.get(id) ?? []).map((piece) => ({
       id: parseRelicPieceId(piece.RelicName),
       slot: String(piece.Type ?? ''),
-      slotNameSource: textSource(baseTypes.get(String(piece.Type))?.BaseTypeText),
       nameSource: textSource(piece.RelicName),
       descriptionSource: textSource(piece.ItemBGDesc),
       loreSource: textSource(piece.BGStoryContent)

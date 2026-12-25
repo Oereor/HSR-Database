@@ -1,3 +1,4 @@
+import type { GameLabels } from '$lib/domain/game-labels';
 import type { EnhancementComparison } from '$lib/domain/enhancement-comparison';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -66,6 +67,8 @@ export const getEnemyDetailArtifact = (locale: SearchLocale, templateId: string)
   readJson<Enemy>(locale, 'details', 'enemies', `${templateId}.json`);
 export const getRelicCatalog = (locale: SearchLocale) =>
   readJson<RelicCatalogEntry[]>(locale, 'catalogs', 'relics.json');
+export const getGameLabels = (locale: SearchLocale) =>
+  readJson<GameLabels>(locale, 'catalogs', 'game-labels.json');
 export const getRelicProperties = (locale: SearchLocale) =>
   readJson<RelicProperty[]>(locale, 'catalogs', 'relic-properties.json');
 export const getDetail = (locale: SearchLocale, category: CategorySlug, id: string) =>

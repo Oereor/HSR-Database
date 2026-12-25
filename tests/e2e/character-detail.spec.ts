@@ -1,8 +1,9 @@
+import { readGameLabels } from '../helpers/game-labels';
 import { setSliderValue } from '../helpers/slider';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { staticTrailblazerText } from '../../src/lib/domain/trailblazer';
-import type { CatalogEntry } from '../../src/lib/domain/types';
+import type { CatalogEntry, Character } from '../../src/lib/domain/types';
 import { m } from '../../src/lib/paraglide/messages.js';
 
 test('角色目录与详情接入属性、命途图标和优化立绘', async ({ page }) => {
@@ -399,15 +400,20 @@ test('角色详情按路由语言显示固定和动态特殊能量，并区分�
     ['zh-CN', ''],
     ['en', '/en']
   ] as const) {
+    const silverWolf = JSON.parse(
+      readFileSync(`src/lib/generated/views/${locale}/details/characters/1506.json`, 'utf8')
+    ) as Character;
+    const resource = silverWolf.profiles.base.energy.resourceName;
+    expect(resource).toBeTruthy();
     for (const [id, label] of [
       ['1308', m.character_energy_acheron({ max: 9 }, { locale })],
       ['1407', m.character_energy_castorice({}, { locale })],
-      ['1506', m.character_energy_silver_wolf_999({ max: 60 }, { locale })],
+      ['1506', m.character_energy_silver_wolf_999({ max: 60, resource: resource! }, { locale })],
       ['1006', '110']
     ] as const) {
       await page.goto(`${prefix}/characters/${id}/`);
       await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
-      await expect(energy.locator('dt')).toHaveText(m.common_energy_max({}, { locale }));
+      await expect(energy.locator('dt')).toHaveText(readGameLabels(locale).properties.MaxSP);
       await expect(energy.locator('dd')).toHaveText(label);
       await expect(energy.locator('img')).toHaveCount(1);
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { cn } from '$lib/utils.js';
   import * as Card from '$lib/components/ui/card';
   import { Badge } from '$lib/components/ui/badge';
@@ -6,13 +7,14 @@
   import RelicIcon from '$lib/components/relic/RelicIcon.svelte';
   import { getRelicPieceIconUrl } from '$lib/data/visual-assets';
   import { getRarityColor } from '$lib/domain/rarity';
-  import { relicSlotLabel } from '$lib/i18n/product';
   import { localizedHref } from '$lib/i18n/routing';
   import { m } from '$lib/paraglide/messages.js';
   import type { PlayerRelicSlotView } from '$lib/player/equipment';
   import type { PlayerRelicPieceScoreV2 } from '$lib/player/relic-rating-v2-contract';
   import { formatRelicScore } from '$lib/player/relic-score-presentation';
   import PlayerAffixRow from './PlayerAffixRow.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let view: PlayerRelicSlotView;
   export let score: PlayerRelicPieceScoreV2 | undefined = undefined;
@@ -48,7 +50,9 @@
         />
       </div>
       <div class="grid min-w-0 gap-1">
-        <span class="text-muted-foreground text-xs">{relicSlotLabel(view.slot)}</span>
+        <span class="text-muted-foreground text-xs"
+          >{$gameLabels?.relicSlots[view.slot] ?? m.relic_piece_type_unavailable()}</span
+        >
         <Card.Title class="text-sm leading-snug font-semibold wrap-anywhere"
           >{view.relic
             ? (view.set?.name ?? unresolvedLabel)

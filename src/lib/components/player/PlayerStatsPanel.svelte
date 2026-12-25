@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import StatList from '$lib/components/shared/StatList.svelte';
   import StatRow from '$lib/components/shared/StatRow.svelte';
   import LevelSlider from '$lib/components/shared/LevelSlider.svelte';
@@ -12,6 +13,8 @@
     type ResolvedPlayerStat
   } from '$lib/player/character';
 
+  const gameLabels = useGameLabels();
+
   export let stats: PlayerStat[];
   export let properties: RelicProperty[];
   export let progression: BaseStatProgression;
@@ -20,7 +23,8 @@
   export let controlId: string;
 
   $: groupedStats = groupPlayerStats(stats, properties, {
-    elation_dmg: m.player_character_stat_elation()
+    elation_dmg:
+      $gameLabels?.properties.ElationDamageAddedRatio ?? m.player_character_stat_elation()
   });
   $: statColumns = [
     { id: 'primary', items: groupedStats.primary },

@@ -1,3 +1,4 @@
+import { assertGameLabels } from '../projection/game-labels.js';
 import { readSignatures, validateSignatures } from '../signatures.js';
 import {
   assertEnemyOccurrenceParity,
@@ -521,6 +522,10 @@ export async function validateBuildInputs(
           )
             throw new Error('Signature leaked into catalog');
           if (category === 'enemies') enemyCatalogs.set(locale, value as EnemyCatalogEntry[]);
+          return;
+        }
+        if (/^views\/(zh-CN|en)\/catalogs\/game-labels\.json$/.test(logicalPath)) {
+          assertGameLabels(value, logicalPath);
           return;
         }
         const propertyMatch = logicalPath.match(
