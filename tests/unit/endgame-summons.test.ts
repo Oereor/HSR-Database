@@ -8,7 +8,7 @@ import {
   selectSummonStats,
   type SummonTaskEvidence
 } from '../../scripts/data/endgame-summons.js';
-import { stagePlacements } from '../../scripts/data/endgame-occurrences.js';
+import { endgamePlacements, stagePlacements } from '../../scripts/data/endgame-occurrences.js';
 import { resolveEndgameHpBase } from '../../scripts/data/enemy-stats.js';
 import { canonicalDecimal } from '../../scripts/data/decimal.js';
 import * as raw from '../../scripts/data/raw.js';
@@ -535,7 +535,9 @@ describe('Pinned Endgame summon data', () => {
     expect(domain.audit.summons.diagnostics).toContainEqual(
       expect.objectContaining({ code: 'unverified-summon-self-reference', ownerId: 100402016 })
     );
-    expect(domain.audit.summary.modes.moc.occurrences).toBe(7409);
+    expect(domain.audit.summary.modes.moc.occurrences).toBe(
+      [...endgamePlacements(domain.datasets.moc)].length
+    );
   });
 
   it('requires concrete shared-group membership and preserves separately declared variants', () => {
@@ -688,18 +690,20 @@ describe('Pinned Endgame summon data', () => {
 
   it('reports mode coverage and stage-owned events without adding them to actor targets', () => {
     const { byMode, stageBattleEvents } = domain.audit.summons;
-    expect(byMode.aa).toMatchObject({
-      presets: 224,
-      declaredSummoners: 80,
-      candidates: 130,
-      variantPairs: 64
-    });
-    expect(byMode.as).toMatchObject({
-      presets: 210,
-      declaredSummoners: 190,
-      candidates: 565,
-      variantPairs: 224
-    });
+    for (const mode of ['aa', 'as'] as const) {
+      const occurrences = [...endgamePlacements(domain.datasets[mode])].map(({ enemy }) => enemy);
+      const candidates = occurrences.flatMap(({ monsterId, summonTargets }) =>
+        (summonTargets ?? []).map((target) => `${monsterId}:${target.monsterId}`)
+      );
+      expect(candidates.length).toBeGreaterThan(0);
+      expect(byMode[mode]).toMatchObject({
+        presets: occurrences.length,
+        declaredSummoners: occurrences.filter(({ mechanics }) => mechanics.summons.length > 0)
+          .length,
+        candidates: candidates.length,
+        variantPairs: new Set(candidates).size
+      });
+    }
     expect(byMode.pf.candidates).toBe(0);
     expect(stageBattleEvents).toContainEqual(
       expect.objectContaining({
@@ -717,6 +721,26 @@ describe('Pinned Endgame summon data', () => {
         code: 'summon-hp-unresolved-shared-membership'
       })
     );
+  });
+
+  it('retains 4.8 placements and keeps unverified shared summons unresolved', () => {
+    const moc = stageFor('moc', 1038, '5712', 30128123);
+    expect([...stagePlacements(moc)].length).toBeGreaterThan(0);
+
+    const pf = stageFor('pf', 2029, '20294', 30327043);
+    expect([...stagePlacements(pf)].find(({ enemy }) => enemy.monsterId === 5034014)).toMatchObject(
+      { waveId: 303270433, position: 2, enemy: { monsterTemplateId: 5034014 } }
+    );
+
+    const as = stageFor('as', 3024, '30244', 420614);
+    expect([...stagePlacements(as)].length).toBeGreaterThan(0);
+
+    const aa = stageFor('aa', 12, '1204:hard', 30512022);
+    const summoner = [...stagePlacements(aa)].find(({ enemy }) => enemy.monsterId === 503501202);
+    expect(summoner?.enemy.summonTargets?.map(({ monsterId, hp }) => [monsterId, hp])).toEqual([
+      [503202201, { status: 'unresolved', reason: 'unresolved-shared-membership' }],
+      [503203201, { status: 'unresolved', reason: 'unresolved-shared-membership' }]
+    ]);
   });
 
   it('binds the owner-created wolf event and leaves unresolved members in the audit', () => {

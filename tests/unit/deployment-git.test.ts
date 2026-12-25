@@ -10,7 +10,7 @@ import {
   runGit,
   type GitCommandRunner
 } from '../../scripts/deployment/git';
-import { readRaw } from '../../scripts/data/raw';
+import { readRaw, readTable } from '../../scripts/data/raw';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true }).trim();
@@ -92,6 +92,34 @@ describe('deployment checkout preparation', () => {
     await expect(assertCheckout(checkout, pin, requiredPaths)).rejects.toThrow(
       'working tree contains local changes'
     );
+  });
+
+  it('materializes optional files tracked by the pin and accepts older pins without them', async () => {
+    const { pin, cache, checkout } = await upstreamFixture();
+    const optionalPaths = ['excluded.json', 'not-in-this-version.json'];
+    await prepareCheckout(checkout, pin, requiredPaths, cache, runGit, optionalPaths);
+    expect(await readFile(path.join(checkout, 'excluded.json'), 'utf8')).toBe('{}');
+    await expect(
+      assertCheckout(checkout, pin, requiredPaths, runGit, optionalPaths)
+    ).resolves.toBeUndefined();
+    await rm(path.join(checkout, 'excluded.json'));
+    await expect(
+      assertCheckout(checkout, pin, requiredPaths, runGit, optionalPaths)
+    ).rejects.toThrow('required file is not materialized: excluded.json');
+  });
+
+  it('loads the complete baked table when present and rejects malformed baked data', async () => {
+    const root = await fixtureRoot();
+    const excelOutput = path.join(root, 'ExcelOutput');
+    const directory = path.join(excelOutput, 'BakedConfig/ExcelOutputGameCore');
+    await mkdir(directory, { recursive: true });
+    await writeFile(path.join(excelOutput, 'MonsterSkillConfig.json'), '[{"SkillID":1}]');
+    expect(await readTable(root, 'MonsterSkillConfig')).toEqual([{ SkillID: 1 }]);
+    const baked = path.join(directory, 'MonsterSkillConfig.bytes.json');
+    await writeFile(baked, '[{"SkillID":1},{"SkillID":2}]');
+    expect(await readTable(root, 'MonsterSkillConfig')).toEqual([{ SkillID: 1 }, { SkillID: 2 }]);
+    await writeFile(baked, '[');
+    await expect(readTable(root, 'MonsterSkillConfig')).rejects.toThrow();
   });
 
   it('detects and replaces a checkout with a missing nested file hidden from Git status', async () => {

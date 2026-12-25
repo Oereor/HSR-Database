@@ -54,6 +54,13 @@ export function buildRelicDomain(source: RelicSource): RelicSetDomain[] {
     const effects = (skillsBySet.get(id) ?? []).map((skill) => ({
       required: parseRelicEffectRequirement(skill.RequireNum, id),
       descriptionSource: parameterized(skill.SkillDesc, skill.AbilityParamList),
+      // A prerelease row can reserve an effect slot without shipping any gameplay data.
+      hasPlaceholderConfig:
+        skill.AbilityName === '' &&
+        Array.isArray(skill.PropertyList) &&
+        skill.PropertyList.length === 0 &&
+        Array.isArray(skill.AbilityParamList) &&
+        skill.AbilityParamList.length === 0,
       params: params(skill.AbilityParamList),
       propertyCodes: Array.isArray(skill.PropertyList) ? skill.PropertyList.map(String) : []
     }));

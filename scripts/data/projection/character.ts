@@ -150,11 +150,7 @@ function projectSkillVariant(
         textContext(domain, context)
       )
     : undefined;
-  const buffTag = variant.source === 'avatar-global-buff' ? gameTextToPlain(type ?? '').trim() : '';
   const effectLabels = context.skillEffectLabels ?? SKILL_EFFECT_LABELS;
-  const buffEffect = buffTag
-    ? (Object.entries(effectLabels).find(([, label]) => label === buffTag)?.[0] ?? buffTag)
-    : undefined;
   const combatMetaLevels = (variant.combatLevels ?? []).map((combat) => {
     const resourceSource = {
       entity: 'character',
@@ -195,7 +191,7 @@ function projectSkillVariant(
       level: combat.level,
       combatMeta: normalizeSkillCombatMeta(
         {
-          skillEffect: buffEffect ?? combat.effectCode,
+          skillEffect: combat.effectCode,
           specialResource: resource,
           bpNeed: combat.bpNeed,
           bpAdd: combat.bpAdd,
@@ -521,7 +517,7 @@ function projectProfile(
         kind: 'direct',
         ref: {
           kind: 'hash',
-          hash: '5057575626871868393' as import('../../../src/lib/domain/types.js').TextHash
+          hash: '17432769083266920987' as import('../../../src/lib/domain/types.js').TextHash
         }
       },
       { domain: 'character', entityId: domain.id, field: 'exEidolon.badge' },

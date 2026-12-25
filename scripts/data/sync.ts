@@ -235,7 +235,7 @@ export async function syncData(): Promise<DataManifest> {
   const root = assertDataRoot();
   const locale = getPublicLocale();
   const generatedLocales = getGeneratedLocales();
-  const sourceMetadata = readPreparedSourceMetadata(root);
+  const sourceMetadata = await readPreparedSourceMetadata(root);
   const homepageBaseline = await loadHomepageBaseline(sourceMetadata.sourceCommit);
   const commit = sourceMetadata.sourceCommit;
   const sourceVersion = sourceMetadata.sourceVersion;
@@ -247,8 +247,8 @@ export async function syncData(): Promise<DataManifest> {
 
   console.log(`读取上游数据：${root}`);
   console.log(`上游版本：${commit.slice(0, 12)} · ${sourceVersion}`);
-  if (!gameVersion.gameVersionFull)
-    console.warn('数据版本解析失败：TurnBasedGameData HEAD subject 不符合 OSPRODWin 版本格式。');
+  if (sourceMetadata.versionCommit)
+    console.log(`有效游戏版本：${gameVersion.gameVersionFull} · ${sourceMetadata.versionCommit}`);
 
   const localeRuntimes = await Promise.all(
     generatedLocales.map(async (config) => {
@@ -771,6 +771,7 @@ export async function syncData(): Promise<DataManifest> {
             cavern: siteMessages.relic_category_cavern,
             planar: siteMessages.relic_category_planar
           },
+          unavailableEffectDescription: siteMessages.relic_effect_description_unavailable,
           formatEffectSummary: (required, description) =>
             siteMessages.relic_effect_summary
               .replace('{required}', String(required))

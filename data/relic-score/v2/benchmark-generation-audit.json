@@ -1,7 +1,7 @@
 {
-  "artifactBytes": 23811855,
-  "artifactSha256": "a2dae2534a3a727be83b4a81f769d6a5d2824d70b6a0e1741aa54411298545a5",
-  "distributionCount": 2772,
+  "artifactBytes": 24292815,
+  "artifactSha256": "d1a1b86bd6ee10008d1c41850ff91f10bdea6c7894f0b04daaddcad912ea75ca",
+  "distributionCount": 2828,
   "distributions": [
     {
       "characterId": "1001",
@@ -49844,6 +49844,1126 @@
       }
     },
     {
+      "characterId": "1514",
+      "identityDigest": "e2340e4c1a8fc731e6b6cc387cc0f51f6e1526f3fd042a4a0dc8286bb3024e7d",
+      "mainStatKey": "HPDelta",
+      "maxAbsoluteCdfError": 0.002609229660809731,
+      "maxPercentilePointError": 0.2609229660809731,
+      "maxSampleRankError": 170.99847505082653,
+      "meanAbsoluteCdfError": 0.00032248655390344517,
+      "queryCount": 112829,
+      "slot": "HEAD",
+      "summary": {
+        "mean": 2.8717284782526225,
+        "p25": 1.6588888950485858,
+        "p50": 2.8244444288397355,
+        "p75": 3.8799999792592597,
+        "p90": 4.859999987901235,
+        "p95": 5.489999995556701,
+        "p99": 6.4692307571783
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "ffe5da9408c08080995ddb3b6ca13830835c165b068eca55c7ca1fd236641144",
+      "mainStatKey": "AttackDelta",
+      "maxAbsoluteCdfError": 0.0029144134707814184,
+      "maxPercentilePointError": 0.29144134707814184,
+      "maxSampleRankError": 190.99900122113104,
+      "meanAbsoluteCdfError": 0.0003670200411769544,
+      "queryCount": 107367,
+      "slot": "HAND",
+      "summary": {
+        "mean": 2.5515990781105558,
+        "p25": 1.3488888885185184,
+        "p50": 2.3199999987408555,
+        "p75": 3.671111095370371,
+        "p90": 4.679999982407408,
+        "p95": 5.333846144380563,
+        "p99": 6.375226475092238
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "8eb530a44ee16417776c64e6f9c915bb4ce3faa583458390c8ff12a1f0f17206",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0020147600738644744,
+      "maxPercentilePointError": 0.20147600738644744,
+      "maxSampleRankError": 132.0393162007822,
+      "meanAbsoluteCdfError": 0.0002507597007980787,
+      "queryCount": 119299,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.8226224907249895,
+        "p25": 1.6011111503538158,
+        "p50": 2.7781196622137383,
+        "p75": 3.844615382846981,
+        "p90": 4.829999994311844,
+        "p95": 5.479999974212964,
+        "p99": 6.453675212460652
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "5c56c7be78681a11aac2f06c7b5c4f587281f6af9e11e90061c5d03b0513ffc0",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.0002883302677603895,
+      "queryCount": 111013,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.1048128906313734,
+        "p25": 1.0500000059282155,
+        "p50": 1.9744444377543457,
+        "p75": 3.004444430704162,
+        "p90": 3.939999995376658,
+        "p95": 4.616282047708669,
+        "p99": 5.628739300189935
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "e8ef3589a116e4c19234343e0c6266549ef181e58e02807293010957ffef7538",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017002749905142833,
+      "maxPercentilePointError": 0.17002749905142833,
+      "maxSampleRankError": 111.42922177834407,
+      "meanAbsoluteCdfError": 0.0002561450031432494,
+      "queryCount": 115355,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.82027828288124,
+        "p25": 1.580833342696054,
+        "p50": 2.7777777674382715,
+        "p75": 3.8435042633499523,
+        "p90": 4.834145281614434,
+        "p95": 5.471111096411181,
+        "p99": 6.444444421799274
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "811aa8e70d5b190b44ebf8aae3ff7168d616824553a8f1ec6abfda3e4f40cfab",
+      "mainStatKey": "StatusProbabilityBase",
+      "maxAbsoluteCdfError": 0.0017656514874525575,
+      "maxPercentilePointError": 0.17656514874525575,
+      "maxSampleRankError": 115.71373588169081,
+      "meanAbsoluteCdfError": 0.00026196676331363304,
+      "queryCount": 119221,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.8513747977528707,
+        "p25": 1.6055555802329233,
+        "p50": 2.8044444469621665,
+        "p75": 3.859999989807099,
+        "p90": 4.839999980771605,
+        "p95": 5.469423075969721,
+        "p99": 6.428850410652897
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "4e98ca9f14d06007ceb32ce7c74628c0bed0bcb918098db9e264372a68f363fd",
+      "mainStatKey": "HealRatioBase",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "501312ab3b8b34e5396a467abed83b267f17fc97ac2c1435f91a29dfec51387b",
+      "mainStatKey": "CriticalChanceBase",
+      "maxAbsoluteCdfError": 0.0021514790115423343,
+      "maxPercentilePointError": 0.21514790115423343,
+      "maxSampleRankError": 140.99932850043842,
+      "meanAbsoluteCdfError": 0.0002830168520286693,
+      "queryCount": 116205,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.294501686358926,
+        "p25": 1.2088889014291906,
+        "p50": 2.1700000171673626,
+        "p75": 3.1599999979861115,
+        "p90": 4.145555563939765,
+        "p95": 4.769401707133763,
+        "p99": 5.744444431424328
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "4e45fbc609ea7ebb61514f376462a46c8c8232304cb2c5c82a46d819e762abed",
+      "mainStatKey": "CriticalDamageBase",
+      "maxAbsoluteCdfError": 0.0021514790115423343,
+      "maxPercentilePointError": 0.21514790115423343,
+      "maxSampleRankError": 140.99932850043842,
+      "meanAbsoluteCdfError": 0.0002830168520286693,
+      "queryCount": 116205,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.294501686358926,
+        "p25": 1.2088889014291906,
+        "p50": 2.1700000171673626,
+        "p75": 3.1599999979861115,
+        "p90": 4.145555563939765,
+        "p95": 4.769401707133763,
+        "p99": 5.744444431424328
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "1c0484f22b3673807bc3400e7e57fd2d1487bc06607d0f1b5e7bf67745825808",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0020147600738644744,
+      "maxPercentilePointError": 0.20147600738644744,
+      "maxSampleRankError": 132.0393162007822,
+      "meanAbsoluteCdfError": 0.0002507597007980787,
+      "queryCount": 119299,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.8226224907249895,
+        "p25": 1.6011111503538158,
+        "p50": 2.7781196622137383,
+        "p75": 3.844615382846981,
+        "p90": 4.829999994311844,
+        "p95": 5.479999974212964,
+        "p99": 6.453675212460652
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "f6c3541eba2c0b789bb814954cc73fcfc1cf42c268ebc79dcd5c69351fe3ddb8",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.0002883302677603895,
+      "queryCount": 111013,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.1048128906313734,
+        "p25": 1.0500000059282155,
+        "p50": 1.9744444377543457,
+        "p75": 3.004444430704162,
+        "p90": 3.939999995376658,
+        "p95": 4.616282047708669,
+        "p99": 5.628739300189935
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "8f93fff4cf24d90b76c66b37b78c70eaaacc56cd8aac102eb2e7b94e0aea68a2",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017002749905142833,
+      "maxPercentilePointError": 0.17002749905142833,
+      "maxSampleRankError": 111.42922177834407,
+      "meanAbsoluteCdfError": 0.0002561450031432494,
+      "queryCount": 115355,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.82027828288124,
+        "p25": 1.580833342696054,
+        "p50": 2.7777777674382715,
+        "p75": 3.8435042633499523,
+        "p90": 4.834145281614434,
+        "p95": 5.471111096411181,
+        "p99": 6.444444421799274
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "6917bbec67ce73597b8c89ca8f606f85968fe2fdc30fa23dc1838b5cce8e916e",
+      "mainStatKey": "SpeedDelta",
+      "maxAbsoluteCdfError": 0.002288800231838861,
+      "maxPercentilePointError": 0.22888002318388612,
+      "maxSampleRankError": 149.9988119937916,
+      "meanAbsoluteCdfError": 0.0003150278492564709,
+      "queryCount": 114451,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.410220081787494,
+        "p25": 1.279999995691587,
+        "p50": 2.2511111121182,
+        "p75": 3.2911111119330236,
+        "p90": 4.380000004184966,
+        "p95": 4.889999980246913,
+        "p99": 5.924444424098765
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "4f6504b3f1323ba3b70cbd755282b4c852ea8d8893c780037c1d08271f47c4d6",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0020147600738644744,
+      "maxPercentilePointError": 0.20147600738644744,
+      "maxSampleRankError": 132.0393162007822,
+      "meanAbsoluteCdfError": 0.0002507597007980787,
+      "queryCount": 119299,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.8226224907249895,
+        "p25": 1.6011111503538158,
+        "p50": 2.7781196622137383,
+        "p75": 3.844615382846981,
+        "p90": 4.829999994311844,
+        "p95": 5.479999974212964,
+        "p99": 6.453675212460652
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "1c83a74c19a13665137e23735ecf8a3ed402d11a8a925bb5e00c27ffb6a2c67e",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.0002883302677603895,
+      "queryCount": 111013,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.1048128906313734,
+        "p25": 1.0500000059282155,
+        "p50": 1.9744444377543457,
+        "p75": 3.004444430704162,
+        "p90": 3.939999995376658,
+        "p95": 4.616282047708669,
+        "p99": 5.628739300189935
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "776418f5020714f890be27b07897efebe011c6ec4e0d22c1cfd5a9992a0eb764",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017002749905142833,
+      "maxPercentilePointError": 0.17002749905142833,
+      "maxSampleRankError": 111.42922177834407,
+      "meanAbsoluteCdfError": 0.0002561450031432494,
+      "queryCount": 115355,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.82027828288124,
+        "p25": 1.580833342696054,
+        "p50": 2.7777777674382715,
+        "p75": 3.8435042633499523,
+        "p90": 4.834145281614434,
+        "p95": 5.471111096411181,
+        "p99": 6.444444421799274
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "68b6da344a6539e9616ab090e62ff585227a1b7b0b6b5970347a377d279a979a",
+      "mainStatKey": "PhysicalAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "66134d61977d6edc825542c810cf9c62c1ae1c0499c868ffdcbb0d6ab935543d",
+      "mainStatKey": "FireAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "4c99c36e5907e79c051029d57373188138fe1ce99e011ee786660d14ed203822",
+      "mainStatKey": "IceAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "ea1a7ffea178ccfbd83919462b005b6043ed421214e688960755b07ebfd04a5c",
+      "mainStatKey": "WindAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "01cf0dfee54be10230c8a257638aa0cc0bd65618efd8c4940f45209546c9304a",
+      "mainStatKey": "ThunderAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "d913d06277e7687b23cc668209c778ea948ed57155607f004c433a252e84ae70",
+      "mainStatKey": "QuantumAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "67875549050d31c35a66c6718220fbde0aba0294388c63d8243221626c4b7319",
+      "mainStatKey": "ImaginaryAddedRatio",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "7fdeff0296085985db084fc0ce798cff62bf7c4a24937863488010c8a678b30e",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0020147600738644744,
+      "maxPercentilePointError": 0.20147600738644744,
+      "maxSampleRankError": 132.0393162007822,
+      "meanAbsoluteCdfError": 0.0002507597007980787,
+      "queryCount": 119299,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.8226224907249895,
+        "p25": 1.6011111503538158,
+        "p50": 2.7781196622137383,
+        "p75": 3.844615382846981,
+        "p90": 4.829999994311844,
+        "p95": 5.479999974212964,
+        "p99": 6.453675212460652
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "67b3055c857a8d8ae13887d6e21318cc466064bd443d9ae721979f7005c71fc3",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.0002883302677603895,
+      "queryCount": 111013,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.1048128906313734,
+        "p25": 1.0500000059282155,
+        "p50": 1.9744444377543457,
+        "p75": 3.004444430704162,
+        "p90": 3.939999995376658,
+        "p95": 4.616282047708669,
+        "p99": 5.628739300189935
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "c42c558f70f427069229387b72fd9a221536843576e1590fb7025c89a20cff0d",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017002749905142833,
+      "maxPercentilePointError": 0.17002749905142833,
+      "maxSampleRankError": 111.42922177834407,
+      "meanAbsoluteCdfError": 0.0002561450031432494,
+      "queryCount": 115355,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.82027828288124,
+        "p25": 1.580833342696054,
+        "p50": 2.7777777674382715,
+        "p75": 3.8435042633499523,
+        "p90": 4.834145281614434,
+        "p95": 5.471111096411181,
+        "p99": 6.444444421799274
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "6ce74a22d90d06dce046d8c6ea50f834b89caab871363eab3206a299b8cd152d",
+      "mainStatKey": "BreakDamageAddedRatioBase",
+      "maxAbsoluteCdfError": 0.0017822440959901487,
+      "maxPercentilePointError": 0.17822440959901487,
+      "maxSampleRankError": 116.80114907481038,
+      "meanAbsoluteCdfError": 0.0002454974116155641,
+      "queryCount": 113133,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.785465679463103,
+        "p25": 1.5399999995833336,
+        "p50": 2.7344444468850058,
+        "p75": 3.8144444392978394,
+        "p90": 4.799999989197532,
+        "p95": 5.442735033630106,
+        "p99": 6.41367519673077
+      }
+    },
+    {
+      "characterId": "1514",
+      "identityDigest": "4e4dc52070a90df08483c5f3f177bfa4b22333f38484d3033b1fdb4326cff719",
+      "mainStatKey": "SPRatioBase",
+      "maxAbsoluteCdfError": 0.0018066212325927866,
+      "maxPercentilePointError": 0.18066212325927866,
+      "maxSampleRankError": 118.39872909920086,
+      "meanAbsoluteCdfError": 0.0002656507985738542,
+      "queryCount": 117619,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.6153883510701057,
+        "p25": 1.3944444504189561,
+        "p50": 2.4299999974845683,
+        "p75": 3.6611111154375386,
+        "p90": 4.669999974614198,
+        "p95": 5.275555539380146,
+        "p99": 6.299999997936678
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "3efaba4af8de00dae2657968f6176ba3c97a55f1a4f345d50d45f44834c0b19f",
+      "mainStatKey": "HPDelta",
+      "maxAbsoluteCdfError": 0.0021667291485854556,
+      "maxPercentilePointError": 0.21667291485854556,
+      "maxSampleRankError": 141.99876148169642,
+      "meanAbsoluteCdfError": 0.0003077994706010517,
+      "queryCount": 117159,
+      "slot": "HEAD",
+      "summary": {
+        "mean": 2.819981499778226,
+        "p25": 1.6499999980015434,
+        "p50": 2.761111136361468,
+        "p75": 3.800213684218025,
+        "p90": 4.769999997389118,
+        "p95": 5.369230759036439,
+        "p99": 6.324444439719136
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "39a3a6e264c09e2c571a152130aff32cd854ecd4b6012df216153c2d0d8608bf",
+      "mainStatKey": "AttackDelta",
+      "maxAbsoluteCdfError": 0.002487165527973456,
+      "maxPercentilePointError": 0.2487165527973456,
+      "maxSampleRankError": 162.99888004126842,
+      "meanAbsoluteCdfError": 0.00033494851045511004,
+      "queryCount": 112255,
+      "slot": "HAND",
+      "summary": {
+        "mean": 2.4998520996361635,
+        "p25": 1.3255555525068596,
+        "p50": 2.284444439743942,
+        "p75": 3.5699999820370376,
+        "p90": 4.57799144524454,
+        "p95": 5.169999997569445,
+        "p99": 6.21367520651472
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "46599b8fe1b09b777489ee7a84d9abca38d86cf05ae3154a930e7ea67200266f",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0018818511636423674,
+      "maxPercentilePointError": 0.18818511636423674,
+      "maxSampleRankError": 123.32899786046619,
+      "meanAbsoluteCdfError": 0.00022650943155481685,
+      "queryCount": 122343,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.770875512250596,
+        "p25": 1.5944444630161279,
+        "p50": 2.712991452195271,
+        "p75": 3.7651068352483,
+        "p90": 4.739999988827162,
+        "p95": 5.3549786221365565,
+        "p99": 6.310000000884209
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "bf1592105ecdd938a95a876a3fd5038b49e38487d1992517e9fc8eaeec9d315b",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.00027630147221235267,
+      "queryCount": 114651,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.053065912156967,
+        "p25": 1.0400000116866777,
+        "p50": 1.9099999869821687,
+        "p75": 2.914444426500344,
+        "p90": 3.8299999918992933,
+        "p95": 4.46384614106066,
+        "p99": 5.454444434999945
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "08f14960640a4458d6d54b96253dcfce68b66af9637b22722f592c17d91168ec",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017264222124900863,
+      "maxPercentilePointError": 0.17264222124900863,
+      "maxSampleRankError": 113.1428061177503,
+      "meanAbsoluteCdfError": 0.0002274313949572135,
+      "queryCount": 119387,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.7685313044068467,
+        "p25": 1.5744444439814815,
+        "p50": 2.715555533348766,
+        "p75": 3.7699999740354944,
+        "p90": 4.742735053480363,
+        "p95": 5.354444432386549,
+        "p99": 6.295555541540873
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "fda792becad988b72820582d73d076b9e580e1fc357d753366c815483191a100",
+      "mainStatKey": "StatusProbabilityBase",
+      "maxAbsoluteCdfError": 0.0017949192103587919,
+      "maxPercentilePointError": 0.1794919210358792,
+      "maxSampleRankError": 117.63182537007378,
+      "meanAbsoluteCdfError": 0.0002497582357923244,
+      "queryCount": 122649,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.8004907037943285,
+        "p25": 1.5955555801866272,
+        "p50": 2.7397008346082625,
+        "p75": 3.7800000204241075,
+        "p90": 4.748888876913581,
+        "p95": 5.344786312889322,
+        "p99": 6.279730745199906
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "e717f7a1f2bed7889c1da74ab19274181746e06ea6ab417b1d376743a8e5e47f",
+      "mainStatKey": "HealRatioBase",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "f4c4d3141d7618435c54fa7375aef94af7006be9711e12624e4908677a38b0f1",
+      "mainStatKey": "CriticalChanceBase",
+      "maxAbsoluteCdfError": 0.0021514790115423343,
+      "maxPercentilePointError": 0.21514790115423343,
+      "maxSampleRankError": 140.99932850043842,
+      "meanAbsoluteCdfError": 0.0002830168520286693,
+      "queryCount": 116205,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.294501686358926,
+        "p25": 1.2088889014291906,
+        "p50": 2.1700000171673626,
+        "p75": 3.1599999979861115,
+        "p90": 4.145555563939765,
+        "p95": 4.769401707133763,
+        "p99": 5.744444431424328
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "db6e8d7058bb7d2f5176dad11f2fe4f55913607bf5df810eba4010c58dd1de48",
+      "mainStatKey": "CriticalDamageBase",
+      "maxAbsoluteCdfError": 0.0021514790115423343,
+      "maxPercentilePointError": 0.21514790115423343,
+      "maxSampleRankError": 140.99932850043842,
+      "meanAbsoluteCdfError": 0.00026074859641220374,
+      "queryCount": 116749,
+      "slot": "BODY",
+      "summary": {
+        "mean": 2.244594002305281,
+        "p25": 1.1955555569267273,
+        "p50": 2.1255555536208286,
+        "p75": 3.104444452521724,
+        "p90": 4.0546153813129155,
+        "p95": 4.634615370967408,
+        "p99": 5.584444424490742
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "d5f0bbf08b58a36f53df739776a5bebdd4ab9c34f35bd5909ea3d81ee0413aed",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0018818511636423674,
+      "maxPercentilePointError": 0.18818511636423674,
+      "maxSampleRankError": 123.32899786046619,
+      "meanAbsoluteCdfError": 0.00022650943155481685,
+      "queryCount": 122343,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.770875512250596,
+        "p25": 1.5944444630161279,
+        "p50": 2.712991452195271,
+        "p75": 3.7651068352483,
+        "p90": 4.739999988827162,
+        "p95": 5.3549786221365565,
+        "p99": 6.310000000884209
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "a743b6f09b072aa9f3153efd52fa28284d7689309256f252bb48c5ca7d146291",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.00027630147221235267,
+      "queryCount": 114651,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.053065912156967,
+        "p25": 1.0400000116866777,
+        "p50": 1.9099999869821687,
+        "p75": 2.914444426500344,
+        "p90": 3.8299999918992933,
+        "p95": 4.46384614106066,
+        "p99": 5.454444434999945
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "16e0ccf83accf5b908f1e8373ef5bad934b9f286851a3df973d832363c7b031c",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017264222124900863,
+      "maxPercentilePointError": 0.17264222124900863,
+      "maxSampleRankError": 113.1428061177503,
+      "meanAbsoluteCdfError": 0.0002274313949572135,
+      "queryCount": 119387,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.7685313044068467,
+        "p25": 1.5744444439814815,
+        "p50": 2.715555533348766,
+        "p75": 3.7699999740354944,
+        "p90": 4.742735053480363,
+        "p95": 5.354444432386549,
+        "p99": 6.295555541540873
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "4393fcabdb561bb2bffc0f169b106ee759c8be997619f5c7869d9b84f0e26fcc",
+      "mainStatKey": "SpeedDelta",
+      "maxAbsoluteCdfError": 0.0021056979591762004,
+      "maxPercentilePointError": 0.21056979591762004,
+      "maxSampleRankError": 137.99902145257147,
+      "meanAbsoluteCdfError": 0.00030027725679771856,
+      "queryCount": 117677,
+      "slot": "FOOT",
+      "summary": {
+        "mean": 2.3613947036377625,
+        "p25": 1.2655555610159495,
+        "p50": 2.2155555819673216,
+        "p75": 3.239999997908951,
+        "p90": 4.264444430047441,
+        "p95": 4.77999999504687,
+        "p99": 5.770722219069446
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "5be2ecc7e3c58d4d8d49486f8958c9a97a5a633cddd60706f130f539c5a71285",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0018818511636423674,
+      "maxPercentilePointError": 0.18818511636423674,
+      "maxSampleRankError": 123.32899786046619,
+      "meanAbsoluteCdfError": 0.00022650943155481685,
+      "queryCount": 122343,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.770875512250596,
+        "p25": 1.5944444630161279,
+        "p50": 2.712991452195271,
+        "p75": 3.7651068352483,
+        "p90": 4.739999988827162,
+        "p95": 5.3549786221365565,
+        "p99": 6.310000000884209
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "6744374863553533670d81ba500c7c391ef086784b1aacbc5b7cae68b88eca65",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.00027630147221235267,
+      "queryCount": 114651,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.053065912156967,
+        "p25": 1.0400000116866777,
+        "p50": 1.9099999869821687,
+        "p75": 2.914444426500344,
+        "p90": 3.8299999918992933,
+        "p95": 4.46384614106066,
+        "p99": 5.454444434999945
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "51ae1e4ac9495de5528d6974f3bad1af0eef249ca0c0aefb18c36d4769f8ad26",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017264222124900863,
+      "maxPercentilePointError": 0.17264222124900863,
+      "maxSampleRankError": 113.1428061177503,
+      "meanAbsoluteCdfError": 0.0002274313949572135,
+      "queryCount": 119387,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.7685313044068467,
+        "p25": 1.5744444439814815,
+        "p50": 2.715555533348766,
+        "p75": 3.7699999740354944,
+        "p90": 4.742735053480363,
+        "p95": 5.354444432386549,
+        "p99": 6.295555541540873
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "74878d17cae851c4494493cf770fbf323d2ace0f907201f32d7c29846cf1972d",
+      "mainStatKey": "PhysicalAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "73ea68385f74df80283c52ff870c79f3e44bf44c94f0549758af90e202ded521",
+      "mainStatKey": "FireAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "746a402b14708e33459e61d3b9dc76fc3c604c165d126797c7b07fdf7cd14118",
+      "mainStatKey": "IceAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "ebace01444cd99d41e94631ad6c87b3be7946c50303cc71685961fc552280afd",
+      "mainStatKey": "WindAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "c0a5d57bbaf8ec23841dc967f33e97bdf4d53ea226921028c7645829b18a744b",
+      "mainStatKey": "ThunderAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "dc3e1e61e2b572168347f2529d8aaa4d6ae04d464c882688cc72b35c3e9b1b9f",
+      "mainStatKey": "QuantumAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "2c8aa81184ac71397a20e4fcc470308eb14cffc239f704219e87897446373c91",
+      "mainStatKey": "ImaginaryAddedRatio",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "NECK",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "0983591034a516857988903ccde4b68ddcda44881db34e74316fb48a915026fd",
+      "mainStatKey": "HPAddedRatio",
+      "maxAbsoluteCdfError": 0.0018818511636423674,
+      "maxPercentilePointError": 0.18818511636423674,
+      "maxSampleRankError": 123.32899786046619,
+      "meanAbsoluteCdfError": 0.00022650943155481685,
+      "queryCount": 122343,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.770875512250596,
+        "p25": 1.5944444630161279,
+        "p50": 2.712991452195271,
+        "p75": 3.7651068352483,
+        "p90": 4.739999988827162,
+        "p95": 5.3549786221365565,
+        "p99": 6.310000000884209
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "bf4486c99eeb23951eda27bf64958934cc144b60ba8196834a5b158c6c8e52dc",
+      "mainStatKey": "AttackAddedRatio",
+      "maxAbsoluteCdfError": 0.002258296720805214,
+      "maxPercentilePointError": 0.2258296720805214,
+      "maxSampleRankError": 147.9997338946905,
+      "meanAbsoluteCdfError": 0.00027630147221235267,
+      "queryCount": 114651,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.053065912156967,
+        "p25": 1.0400000116866777,
+        "p50": 1.9099999869821687,
+        "p75": 2.914444426500344,
+        "p90": 3.8299999918992933,
+        "p95": 4.46384614106066,
+        "p99": 5.454444434999945
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "4b49a54b49a895c6efa4028a875aa3e17d42987b04120a6c7a6f93ff6dd2e0fc",
+      "mainStatKey": "DefenceAddedRatio",
+      "maxAbsoluteCdfError": 0.0017264222124900863,
+      "maxPercentilePointError": 0.17264222124900863,
+      "maxSampleRankError": 113.1428061177503,
+      "meanAbsoluteCdfError": 0.0002274313949572135,
+      "queryCount": 119387,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.7685313044068467,
+        "p25": 1.5744444439814815,
+        "p50": 2.715555533348766,
+        "p75": 3.7699999740354944,
+        "p90": 4.742735053480363,
+        "p95": 5.354444432386549,
+        "p99": 6.295555541540873
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "4c9e30d4f4abad13940cd0a42ee2f2a6a2d4214fc59f19f592655fe0846d2190",
+      "mainStatKey": "BreakDamageAddedRatioBase",
+      "maxAbsoluteCdfError": 0.0018022777113003707,
+      "maxPercentilePointError": 0.18022777113003707,
+      "maxSampleRankError": 118.1140720877811,
+      "meanAbsoluteCdfError": 0.00022987952180781817,
+      "queryCount": 117543,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.734581585504575,
+        "p25": 1.5300000082947576,
+        "p50": 2.671794867078937,
+        "p75": 3.74021369142139,
+        "p90": 4.711111134887991,
+        "p95": 5.31999996735654,
+        "p99": 6.2592307717044795
+      }
+    },
+    {
+      "characterId": "1515",
+      "identityDigest": "dad0807fd1e9326d04e30c143a3eadf878303b01224681d776a883c88ce2c839",
+      "mainStatKey": "SPRatioBase",
+      "maxAbsoluteCdfError": 0.0018833011709894487,
+      "maxPercentilePointError": 0.18833011709894487,
+      "maxSampleRankError": 123.42402554196451,
+      "meanAbsoluteCdfError": 0.0002497466457451565,
+      "queryCount": 120395,
+      "slot": "OBJECT",
+      "summary": {
+        "mean": 2.568825851326131,
+        "p25": 1.3799999988103,
+        "p50": 2.399999995901349,
+        "p75": 3.5700000106547285,
+        "p90": 4.570726501487247,
+        "p95": 5.141559831955644,
+        "p99": 6.144444440566418
+      }
+    },
+    {
       "characterId": "8001",
       "identityDigest": "bec9990c2a4099e6fa1d6548ca6eeb0283351438a668fba9d753f8b512918f08",
       "mainStatKey": "HPDelta",
@@ -55444,20 +56564,20 @@
       }
     }
   ],
-  "generationSeconds": 266.9328594,
+  "generationSeconds": 228.527194875,
   "generatorProvenance": {
-    "commit": "3077ed5ee0b5195ec885be858929de9402aba146",
+    "commit": "ce85eb5d89e0e0fe98bcea2d358315b0fcb665e3",
     "workingDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "overrideDigest": "c635bf83d8a1ebc95ede0322396ad53b2a860fb5978170b90e31e301d7574d8a",
+  "overrideDigest": "53e03af959de35219e1c11f5e3fb41ba5534431d83ca25a3e92edfce09c87c43",
   "representation": {
     "failCount": 0,
     "maxError": 0.003906217442194132,
-    "passCount": 2772
+    "passCount": 2828
   },
   "samplingDigest": "46e98a8e062478702f19b776b004734917393738c4bf47e4c27f7e5d80c5c027",
-  "semanticDigest": "371df79d79ad473c32b21e1cddf95ebfda8ffeaf6c054a48e4e96cc9b75ebe71",
-  "sourceCommit": "fe44559408d9f53700a5c236edfb64c3122d9449",
+  "semanticDigest": "8ae85e7e1ad937e0395d5f49f6506139e5a7309e3ad9a054cea05592fa751182",
+  "sourceCommit": "19bc581507c870c31024f8ff27acd31dac5c7c86",
   "status": "candidate-gated",
   "subProfileDigests": {
     "1001": "cedcca39ab63b5b3402d989735895f0dc1ad8b4dfa7c5d3952f60848f487fde4",
@@ -55549,6 +56669,8 @@
     "1511": "d02082b60f2b3983caf89689a92235863dd320d1416d4dff19ee7a3f6e2dc8ae",
     "1512": "191dedbbea7fc822c9e95f5d8503c1a46b177e6bd06ede1bbf9cb855ff328171",
     "1513": "bb4b1bfd1e28b10861405fc8d6b95558702371426ba8d148dc3f722061b109bd",
+    "1514": "0d3705551b88ffe8880386fac2658cc2d1f229f5b9ba3e3f00adcd9108ac73cb",
+    "1515": "d9d25e9b11ec9644135441ec29cae868d09b969ecdcafba5db75e524d7b47d7e",
     "8001": "95201012b42597cc2fa7d50c4ac256a62d45125af3055adc8b2c4e87510a83e2",
     "8002": "8d800b2b0752619a182d5d2d1996b97f2fb8e18373f66db95bb6ff2706509af2",
     "8003": "2f387aa8cd55aacbbb51e6e75683e11f346dddd5a2fcea3453471ebac438d56c",

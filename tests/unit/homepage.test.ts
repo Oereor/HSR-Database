@@ -55,7 +55,8 @@ describe('homepage version history and diff', () => {
         ok: true,
         json: async () => ({
           sha: pin.commit,
-          commit: { message: 'OSPRODWin4.6.0_D3\nbody' },
+          message: 'OSPRODWin4.6.0_D3\nbody',
+          tree: { sha: sha(10) },
           parents: [{ sha: sha(2) }]
         })
       })
@@ -74,6 +75,31 @@ describe('homepage version history and diff', () => {
       expect(fetcher.mock.calls[0][0]).toContain(`/commits/${pin.commit}`);
       expect(fetcher.mock.calls[1][0]).toContain(`/${pin.commit}/ExcelOutput/AvatarConfig.json`);
       await expect(source.commit(pin.commit)).rejects.toThrow(/403/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('requires both complete GitHub root trees for an unversioned commit', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      const id = url.split('/').at(-1);
+      if (url.includes('/git/trees/'))
+        return Response.json({ sha: id, tree: [], truncated: id === sha(11) });
+      return Response.json({
+        sha: id,
+        message: id === sha(4) ? 'Some repository housekeeping' : commits[1].subject,
+        parents: [{ sha: id === sha(4) ? sha(3) : sha(2) }],
+        tree: { sha: id === sha(4) ? sha(11) : sha(10) }
+      });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      await expect(githubHistoryReader(pin).commit(sha(4))).rejects.toThrow(/incomplete root tree/);
+      expect(fetcher.mock.calls.map(([url]) => url.split('/').at(-1))).toEqual([
+        sha(4),
+        sha(3),
+        sha(10),
+        sha(11)
+      ]);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -100,6 +126,20 @@ describe('homepage version history and diff', () => {
     expect(() => selectPreviousVersion(commits.slice(1, 3))).toThrow(/baseline/);
     expect(() => selectPreviousVersion([{ ...commits[1], subject: 'unknown' }])).toThrow(/version/);
     expect(() => selectPreviousVersion([commits[1], commits[3]])).toThrow(/disconnected/);
+  });
+  it('rejects version regression, a cycle through the baseline, and extraneous history', () => {
+    expect(() =>
+      selectPreviousVersion([commits[1], { ...commits[2], subject: 'OSPRODWin4.7.0' }])
+    ).toThrow(/version regression/);
+    expect(() =>
+      selectPreviousVersion([commits[1], { ...commits[2], subject: 'OSPRODWin4.6.1' }])
+    ).toThrow(/version regression/);
+    expect(() =>
+      selectPreviousVersion([commits[1], commits[2], { ...commits[3], parent: sha(3) }])
+    ).toThrow(/cyclic/);
+    expect(() =>
+      selectPreviousVersion([...commits.slice(1), { ...commits[3], sha: sha(9) }])
+    ).toThrow(/extraneous/);
   });
   it('merges LD identities and deduplicates without treating MonsterConfig instances as entities', () => {
     expect(extractHomepageIds(tables)).toEqual({

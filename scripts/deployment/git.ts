@@ -153,7 +153,8 @@ export async function assertCheckout(
   directory: string,
   pin: UpstreamPin,
   requiredPaths: string[],
-  runner: GitCommandRunner = runGit
+  runner: GitCommandRunner = runGit,
+  optionalPaths: readonly string[] = []
 ): Promise<void> {
   if (!(await inspectCheckout(directory, pin, runner)))
     throw new Error(`checkout remote or HEAD does not match pin ${pin.commit}`);
@@ -168,7 +169,8 @@ export async function assertCheckout(
     .map(normalizeSparsePath)
     .filter(Boolean)
     .sort();
-  const expected = [...new Set(requiredPaths.map(normalizeSparsePath))].sort();
+  const required = requiredPaths.map(normalizeSparsePath);
+  const expected = [...new Set([...required, ...optionalPaths.map(normalizeSparsePath)])].sort();
   if (actual.length !== expected.length || actual.some((value, index) => value !== expected[index]))
     throw new Error('sparse checkout specification mismatch');
 
@@ -182,7 +184,7 @@ export async function assertCheckout(
     .split('\0')
     .filter(Boolean);
   const trackedSet = new Set(trackedFiles);
-  for (const relative of expected) {
+  for (const relative of required) {
     if (
       relative.endsWith('/')
         ? !trackedFiles.some((file) => file.startsWith(relative))
@@ -223,7 +225,8 @@ export async function prepareCheckout(
   pin: UpstreamPin,
   sparsePaths: string[],
   rootDirectory: string,
-  runner: GitCommandRunner = runGit
+  runner: GitCommandRunner = runGit,
+  optionalPaths: readonly string[] = []
 ): Promise<CheckoutPreparationResult> {
   directory = path.resolve(directory);
   rootDirectory = path.resolve(rootDirectory);
@@ -249,7 +252,7 @@ export async function prepareCheckout(
       const inspectStarted = performance.now();
       console.log(`${label} inspecting checkout`);
       try {
-        await assertCheckout(directory, pin, sparsePaths, runner);
+        await assertCheckout(directory, pin, sparsePaths, runner, optionalPaths);
         console.log(`${label} checkout validated in ${secondsSince(inspectStarted)}s (reused)`);
         return 'reused';
       } catch (error) {
@@ -283,12 +286,17 @@ export async function prepareCheckout(
             `${name} fetch`
           );
           await runner(
-            ['sparse-checkout', 'set', '--no-cone', ...sparsePaths.map(sparsePattern)],
+            [
+              'sparse-checkout',
+              'set',
+              '--no-cone',
+              ...[...sparsePaths, ...optionalPaths].map(sparsePattern)
+            ],
             candidate
           );
           await runner(['checkout', '--detach', pin.commit], candidate);
           const validationStarted = performance.now();
-          await assertCheckout(candidate, pin, sparsePaths, runner);
+          await assertCheckout(candidate, pin, sparsePaths, runner, optionalPaths);
           console.log(`${label} checkout validated in ${secondsSince(validationStarted)}s`);
           const publishStarted = performance.now();
           console.log(`${label} publishing checkout`);

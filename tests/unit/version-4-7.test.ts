@@ -85,6 +85,10 @@ it('preserves all real series relations and external conditions without training
         .find((card) => card.category === 'talent')!
         .variants.map((variant) => variant.id)
     ).toEqual(['151104', '151104:global-buff:1']);
+    const globalBuff = aha.skillCards
+      .find((card) => card.category === 'talent')!
+      .variants.find((variant) => variant.source === 'avatar-global-buff');
+    expect(globalBuff?.combatMeta.effect?.code).toBe('Support');
     const authority = aha.skillCards.find((card) => card.category === 'aeonic-authority')!;
     expect(authority.displayLabel).toBe(m.skill_category_aeonic_authority({}, { locale }));
     expect(authority.variants.map((variant) => variant.id)).toEqual(['151131']);

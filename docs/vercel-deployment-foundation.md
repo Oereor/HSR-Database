@@ -67,7 +67,7 @@ Vercel 项目应设置 Node 24.x、冻结锁文件安装、build command `pnpm d
 
 ## 上游与 enemy snapshot 维护
 
-维护产物包括 lock、tracked enemy snapshot、官方名称快照及人工 alias skeleton。更新操作遵守[代理约束](../AGENTS.md#internet-connectivity)。
+维护产物包括 lock、首页版本快照、tracked enemy snapshot、官方名称快照及人工 alias skeleton。更新操作遵守[代理约束](../AGENTS.md#internet-connectivity)。
 手工流程只修改网站仓库：
 
 ```bash
@@ -79,7 +79,7 @@ pnpm data:player-aliases:sync
 pnpm data:search-names:check
 ```
 
-`upstreams:update` 查询远端 HEAD 并更新 lock；需要指定版本时填写经过核对的完整 SHA，禁止 branch/tag/HEAD/latest 作为 lock 值。
+`upstreams:update` 查询远端 HEAD，以实际 SHA 写入 lock。版本和首页基线通过连续的第一父链确定，仓库元信息提交须通过完整根树对比才可继承生产版本。验证成功后先写 `data/homepage/<pin SHA>.json`，再原子替换 lock。证据缺失、数据变更无法识别或历史校验失败时保留原 lock。CI 和 Vercel 使用已提交的快照离线验证，数据 checkout 继续使用原有浅克隆和缓存流程。手工指定 pin 时填写经过核对的完整 SHA，并运行 `pnpm homepage:refresh` 准备该 SHA 的快照。参见[首页版本快照](development.md#首页版本快照)。
 enemy 与名称更新使用该 pin；alias sync 只为新合法 ID 补空数组，保留已有人工内容，不替维护者填写别名。
 审阅实际 diff 后运行完整 correctness；评分政策或来源变动还需遵守[Profile 维护](relic-score-feature/profile-maintenance.md)，不能自动审批覆盖。
 

@@ -236,6 +236,7 @@ export interface NeutralRelicPiece {
 export interface NeutralRelicEffect {
   required: 2 | 4;
   descriptionSource?: NeutralTextSource;
+  hasPlaceholderConfig: boolean;
   params: readonly DecimalString[];
   propertyCodes: string[];
 }

@@ -506,6 +506,7 @@ describe('Endgame occurrence 投影', () => {
   it('真实 AA 骑士关的 battle 仅是单 battle、单 stage 的展示 wrapper', async () => {
     const aa = await dataset('aa');
     let knightCount = 0;
+    const threeWaveKnights: string[] = [];
 
     for (const group of aa.groups) {
       const view = buildGroupView(group, [buildPeriodView(group)], new Map());
@@ -515,12 +516,15 @@ describe('Endgame occurrence 投影', () => {
         knightCount += 1;
         expect(knight.battles).toHaveLength(1);
         expect(knight.battles[0].stages).toHaveLength(1);
-        expect(knight.battles[0].stages[0].waves.length).toBeGreaterThanOrEqual(1);
-        expect(knight.battles[0].stages[0].waves.length).toBeLessThanOrEqual(2);
+        const waveCount = knight.battles[0].stages[0].waves.length;
+        expect(waveCount).toBeGreaterThanOrEqual(1);
+        expect(waveCount).toBeLessThanOrEqual(3);
+        if (waveCount === 3) threeWaveKnights.push(knight.id);
       }
     }
 
     expect(knightCount).toBeGreaterThan(0);
+    expect(threeWaveKnights).toEqual(['1202:preliminary']);
   });
 
   it('真实 AA 只展示实际 spawned MonsterID', async () => {
@@ -777,12 +781,12 @@ describe('Endgame mechanics 视图投影', () => {
       kingEncounters
         .filter(({ encounter }) => encounter.battles[0]?.stages[0]?.waves.length === 1)
         .map(({ groupId }) => groupId)
-    ).toEqual([2, 2, 3, 3, 9, 9, 11, 11]);
+    ).toEqual([2, 2, 3, 3, 9, 9, 11, 11, 12, 12]);
     expect(
       kingEncounters
         .filter(({ encounter }) => encounter.battles[0]?.stages[0]?.waves[0]?.enemies.length === 1)
         .map(({ groupId }) => groupId)
-    ).toEqual([2, 2, 3, 3, 9, 9, 11, 11]);
+    ).toEqual([2, 2, 3, 3, 9, 9, 11, 11, 12, 12]);
   });
 });
 

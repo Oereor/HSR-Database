@@ -39,9 +39,47 @@ async function projectSet(
     locale,
     resolver,
     categoryLabels: { cavern: 'cavern', planar: 'planar' },
+    unavailableEffectDescription: 'Unavailable',
     formatEffectSummary: (required, description) => `${required}: ${description}`
   });
 }
+
+describe('relic set effect availability', () => {
+  const build = (abilityName: string) =>
+    buildRelicDomain({
+      tables: {
+        RelicSetConfig: [{ SetID: 999, SetName: { Hash: '100' } }],
+        RelicSetSkillConfig: [
+          {
+            SetID: 999,
+            RequireNum: 2,
+            SkillDesc: { Hash: '101' },
+            AbilityName: abilityName,
+            PropertyList: [],
+            AbilityParamList: []
+          }
+        ]
+      }
+    })[0];
+
+  it('retains the effect slot and uses the fallback until upstream text is supplied', async () => {
+    const domain = build('');
+    const missing = await projectSet(domain, 'en', { '100': 'Set name' });
+    expect(missing.effectRequirements).toEqual([2]);
+    expect(missing.effects).toEqual([{ required: 2, description: '', descriptionTokens: [] }]);
+    expect(missing.description).toBe('2: Unavailable');
+
+    const available = await projectSet(domain, 'en', { '100': 'Set name', '101': 'Set effect' });
+    expect(available.effects[0]?.description).toBe('Set effect');
+    expect(available.description).toBe('2: Set effect');
+  });
+
+  it('fails when a configured gameplay effect is missing its text', async () => {
+    await expect(
+      projectSet(build('ConfiguredAbility'), 'en', { '100': 'Set name' })
+    ).rejects.toThrow('[relic.999.effect.2] localization missing');
+  });
+});
 
 describe('relic piece lore', () => {
   let domain: RelicSetDomain;

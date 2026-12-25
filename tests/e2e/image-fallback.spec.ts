@@ -73,6 +73,7 @@ test('missing ability icons retain identity while supporting stat icons disappea
     '#eidolons [data-eidolon-id]'
   ]) {
     const slot = page.locator(selector).first();
+    await slot.scrollIntoViewIfNeeded();
     await expect(slot.locator('[data-image-fallback]')).toHaveText('?');
     await expect(slot.getByRole('heading').first()).not.toBeEmpty();
   }

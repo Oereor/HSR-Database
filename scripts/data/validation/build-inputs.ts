@@ -240,7 +240,7 @@ export async function validateBuildInputs(
   const staticGeneratedRoot = options.staticGeneratedRoot ?? defaultStaticGeneratedRoot;
   const rawRoot = options.sourceRoot ?? assertDataRoot(resolveDataRoot(env.HSR_DATA_ROOT));
   const manifest = await readDataManifest(generatedRoot);
-  const source = options.sourceMetadata ?? readPreparedSourceMetadata(rawRoot);
+  const source = options.sourceMetadata ?? (await readPreparedSourceMetadata(rawRoot));
   const expectedCommit = options.expectedCommit ?? env.HSR_EXPECTED_DATA_COMMIT?.trim();
 
   if (!/^[0-9a-f]{40}$/i.test(manifest.sourceCommit))
