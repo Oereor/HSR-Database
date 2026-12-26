@@ -6,6 +6,7 @@
   "scripts": {
     "ci:develop": "tsx scripts/deployment/build.ts --profile=development",
     "ci:validate": "tsx scripts/deployment/build.ts --profile=ci",
+    "assets:requirements": "tsx scripts/assets/export-requirements.ts",
     "assets:sync": "tsx scripts/assets/sync.ts",
     "assets:ensure": "tsx scripts/assets/ensure.ts",
     "assets:verify": "tsx scripts/assets/verify.ts",
