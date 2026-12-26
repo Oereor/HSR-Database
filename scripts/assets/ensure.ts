@@ -1,8 +1,14 @@
 import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { writeFileAtomically } from '../deployment/write-file.js';
+import { readDataManifest } from '../data/generated-artifacts.js';
 import { auditRoot, resolveDataRoot } from '../data/paths.js';
-import { assessAssetCoverage, assertAssetCoverage, writeCoverageReport } from './coverage.js';
+import {
+  assessAssetCoverage,
+  assertAssetCoverage,
+  writeCoverageReport,
+  type AssetCoverage
+} from './coverage.js';
 import {
   assetCachePath,
   assetManifestPath,
@@ -24,7 +30,7 @@ import {
   type AssetProjection
 } from './projection.js';
 import { AssetRecoveryError, publishGeneratedAssets } from './publish.js';
-import { demandFingerprint, readAssetRequirements } from './requirements.js';
+import { demandFingerprint, readAssetRequirements, type AssetDemand } from './requirements.js';
 import { AssetSourceUnavailable, digest, readAssetArchive } from './source.js';
 
 interface AssetCache {
@@ -44,7 +50,17 @@ async function readCache(projection: AssetProjection, key: string) {
   return validateAssetInventory(generatedAssetRoot, cache.inventory, projection);
 }
 
+export interface CandidateAssetCoverage {
+  commit: string;
+  archiveDigest: string;
+  demandDigest: string;
+  dataRevision: string;
+  demands: AssetDemand[];
+  coverage: AssetCoverage;
+}
+
 interface EnsureAssetOptions {
+  candidate?: CandidateAssetCoverage;
   env?: NodeJS.ProcessEnv;
   force?: boolean;
   verifyOnly?: boolean;
@@ -53,7 +69,6 @@ interface EnsureAssetOptions {
 async function prepareAssets(options: EnsureAssetOptions) {
   const env = options.env ?? process.env;
   const strict = env.HSR_DEPLOYMENT_BUILD === '1' || options.verifyOnly;
-  const demands = await readAssetRequirements(resolveDataRoot(env.HSR_DATA_ROOT));
   const source = async () => {
     const configured = assertAssetRoot(resolveAssetRoot(env.HSR_ASSET_ROOT));
     const root = await realpath(configured);
@@ -70,7 +85,18 @@ async function prepareAssets(options: EnsureAssetOptions) {
     if (strict || !(error instanceof AssetSourceUnavailable)) throw error;
     console.warn(`[assets] ${error.message}; showing image placeholders`);
   });
-  let coverage = assessAssetCoverage(demands, input?.archive);
+  const candidate = options.candidate;
+  const reuse =
+    candidate &&
+    input &&
+    candidate.commit === input.commit &&
+    candidate.archiveDigest === input.archive.digest &&
+    candidate.demandDigest === demandFingerprint(candidate.demands) &&
+    (await readDataManifest())?.dataRevision === candidate.dataRevision;
+  const demands = reuse
+    ? candidate.demands
+    : await readAssetRequirements(resolveDataRoot(env.HSR_DATA_ROOT));
+  let coverage = reuse ? candidate.coverage : assessAssetCoverage(demands, input?.archive);
   await writeCoverageReport(coverage, input?.commit, assetCoveragePath);
   if (strict) assertAssetCoverage(coverage);
   else if (coverage.missing.length)

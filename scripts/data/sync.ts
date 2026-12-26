@@ -1,4 +1,6 @@
 import { readSignatures, validateSignatures } from './signatures.js';
+import { playerAliasesPath, syncPlayerAliasSkeleton } from './player-aliases.js';
+import { serializeCharacterNames } from './search-names.js';
 import { enhancementComparisonArtifact } from '../../src/lib/domain/enhancement-comparison.js';
 import { buildEnhancementComparisons } from './domain/enhancement-comparison.js';
 import {
@@ -6,7 +8,7 @@ import {
   projectEnhancementComparison
 } from './projection/enhancement-comparison.js';
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -192,7 +194,7 @@ export async function publishGeneratedDirectories(
     await rm(publication.previous, { recursive: true, force: true });
 }
 
-async function publishGeneratedTrees(
+export async function publishGeneratedTrees(
   nextGeneratedRoot: string,
   nextStaticGeneratedRoot: string
 ): Promise<void> {
@@ -235,8 +237,8 @@ function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
 
-export async function syncData(candidate?: string): Promise<DataManifest> {
-  const root = assertDataRoot();
+export async function syncData(candidate?: string, dataRoot?: string): Promise<DataManifest> {
+  const root = assertDataRoot(dataRoot);
   const locale = getPublicLocale();
   const generatedLocales = getGeneratedLocales();
   const sourceMetadata = await readPreparedSourceMetadata(root, candidate);
@@ -615,7 +617,9 @@ export async function syncData(candidate?: string): Promise<DataManifest> {
   const allTables = tables as Record<string, Raw[]>;
   const tableSubset = (names: readonly string[]): Record<string, Raw[]> =>
     Object.fromEntries(names.map((name) => [name, allTables[name] ?? []]));
-  const signatures = await readSignatures();
+  const signatures = await readSignatures(
+    candidate ? path.join(candidate, 'signatures.json') : undefined
+  );
   const lightConeDomains = buildLightConeDomain({
     signatures: signatures.index,
     tables: tableSubset([
@@ -748,9 +752,23 @@ export async function syncData(candidate?: string): Promise<DataManifest> {
   console.log('构建 Endgame 敌方实例与精确 HP…');
   // Normalize and validate every required relation before replacing the last known-good output.
   const endgameDomain = await buildEndgameDomain(root);
-  const maintainedPlayerAliases = await loadPlayerAliases(
-    candidate ? path.join(candidate, 'player-aliases.json') : undefined
+  const namesByLocale = new Map(
+    await Promise.all(
+      localeRuntimes.map(
+        async (runtime) =>
+          [runtime.config.locale, await deriveCharacterNames(root, commit, runtime.text)] as const
+      )
+    )
   );
+  const aliases = candidate ? path.join(candidate, 'player-aliases.json') : undefined;
+  if (candidate && aliases) {
+    const official = path.join(candidate, 'official-names.json');
+    const baseNames = namesByLocale.get(locale.locale)!;
+    await writeFile(official, serializeCharacterNames(baseNames.snapshot), 'utf8');
+    await copyFile(playerAliasesPath, aliases);
+    await syncPlayerAliasSkeleton({ official, aliases });
+  }
+  const maintainedPlayerAliases = await loadPlayerAliases(aliases);
 
   const projectLocale = async (runtime: (typeof localeRuntimes)[number]) => {
     const skillTagDiagnostics = new Map<string, CharacterSkillTagDiagnostic>();
@@ -848,7 +866,7 @@ export async function syncData(candidate?: string): Promise<DataManifest> {
         enhancementSkillRows
       )
     );
-    const characterNames = await deriveCharacterNames(root, commit, runtime.text);
+    const characterNames = namesByLocale.get(config.locale)!;
     const characterCatalog: CatalogEntry[] = characters.map(
       ({
         id,

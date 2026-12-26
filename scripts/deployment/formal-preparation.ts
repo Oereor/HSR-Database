@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { CandidateAssetCoverage } from '../assets/ensure.js';
 import type { DataManifest } from '../../src/lib/domain/types.js';
 import { buildEnvironment } from './asset-env.js';
 import { resolveFormalAssetSource } from './formal-assets.js';
@@ -18,6 +19,9 @@ export interface FormalPreparationOptions {
   run?: typeof runPnpm;
   stage?: Stage;
   parallelPrerequisites?: boolean;
+  messagesPrepared?: boolean;
+  forceData?: boolean;
+  candidateAssets?: CandidateAssetCoverage;
   dataValidation?: 'data:validate:full' | 'data:validate:build-inputs';
 }
 
@@ -39,7 +43,9 @@ export async function prepareFormalBuild(options: FormalPreparationOptions = {})
       (options.prepareAssets ?? resolveFormalAssetSource)(lock, env)
     );
   const compile = (childEnv: NodeJS.ProcessEnv) =>
-    stage('messages-compile', () => run(['messages:compile'], childEnv));
+    options.messagesPrepared
+      ? Promise.resolve()
+      : stage('messages-compile', () => run(['messages:compile'], childEnv));
   const [data, asset] = options.parallelPrerequisites
     ? await Promise.all([prepareData(), prepareAssets(), compile(initialEnv)])
     : [await prepareData(), await prepareAssets()];
@@ -52,7 +58,9 @@ export async function prepareFormalBuild(options: FormalPreparationOptions = {})
   console.log(`[assets] HSR_ASSET_ROOT=${asset.root}`);
   console.log(`[deploy:cache] hsr-assets-checkout result=${asset.result} reason=pinned-source`);
   if (!options.parallelPrerequisites) await compile(childEnv);
-  await stage('data-ensure', () => run(['data:ensure'], childEnv));
+  await stage('data-ensure', () =>
+    run(options.forceData ? ['data:ensure', '--force'] : ['data:ensure'], childEnv)
+  );
   await stage('relic-score-benchmarks-validate', () =>
     run(['relic-score:v2:benchmarks:validate'], childEnv)
   );
@@ -64,7 +72,9 @@ export async function prepareFormalBuild(options: FormalPreparationOptions = {})
   } else {
     const { ensureAssets } = await import('../assets/ensure.js');
     const assets = await stage('assets-ensure', () =>
-      withProcessTelemetry('assets', () => ensureAssets({ env: childEnv }))
+      withProcessTelemetry('assets', () =>
+        ensureAssets({ env: childEnv, candidate: options.candidateAssets })
+      )
     );
     logFileSummary('assets-output', assets.summary);
   }

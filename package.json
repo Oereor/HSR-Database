@@ -24,7 +24,7 @@
     "deploy:build:preview": "tsx scripts/deployment/build.ts --profile=preview",
     "deploy:build:production": "tsx scripts/deployment/build.ts --profile=production",
     "deploy:build:clean": "tsx scripts/deployment/clean.ts",
-    "upstreams:update": "tsx scripts/update-upstream-lock.ts",
+    "upstreams:update": "tsx scripts/upstream-maintenance.ts",
     "upstreams:prepare-assets": "tsx scripts/deployment/prepare-assets-cli.ts",
     "prebuild": "tsx scripts/deployment/prebuild.ts",
     "build": "tsx scripts/deployment/vite-build.ts",

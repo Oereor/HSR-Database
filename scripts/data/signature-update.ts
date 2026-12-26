@@ -1,8 +1,9 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { rarityFromCode } from '../../src/lib/domain/constants.js';
 import { prepareCheckout } from '../deployment/git.js';
-import { readUpstreamLock } from '../deployment/lock.js';
+import { readUpstreamLock, type UpstreamPin } from '../deployment/lock.js';
 import { upstreamRoot, siteRoot } from '../deployment/prepare.js';
 import { auditRoot, resolveDataRoot, sourceCommit } from './paths.js';
 import { mergeConfigSources, readTable } from './raw.js';
@@ -17,16 +18,7 @@ const names = [
   'AvatarEquipRecommend',
   'AvatarEquipRecommendLD'
 ];
-async function sources(prepare: boolean) {
-  const pin = (await readUpstreamLock(siteRoot)).turnBasedGameData;
-  const root = prepare ? path.join(upstreamRoot, 'SignatureSources') : resolveDataRoot();
-  if (prepare)
-    await prepareCheckout(
-      root,
-      pin,
-      names.map((n) => 'ExcelOutput/' + n + '.json'),
-      upstreamRoot
-    );
+async function sources(root: string, pin: UpstreamPin) {
   if (sourceCommit(root) !== pin.commit)
     throw new Error('Signature source does not match upstream.lock.json');
   const [banners, regular, ld, equipment, recommend, extra] = await Promise.all(
@@ -72,20 +64,64 @@ async function sources(prepare: boolean) {
   };
 }
 
+export async function refreshSignatureInputs(
+  pin: UpstreamPin,
+  dataRoot: string,
+  allowCheckout: boolean
+) {
+  const { profile, index } = await readSignatures();
+  const paths = names.map((name) => 'ExcelOutput/' + name + '.json');
+  let root = dataRoot;
+  for (const file of paths) {
+    try {
+      await access(path.join(dataRoot, file));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if (!allowCheckout) {
+        return {
+          profile,
+          added: [],
+          warnings: ['Signature sources unavailable. Profile unchanged. Missing ' + file],
+          complete: false as const
+        };
+      }
+      root = path.join(upstreamRoot, 'SignatureSources');
+      try {
+        await prepareCheckout(root, pin, paths, upstreamRoot);
+      } catch (error) {
+        return {
+          profile,
+          added: [],
+          warnings: ['Signature sources unavailable. Profile unchanged. ' + String(error)],
+          complete: false as const
+        };
+      }
+      break;
+    }
+  }
+  const input = await sources(root, pin);
+  validateSignatures(index, [...input.avatars.values()], [...input.cones.values()]);
+  return {
+    ...discoverSignatures(profile, input),
+    complete: true as const,
+    recommendations: input.recommendations
+  };
+}
+
 async function main() {
   const update = process.argv[2] === 'update';
   const prepare = update && process.argv.includes('--prepare');
-  const { profile, index } = await readSignatures();
-  let input;
-  try {
-    input = await sources(prepare);
-  } catch (error) {
-    if (!prepare) throw error;
-    await report([], ['Signature sources unavailable. Profile unchanged. ' + String(error)]);
+  const pin = (await readUpstreamLock(siteRoot)).turnBasedGameData;
+  const result = await refreshSignatureInputs(
+    pin,
+    prepare ? path.join(upstreamRoot, 'TurnBasedGameData') : resolveDataRoot(),
+    prepare
+  );
+  if (!result.complete) {
+    if (!prepare) throw new Error(result.warnings.join('\n'));
+    await report(result.added, result.warnings);
     return;
   }
-  validateSignatures(index, [...input.avatars.values()], [...input.cones.values()]);
-  const result = discoverSignatures(profile, input);
   if (update && result.added.length)
     await writeFile(signatureFile, JSON.stringify(result.profile, null, 2) + '\n');
   if (prepare) await report(result.added, result.warnings);
@@ -101,7 +137,7 @@ async function main() {
               avatar,
               cone,
               pools: result.pools.get(avatar + '/' + cone) ?? [],
-              first: input.recommendations.get(avatar)
+              first: result.recommendations.get(avatar)
             }))
           )
         },
@@ -119,4 +155,5 @@ async function report(added: string[], warnings: string[]) {
   );
   console.log({ added, warnings });
 }
-await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  await main();

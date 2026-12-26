@@ -1,5 +1,4 @@
 import { mkdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   LOCK_FILE,
@@ -11,7 +10,7 @@ import { runGit, type GitCommandRunner } from './deployment/git.js';
 import { withAssetGit } from './deployment/asset-auth.js';
 import { resolveUpstreamRoot } from './deployment/prepare.js';
 import { writeFileAtomically } from './deployment/write-file.js';
-import { evaluateUpstreamCandidate } from './upstream-candidate.js';
+import { validateCandidateAssets, withCandidateData } from './upstream-candidate.js';
 
 export type UpstreamName = 'turnBasedGameData' | 'hsrAssets';
 
@@ -78,6 +77,41 @@ export function compareAndUpdateLock(
   return { lock: next, updates, changed: updates.some((entry) => entry.changed) };
 }
 
+export async function queryUpstreamHeads(
+  siteRoot: string,
+  lock: UpstreamLock,
+  runner = runGit,
+  env = process.env
+): Promise<Record<UpstreamName, string>> {
+  const latestEntries = await Promise.all(
+    upstreamNames.map(async (name) => {
+      const query = (git: GitCommandRunner) => git(['ls-remote', lock[name].repository, 'HEAD']);
+      const output =
+        name === 'hsrAssets' && runner === runGit
+          ? await withAssetGit(resolveUpstreamRoot(siteRoot), lock.hsrAssets.repository, env, query)
+          : await query(runner);
+      return [name, parseLsRemoteHead(output)] as const;
+    })
+  );
+  return Object.fromEntries(latestEntries) as Record<UpstreamName, string>;
+}
+
+async function evaluateUpstreamCandidate(
+  _root: string,
+  current: UpstreamLock,
+  candidate: UpstreamLock
+) {
+  return withCandidateData(
+    candidate,
+    { env: process.env, signatures: 'preserve' },
+    async (staged) => ({
+      hsrAssets: (await validateCandidateAssets(current, candidate, staged, process.env)).pin,
+      homepage: staged.homepage,
+      baselineContents: staged.baselineContents
+    })
+  );
+}
+
 export async function updateUpstreamLockFile(
   siteRoot: string,
   {
@@ -91,22 +125,7 @@ export async function updateUpstreamLockFile(
   } = {}
 ): Promise<UpstreamUpdateResult> {
   const lock = await readUpstreamLock(siteRoot);
-  const latestEntries = await Promise.all(
-    upstreamNames.map(async (name) => {
-      const query = (git: GitCommandRunner) => git(['ls-remote', lock[name].repository, 'HEAD']);
-      const output =
-        name === 'hsrAssets' && runner === runGit
-          ? await withAssetGit(
-              resolveUpstreamRoot(siteRoot),
-              lock.hsrAssets.repository,
-              process.env,
-              query
-            )
-          : await query(runner);
-      return [name, parseLsRemoteHead(output)] as const;
-    })
-  );
-  const latest = Object.fromEntries(latestEntries) as Record<UpstreamName, string>;
+  const latest = await queryUpstreamHeads(siteRoot, lock, runner);
   const result = compareAndUpdateLock(lock, latest);
   if (result.changed) {
     const validated = await evaluate(siteRoot, lock, result.lock);
@@ -130,13 +149,4 @@ export async function updateUpstreamLockFile(
     console.log(`  selected: ${entry.selectedSha}`);
   }
   return result;
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const rootArgument = process.argv.slice(2).find((argument) => argument !== '--');
-  const siteRoot = rootArgument ? path.resolve(rootArgument) : process.cwd();
-  updateUpstreamLockFile(siteRoot).catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
-  });
 }

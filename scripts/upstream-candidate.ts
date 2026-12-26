@@ -1,20 +1,19 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assessAssetCoverage, writeCoverageReport } from './assets/coverage.js';
 import { validateArchiveImages } from './assets/projection.js';
-import { readAssetRequirements } from './assets/requirements.js';
+import { demandFingerprint, readAssetRequirements } from './assets/requirements.js';
 import { readAssetArchive } from './assets/source.js';
 import { assertPinnedAssetManifest } from './assets/paths.js';
-import { deriveCharacterNames } from './data/character-names.js';
-import { refreshHomepageBaseline } from './data/homepage-history.js';
-import { playerAliasesPath, syncPlayerAliasSkeleton } from './data/player-aliases.js';
-import { serializeCharacterNames } from './data/search-names.js';
+import { localHistoryReader, refreshHomepageBaseline } from './data/homepage-history.js';
+import { refreshSignatureInputs } from './data/signature-update.js';
+import { signatureFile } from './data/signatures.js';
+import { syncData } from './data/sync.js';
 import { buildEnvironment } from './deployment/asset-env.js';
 import { resolveFormalAssetSource } from './deployment/formal-assets.js';
 import { resolveFormalDataSource } from './deployment/formal-source.js';
 import { LOCK_FILE, type UpstreamLock, type UpstreamPin } from './deployment/lock.js';
 import { resolveUpstreamRoot, siteRoot } from './deployment/prepare.js';
-import { runPnpm } from './deployment/run-pnpm.js';
 
 export async function selectAssetPin(
   current: UpstreamPin,
@@ -28,71 +27,103 @@ export async function selectAssetPin(
   );
 }
 
-export async function evaluateUpstreamCandidate(
-  root: string,
-  current: UpstreamLock,
+export async function withCandidateData<T>(
   candidate: UpstreamLock,
-  env = process.env
+  { env, signatures }: { env: NodeJS.ProcessEnv; signatures: 'refresh' | 'offline' | 'preserve' },
+  use: (staged: Awaited<ReturnType<typeof stageCandidateData>>) => Promise<T>
 ) {
-  if (path.resolve(root) !== siteRoot)
-    throw new Error('Run candidate validation from HSR-Database');
-  const safe = buildEnvironment(env);
-  const upstreamRoot = resolveUpstreamRoot(root);
+  const upstreamRoot = resolveUpstreamRoot(siteRoot);
   await mkdir(upstreamRoot, { recursive: true });
   const scratch = await mkdtemp(path.join(upstreamRoot, '.upstream-candidate-'));
   try {
-    // The staged lock and homepage snapshot feed the normal homepage verifier.
-    const baseline = await refreshHomepageBaseline(
-      root,
-      candidate.turnBasedGameData,
-      undefined,
-      false
-    );
-    const homepage = `data/homepage/${candidate.turnBasedGameData.commit}.json`;
-    const baselineContents = JSON.stringify(baseline, null, 2) + '\n';
-    await mkdir(path.join(scratch, 'data/homepage'), { recursive: true });
-    await writeFile(path.join(scratch, LOCK_FILE), JSON.stringify(candidate));
-    await writeFile(path.join(scratch, homepage), baselineContents);
-    const data = await resolveFormalDataSource(candidate, safe);
-    const official = path.join(scratch, 'official-names.json');
-    const aliases = path.join(scratch, 'player-aliases.json');
-    const { snapshot } = await deriveCharacterNames(data.root, data.commit);
-    await writeFile(official, serializeCharacterNames(snapshot));
-    await copyFile(playerAliasesPath, aliases);
-    await syncPlayerAliasSkeleton({ official, aliases });
-    await runPnpm(
-      ['exec', 'tsx', 'scripts/data/sync.ts', '--candidate', path.relative(root, scratch)],
-      {
-        ...safe,
-        HSR_DATA_ROOT: data.root,
-        HSR_EXPECTED_DATA_COMMIT: data.commit,
-        HSR_DEPLOYMENT_BUILD: '1'
-      }
-    );
-    const demands = await readAssetRequirements(
-      data.root,
-      path.join(scratch, 'generated'),
-      path.join(scratch, 'static-generated')
-    );
-    const hsrAssets = await selectAssetPin(
-      current.hsrAssets,
-      candidate.hsrAssets,
-      async (pin, kind) => {
-        const checkout = await resolveFormalAssetSource({ ...candidate, hsrAssets: pin }, env);
-        const archive = await readAssetArchive(checkout.root);
-        assertPinnedAssetManifest(checkout.root);
-        const coverage = assessAssetCoverage(demands, archive);
-        await writeCoverageReport(
-          coverage,
-          pin.commit,
-          path.join(root, `data/audit/asset-coverage-${kind}.json`)
-        );
-        await validateArchiveImages(checkout.root, coverage.covered);
-        return coverage.missing.length === 0;
-      }
-    );
-    return { hsrAssets, homepage, baselineContents };
+    return await use(await stageCandidateData(scratch, candidate, env, signatures));
   } finally {
     await rm(scratch, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
   }
+}
+
+async function stageCandidateData(
+  scratch: string,
+  candidate: UpstreamLock,
+  env: NodeJS.ProcessEnv,
+  signatures: 'refresh' | 'offline' | 'preserve'
+) {
+  const data = await resolveFormalDataSource(candidate, buildEnvironment(env));
+  const baseline = await refreshHomepageBaseline(
+    siteRoot,
+    candidate.turnBasedGameData,
+    env.HSR_DATA_ROOT?.trim() ? localHistoryReader(data.root) : undefined,
+    false
+  );
+  const homepage = 'data/homepage/' + candidate.turnBasedGameData.commit + '.json';
+  const baselineContents = JSON.stringify(baseline, null, 2) + '\n';
+  await mkdir(path.join(scratch, 'data/homepage'), { recursive: true });
+  await writeFile(path.join(scratch, LOCK_FILE), JSON.stringify(candidate));
+  await writeFile(path.join(scratch, homepage), baselineContents);
+  const signature =
+    signatures === 'preserve'
+      ? undefined
+      : await refreshSignatureInputs(
+          candidate.turnBasedGameData,
+          data.root,
+          signatures === 'refresh'
+        );
+  const signatureContents = signature?.added.length
+    ? JSON.stringify(signature.profile, null, 2) + '\n'
+    : await readFile(signatureFile, 'utf8');
+  await writeFile(path.join(scratch, 'signatures.json'), signatureContents);
+  const manifest = await syncData(scratch, data.root);
+  const roots = {
+    generated: path.join(scratch, 'generated'),
+    staticGenerated: path.join(scratch, 'static-generated')
+  };
+  const demands = await readAssetRequirements(data.root, roots.generated, roots.staticGenerated);
+  return {
+    scratch,
+    data,
+    manifest,
+    roots,
+    demands,
+    signature,
+    signatureContents,
+    homepage,
+    baselineContents,
+    official: await readFile(path.join(scratch, 'official-names.json'), 'utf8'),
+    aliases: await readFile(path.join(scratch, 'player-aliases.json'), 'utf8')
+  };
+}
+
+export async function validateCandidateAssets(
+  current: UpstreamLock,
+  candidate: UpstreamLock,
+  staged: Awaited<ReturnType<typeof stageCandidateData>>,
+  env: NodeJS.ProcessEnv
+) {
+  const resolved = new Map<
+    string,
+    {
+      source: Awaited<ReturnType<typeof resolveFormalAssetSource>>;
+      coverage: ReturnType<typeof assessAssetCoverage>;
+      archiveDigest: string;
+    }
+  >();
+  const pin = await selectAssetPin(current.hsrAssets, candidate.hsrAssets, async (asset, kind) => {
+    const source = await resolveFormalAssetSource({ ...candidate, hsrAssets: asset }, env);
+    const archive = await readAssetArchive(source.root);
+    assertPinnedAssetManifest(source.root);
+    const coverage = assessAssetCoverage(staged.demands, archive);
+    await writeCoverageReport(
+      coverage,
+      asset.commit,
+      path.join(siteRoot, 'data/audit/asset-coverage-' + kind + '.json')
+    );
+    await validateArchiveImages(source.root, coverage.covered);
+    resolved.set(asset.commit, { source, coverage, archiveDigest: archive.digest });
+    return coverage.missing.length === 0;
+  });
+  return {
+    ...resolved.get(pin.commit)!,
+    pin,
+    demandDigest: demandFingerprint(staged.demands)
+  };
 }

@@ -2,6 +2,11 @@ name: Update upstreams
 
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: Run full verification even when a previous validation matches
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * *'
 
@@ -10,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
@@ -17,7 +23,7 @@ jobs:
   update:
     runs-on: ubuntu-latest
     env:
-      AUTOMATION_BRANCH: automation/update-upstreams
+      AUTOMATION_BRANCH: automation/update-upstreams-v2
       HSR_ASSET_ROOT: .upstream/HSR-Assets
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -27,21 +33,21 @@ jobs:
           ref: develop
           fetch-depth: 0
 
-      - name: Rebuild automation branch from develop
+      - name: Require compatible workflow and develop revisions
+        id: branch
         shell: bash
         run: |
-          git fetch origin '+refs/heads/develop:refs/remotes/origin/develop'
-          set +e
-          git ls-remote --exit-code --heads origin "refs/heads/$AUTOMATION_BRANCH" >/dev/null
-          branch_status=$?
-          set -e
-          if [[ "$branch_status" -eq 0 ]]; then
-            git fetch origin "+refs/heads/$AUTOMATION_BRANCH:refs/remotes/origin/$AUTOMATION_BRANCH"
-          elif [[ "$branch_status" -ne 2 ]]; then
-            echo 'Failed to inspect the existing automation branch.' >&2
-            exit "$branch_status"
+          git fetch origin "$GITHUB_WORKFLOW_SHA"
+          workflow=.github/workflows/update-upstreams.yml
+          executing="$(git rev-parse "FETCH_HEAD:$workflow")"
+          checked_out="$(git rev-parse "HEAD:$workflow")"
+          if [[ "$executing" != "$checked_out" ]]; then
+            echo '::error::The selected workflow and develop checkout differ. Wait for the normal default-branch migration.'
+            exit 1
           fi
-          git checkout -B "$AUTOMATION_BRANCH" origin/develop
+          expected="$(git ls-remote --heads origin "refs/heads/$AUTOMATION_BRANCH" | cut -f1)"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+          git checkout -b "$AUTOMATION_BRANCH"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -58,37 +64,53 @@ jobs:
       - name: Install updater dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Compile site messages
-        run: pnpm messages:compile
+      - name: Read previous successful verification
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          target=data/audit/upstream-prior
+          mkdir -p "$target"
+          artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=upstream-validation-v1&per_page=20")" || exit 0
+          for run in $(jq -r '.artifacts[] | select(.expired == false) | .workflow_run.id' <<<"$artifacts"); do
+            metadata="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")" || continue
+            if jq -e --arg ref "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" '
+              .conclusion == "success" and .event == "schedule" and
+              .head_branch == $ref and .head_repository.full_name == $repo and
+              .path == ".github/workflows/update-upstreams.yml"
+            ' <<<"$metadata" >/dev/null; then
+              gh run download "$run" --name upstream-validation-v1 --dir "$target" || true
+              break
+            fi
+          done
 
-      - name: Validate candidates and select compatible upstream locks
+      - name: Validate and refresh upstream inputs
         env:
           HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
-        run: pnpm upstreams:update
+          FORCE_VALIDATION: ${{ inputs.force }}
+        shell: bash
+        run: |
+          args=(--prior-receipt data/audit/upstream-prior/upstream-validation.json)
+          if [[ "$FORCE_VALIDATION" == true ]]; then args+=(--force); fi
+          pnpm upstreams:update "${args[@]}"
 
-      - name: Append new signature light cones
-        run: pnpm data:signature-light-cones:update --prepare
-
-      - name: Refresh official character names
-        run: pnpm data:search-names:update
-
-      - name: Sync player alias skeleton
-        run: pnpm data:player-aliases:sync
-
-      - name: Validate refreshed metadata
-        run: pnpm data:search-names:check
-
-      - name: Validate pinned inputs, asset coverage and Rating V2 artifacts
-        run: pnpm run prebuild
-        env:
-          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
+      - name: Save successful verification summary
+        if: github.event_name == 'schedule' && hashFiles('data/audit/upstream-validation.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-validation-v1
+          path: data/audit/upstream-validation.json
+          retention-days: 7
 
       - name: Save asset compatibility reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: asset-compatibility
-          path: data/audit/asset-coverage*.json
+          path: |
+            data/audit/asset-coverage*.json
+            data/audit/signature-update.json
           if-no-files-found: ignore
 
       - name: Check maintained outputs
@@ -113,22 +135,17 @@ jobs:
 
       - name: Push automation branch
         if: steps.changes.outputs.changed == 'true'
+        env:
+          EXPECTED: ${{ steps.branch.outputs.expected }}
         shell: bash
-        run: |
-          remote_ref="refs/remotes/origin/$AUTOMATION_BRANCH"
-          if git show-ref --verify --quiet "$remote_ref"; then
-            expected="$(git rev-parse "$remote_ref")"
-            git push --force-with-lease="refs/heads/$AUTOMATION_BRANCH:$expected" origin "HEAD:$AUTOMATION_BRANCH"
-          else
-            git push --force-with-lease="refs/heads/$AUTOMATION_BRANCH:" origin "HEAD:$AUTOMATION_BRANCH"
-          fi
+        run: git push --force-with-lease="refs/heads/$AUTOMATION_BRANCH:$EXPECTED" origin "HEAD:$AUTOMATION_BRANCH"
 
       - name: Prepare pull request details
         if: steps.changes.outputs.changed == 'true'
         id: pr-details
         shell: bash
         run: |
-          old_lock="$(git show origin/develop:upstream.lock.json)"
+          old_lock="$(git show HEAD^:upstream.lock.json)"
           new_lock="$(cat upstream.lock.json)"
           {
             echo 'body<<EOF'
@@ -155,17 +172,12 @@ jobs:
             echo
             echo 'Managed file diff:'
             echo '```text'
-            git diff --stat origin/develop...HEAD -- upstream.lock.json data/signature-light-cones/profile.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json
+            git diff --stat HEAD^ HEAD -- upstream.lock.json data/signature-light-cones/profile.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json
             echo '```'
             echo
             echo 'Checks passed:'
             echo '- `pnpm install --frozen-lockfile`'
-            echo '- `pnpm messages:compile`'
-            echo '- `pnpm data:signature-light-cones:update --prepare`'
-            echo '- `pnpm data:search-names:update`'
-            echo '- `pnpm data:player-aliases:sync`'
-            echo '- `pnpm data:search-names:check`'
-            echo '- `pnpm run prebuild`'
+            echo '- `pnpm upstreams:update`, including formal preparation and asset coverage'
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
