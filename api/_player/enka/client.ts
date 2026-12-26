@@ -90,16 +90,14 @@ export interface EnkaPlayerClient {
   clear(): void;
 }
 
-export function createEnkaPlayerClient(
+export function createEnkaPlayerLoader(
   dependencies: EnkaClientDependencies = {}
-): EnkaPlayerClient {
+): EnkaPlayerClient['fetchPlayerProfile'] {
   const fetchImpl = dependencies.fetchImpl ?? globalThis.fetch;
   const now = dependencies.now ?? Date.now;
   const timeoutMs = dependencies.timeoutMs ?? defaultTimeoutMs;
-  const cache = new Map<string, CachedResult>();
-  const inFlight = new Map<string, Promise<PlayerFetchResult<CanonicalPlayerProfile>>>();
 
-  const load = async (uid: string): Promise<PlayerFetchResult<CanonicalPlayerProfile>> => {
+  return async (uid) => {
     let lastTransient: TransientEnkaError | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
@@ -111,6 +109,15 @@ export function createEnkaPlayerClient(
     }
     throw new PlayerApiError(lastTransient?.code ?? 'UPSTREAM_UNAVAILABLE');
   };
+}
+
+export function createEnkaPlayerClient(
+  dependencies: EnkaClientDependencies = {}
+): EnkaPlayerClient {
+  const now = dependencies.now ?? Date.now;
+  const load = createEnkaPlayerLoader(dependencies);
+  const cache = new Map<string, CachedResult>();
+  const inFlight = new Map<string, Promise<PlayerFetchResult<CanonicalPlayerProfile>>>();
 
   return {
     fetchPlayerProfile(uid) {

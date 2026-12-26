@@ -1,4 +1,5 @@
 import type { CanonicalPlayerCharacterBuild } from '../../player/canonical.js';
+import type { ResolvedPlayerRelic } from '../../player/relic-affixes.js';
 import type { PlayerRuntimeData } from '../../player/runtime-data.js';
 import { assertPlayerRuntimeData } from '../../player/runtime-data.js';
 import { buildRelicScoreReferenceData } from '../../relic-score/reference.js';
@@ -72,13 +73,22 @@ export function createRatingV2Scorer(
   validateRatingV2Benchmark(benchmark, expected, profiles.sourceCommit, mode === 'production');
   const reference = buildRelicScoreReferenceData(runtime);
   const byId = new Map(profiles.profiles.map((profile) => [profile.characterId, profile]));
-  return (build: CanonicalPlayerCharacterBuild) =>
-    scorePlayerRatingV2Build(build, runtime, {
-      profile: byId.get(build.avatarId),
-      reference,
-      benchmark,
-      expected,
-      sourceCommit: profiles.sourceCommit,
-      benchmarkValidated: true
-    });
+  return (
+    build: CanonicalPlayerCharacterBuild,
+    inputRuntime = runtime,
+    relics?: ResolvedPlayerRelic[]
+  ) =>
+    scorePlayerRatingV2Build(
+      build,
+      runtime,
+      {
+        profile: byId.get(build.avatarId),
+        reference,
+        benchmark,
+        expected,
+        sourceCommit: profiles.sourceCommit,
+        benchmarkValidated: true
+      },
+      inputRuntime === runtime ? relics : undefined
+    );
 }

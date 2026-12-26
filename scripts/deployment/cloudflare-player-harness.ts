@@ -73,7 +73,7 @@ export async function createPlayerHarness(
       ],
       compatibilityDate: config.compatibility_date,
       compatibilityFlags: config.compatibility_flags,
-      ...(inspector ? { inspectorPort: 0 } : {}),
+      ...(inspector ? { inspectorPort: 9230 } : {}),
       bindings: { VERSION: { id: 'local-player-version' } },
       outboundService: (request: Request) => {
         const response = upstream(request);

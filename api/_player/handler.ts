@@ -2,6 +2,7 @@ import { jsonResponse, PlayerApiError, playerErrorResponse } from './errors.js';
 import { type EnkaPlayerClient } from './enka/client.js';
 import { playerRuntimeData, resolvePlayerProfile } from './enka/resolve.js';
 import type { PlayerCharacterScorer } from '../../src/lib/server/relic-score/build-scorer.js';
+import type { PlayerTraceBonuses } from '../../src/lib/player/trace-level.js';
 
 export const playerBrowserCache = 'public, max-age=0, must-revalidate';
 
@@ -24,9 +25,10 @@ export interface PlayerLogEvent {
 }
 
 export interface PlayerHandlerDependencies {
-  client: EnkaPlayerClient;
+  client: Pick<EnkaPlayerClient, 'fetchPlayerProfile'> & Partial<Pick<EnkaPlayerClient, 'clear'>>;
   log?: (event: PlayerLogEvent) => void;
   scoreCharacter: PlayerCharacterScorer;
+  traceBonuses?: PlayerTraceBonuses;
 }
 
 export function logPlayerEvent(event: PlayerLogEvent): void {
@@ -40,8 +42,8 @@ function upstreamLogEvent(code: PlayerApiError['code']): PlayerLogEvent['event']
   return 'upstream_error';
 }
 
-export function readPlayerUid(request: Request): string | null {
-  const values = new URL(request.url).searchParams.getAll('uid');
+export function readPlayerUid(url: URL): string | null {
+  const values = url.searchParams.getAll('uid');
   if (values.length !== 1) return null;
   const uid = values[0].trim();
   return uid !== '' && /^\d+$/.test(uid) ? uid : null;
@@ -49,7 +51,8 @@ export function readPlayerUid(request: Request): string | null {
 
 export async function handlePlayerRequest(
   request: Request,
-  dependencies: PlayerHandlerDependencies
+  dependencies: PlayerHandlerDependencies,
+  parsedUid?: string | null
 ): Promise<Response> {
   if (request.method !== 'GET') {
     return jsonResponse({ error: { code: 'METHOD_NOT_ALLOWED', retryable: false } }, 405, {
@@ -58,7 +61,7 @@ export async function handlePlayerRequest(
     });
   }
 
-  const uid = readPlayerUid(request);
+  const uid = parsedUid === undefined ? readPlayerUid(new URL(request.url)) : parsedUid;
   if (uid === null) return playerErrorResponse(new PlayerApiError('INVALID_UID'));
 
   try {
@@ -67,7 +70,8 @@ export async function handlePlayerRequest(
       fetched.profile,
       playerRuntimeData,
       fetched.metadata,
-      dependencies.scoreCharacter
+      dependencies.scoreCharacter,
+      dependencies.traceBonuses
     );
     const log = dependencies.log ?? logPlayerEvent;
     for (const failure of result.scoringFailures)

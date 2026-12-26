@@ -5,6 +5,7 @@ import benchmarkJson from '../../data/relic-score/v2/farming-benchmarks.json' wi
 import runtime from '../../src/lib/generated/runtime/player.json' with { type: 'json' };
 import profilesJson from '../../src/lib/generated/runtime/relic-rating-v2.json' with { type: 'json' };
 import { assertPlayerRuntimeData } from '../../src/lib/player/runtime-data.js';
+import { compilePlayerTraceBonuses } from '../../src/lib/player/trace-level.js';
 import { buildRelicScoreReferenceData } from '../../src/lib/relic-score/reference.js';
 import {
   RATING_V2_BENCHMARK_CONFIG,
@@ -78,7 +79,8 @@ const index: PackedPlayerData = {
   profileById: Object.fromEntries(
     profiles.profiles.map((profile) => [profile.characterId, profile])
   ),
-  reference: buildRelicScoreReferenceData(runtime)
+  reference: buildRelicScoreReferenceData(runtime),
+  traceBonuses: compilePlayerTraceBonuses(runtime)
 };
 const out = path.join(siteRoot, '.wrangler/player-data');
 await mkdir(out, { recursive: true });

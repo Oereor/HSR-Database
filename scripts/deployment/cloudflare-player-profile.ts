@@ -104,6 +104,7 @@ function stageFor(frame: Frame, source: ReturnType<typeof sourceFrame>): string 
   if (file.endsWith('/enka/client.ts')) return 'enka-client-and-json';
   if (file.endsWith('/relic-score/normalize.ts') || file.endsWith('/v2/normalize.ts'))
     return 'normalize';
+  if (file.endsWith('/player/relic-affixes.ts')) return 'resolve-relic-affixes';
   if (file.endsWith('/v2/presentation.ts')) return 'score-presentation';
   if (file.includes('relic-score/')) return 'score';
   if (file.endsWith('/player/stat-synthesis.ts'))

@@ -18,6 +18,8 @@ import type {
 } from '../../../src/lib/server/relic-score/build-scorer.js';
 import { normalizeRatingV2Build } from '../../../src/lib/relic-score/v2/normalize.js';
 import { presentRatingV2 } from '../../../src/lib/relic-score/v2/presentation.js';
+import { resolvePlayerRelics } from '../../../src/lib/player/relic-affixes.js';
+import type { PlayerTraceBonuses } from '../../../src/lib/player/trace-level.js';
 
 const bundledRuntime: unknown = playerRuntimeJson;
 assertPlayerRuntimeData(bundledRuntime);
@@ -27,18 +29,20 @@ export function resolvePlayerProfile(
   profile: CanonicalPlayerProfile,
   runtime: PlayerRuntimeData,
   metadata: PlayerFetchMetadata | undefined,
-  scoreCharacter: PlayerCharacterScorer
+  scoreCharacter: PlayerCharacterScorer,
+  traceBonuses?: PlayerTraceBonuses
 ): EnkaPlayerPipelineResult {
   const scoringFailures: EnkaPlayerPipelineResult['scoringFailures'] = [];
+  const relics = profile.characters.map((build) => resolvePlayerRelics(build.relics, runtime));
   const scored = new Map(
-    profile.characters.map((build) => {
+    profile.characters.map((build, index) => {
       let result: PlayerScoringResult;
       try {
-        result = scoreCharacter(build, runtime);
+        result = scoreCharacter(build, runtime, relics[index]);
         if (result.diagnostic)
           scoringFailures.push({ buildId: build.buildId, diagnostic: result.diagnostic });
       } catch {
-        const normalized = normalizeRatingV2Build(build, runtime);
+        const normalized = normalizeRatingV2Build(build, runtime, relics[index]);
         const input = normalized.status === 'valid' ? normalized.input : normalized.partialInput;
         result = {
           normalized,
@@ -52,8 +56,8 @@ export function resolvePlayerProfile(
       return [build.buildId, result] as const;
     })
   );
-  const canonical = synthesizePlayerProfile(profile, runtime);
-  const presentation = presentCanonicalPlayerProfile(canonical, runtime);
+  const canonical = synthesizePlayerProfile(profile, runtime, relics);
+  const presentation = presentCanonicalPlayerProfile(canonical, runtime, relics, traceBonuses);
   return {
     canonical,
     normalizedBuilds: profile.characters.map((build) => scored.get(build.buildId)!.normalized),
