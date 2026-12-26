@@ -2,10 +2,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { playerRuntimeData } from '../fixtures/enka/player-pipeline';
 import type { PlayerRuntimeData } from '../../src/lib/player/runtime-data';
-import {
-  farmingBudget,
-  generateFarmingExperiment
-} from '../../src/lib/relic-score/farming/farming-contract';
 import { generateNaturalRelic } from '../../src/lib/relic-score/farming/generate-natural-relic';
 import {
   compileProbabilityModel,
@@ -113,18 +109,13 @@ describe('independent farming probability model', () => {
   });
 
   it('generates only natural legal +15 pieces with upstream numeric values', () => {
-    const first = generateFarmingExperiment(
-      'BODY',
-      farmingBudget(40),
-      compiled,
-      createSeededRng(78)
-    );
-    expect(first).toEqual(
-      generateFarmingExperiment('BODY', farmingBudget(40), compiled, createSeededRng(78))
-    );
-    expect(first).not.toEqual(
-      generateFarmingExperiment('BODY', farmingBudget(40), compiled, createSeededRng(79))
-    );
+    const sample = (seed: number) => {
+      const rng = createSeededRng(seed);
+      return Array.from({ length: 40 }, () => generateNaturalRelic('BODY', compiled, rng));
+    };
+    const first = sample(78);
+    expect(first).toEqual(sample(78));
+    expect(first).not.toEqual(sample(79));
     for (const piece of first) {
       expect(piece.rarity).toBe(5);
       expect(piece.level).toBe(15);
@@ -150,7 +141,6 @@ describe('independent farming probability model', () => {
       expect(piece).not.toHaveProperty('setId');
       expect(piece).not.toHaveProperty('relicId');
     }
-    expect(() => farmingBudget(0)).toThrow('positive');
   });
 
   it('reveals on +3 for three initial and strengthens from +3 for four initial', () => {
@@ -171,12 +161,9 @@ describe('independent farming probability model', () => {
 
   it('conditions every generated piece on a legal canonical main stat', () => {
     for (const mainStatKey of ['SpeedDelta', 'HPAddedRatio'] as const) {
-      const pieces = generateFarmingExperiment(
-        'FOOT',
-        farmingBudget(40),
-        compiled,
-        createSeededRng(78),
-        mainStatKey
+      const rng = createSeededRng(78);
+      const pieces = Array.from({ length: 40 }, () =>
+        generateNaturalRelic('FOOT', compiled, rng, mainStatKey)
       );
       expect(pieces.every((piece) => piece.mainStat.key === mainStatKey)).toBe(true);
       expect(pieces.every((piece) => piece.substats.every((sub) => sub.key !== mainStatKey))).toBe(

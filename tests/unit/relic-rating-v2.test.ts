@@ -24,7 +24,6 @@ import {
   scoreRatingV2Build,
   type RatingV2Sources
 } from '../../src/lib/relic-score/v2/score';
-import { ratingV2RawSubUtility, subUtilityTerm } from '../../src/lib/relic-score/v2/utility';
 import { normalizeRatingV2Build } from '../../src/lib/relic-score/v2/normalize';
 import { presentRatingV2 } from '../../src/lib/relic-score/v2/presentation';
 import {
@@ -328,15 +327,20 @@ describe('Rating V2 math and contract', () => {
     expect(flat.weight).toBe((0.1 * 4) / 9);
     expect(flat.utility).toBeCloseTo((flat.rollEq * 0.1 * 4) / 9);
     expect(flat.effectiveHit).toBe(0);
-    expect(scored.rawSubUtility).toBe(
-      ratingV2RawSubUtility(
-        piece.substats,
-        sources.profile!.effectiveSubWeights,
-        (key) => model.subByKey[key]!.highRoll
-      )
+    const weights = sources.profile!.effectiveSubWeights;
+    const expectedUtility = piece.substats.reduce(
+      (sum, { key, value }) => sum + (value / model.subByKey[key]!.highRoll) * (weights[key] ?? 0),
+      0
     );
+    expect(scored.rawSubUtility).toBe(expectedUtility);
     expect(scored.effectiveHits.total).toBe(7);
-    expect(() => subUtilityTerm(1, 0, 1)).toThrow();
+    const invalidReference = {
+      ...sources.reference,
+      subHighRoll: { ...sources.reference.subHighRoll, DefenceDelta: 0 }
+    };
+    expect(
+      scoreRatingV2Piece(piece, fixture.characterId, { ...sources, reference: invalidReference })
+    ).toEqual({ status: 'unavailable', reason: 'piece-unavailable' });
   });
 
   it('rejects invalid relics and scores updated or new character weights on first use', () => {
