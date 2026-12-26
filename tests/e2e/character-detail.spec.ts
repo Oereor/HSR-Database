@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { staticTrailblazerText } from '../../src/lib/domain/trailblazer';
 import type { CatalogEntry, Character } from '../../src/lib/domain/types';
+import type { VisualAssetManifest } from '../../src/lib/domain/visual-assets';
 import { m } from '../../src/lib/paraglide/messages.js';
 
 test('角色目录与详情接入属性、命途图标和优化立绘', async ({ page }) => {
@@ -703,8 +704,11 @@ test('trace summaries retain node breakdown and eidolons retain source ordering'
 });
 
 test('variants use their own generated skill icons including memosprites', async ({ page }) => {
-  const icons = JSON.parse(readFileSync('src/lib/generated-assets/manifest.json', 'utf8'))
-    .characterDetails.icons.resolved;
+  const manifest: VisualAssetManifest = JSON.parse(
+    readFileSync('src/lib/generated-assets/manifest.json', 'utf8')
+  );
+  const icons = manifest.urls['character-detail']!;
+  expect(icons).toBeDefined();
   for (const id of ['1213', '1407', '1415']) {
     const character = JSON.parse(
       readFileSync(`src/lib/generated/views/zh-CN/details/characters/${id}.json`, 'utf8')

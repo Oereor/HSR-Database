@@ -13,6 +13,9 @@ for (const prefix of ['', '/en']) {
       const genders = panel.locator('[data-trailblazer-option]');
       const links = panel.getByRole('link');
       await expect(panel).toBeInViewport({ ratio: 0.99 });
+      await panel.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map(({ finished }) => finished));
+      });
       await expect(panel.getByRole('radio', { checked: true })).toHaveCount(2);
       await expect(panel.locator('a[aria-current=page]')).toHaveCount(1);
       const rows = [];

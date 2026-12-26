@@ -1,5 +1,7 @@
 import { setSliderValue } from '../helpers/slider';
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { VisualAssetManifest } from '../../src/lib/domain/visual-assets';
 const ready = (page: Page) =>
   expect(page.locator('#training')).toHaveAttribute('data-training-state', 'ready');
 const materials = (page: Page) =>
@@ -151,7 +153,12 @@ test('trace buttons preserve branch dependencies and update the character receip
   const skill = node('1001001');
   await expect(skill).toHaveRole('img');
   await expect(skill).not.toHaveAttribute('aria-pressed');
-  await expect(skill.locator('img')).toHaveAttribute('src', /character-details\/icons\/skill\//);
+  const manifest: VisualAssetManifest = JSON.parse(
+    readFileSync('src/lib/generated-assets/manifest.json', 'utf8')
+  );
+  const icon = manifest.urls['character-detail']?.['skill--100101'];
+  expect(icon).toBeDefined();
+  await expect(skill.locator('img')).toHaveAttribute('src', icon!);
 
   const firstTrace = node('1001201');
   const tooltip = page.getByRole('tooltip');
