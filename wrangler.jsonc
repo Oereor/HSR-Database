@@ -8,5 +8,14 @@
     "directory": "./build",
     "html_handling": "force-trailing-slash",
     "not_found_handling": "404-page"
+  },
+  "env": {
+    "preview": {
+      "name": "hsr-database-static-preview",
+      "routes": [{ "pattern": "cf-preview.hsrarchive.cc", "custom_domain": true }]
+    },
+    "production": {
+      "name": "hsr-database-static-production"
+    }
   }
 }

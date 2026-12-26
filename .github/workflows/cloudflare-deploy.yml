@@ -1,0 +1,146 @@
+name: Cloudflare Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Validate locally in CI, deploy the API acceptance Worker, or release the verified commit
+        type: choice
+        options: [validate, acceptance, release]
+        default: validate
+      accepted_sha:
+        description: Full commit SHA verified with real scoring and Workers Free logs for release
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-deployment
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+  WRANGLER_HIDE_BANNER: 'true'
+  CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+
+jobs:
+  prebuild-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPERATION: ${{ inputs.operation }}
+    steps:
+      - name: Verify ref and select deployment target
+        shell: bash
+        env:
+          ACCEPTED_SHA: ${{ inputs.accepted_sha }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/develop) target=preview ;;
+            refs/heads/main) target=production ;;
+            *) echo '::error::Select develop or main'; exit 1 ;;
+          esac
+          if [[ "$OPERATION" == release && "$ACCEPTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo '::error::Release requires the same commit SHA verified on the Workers Free acceptance target'
+            exit 1
+          fi
+          echo "HSR_CLOUDFLARE_TARGET=$target" >> "$GITHUB_ENV"
+
+      - name: Checkout selected commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare locked HSR-Assets
+        env:
+          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
+        run: pnpm upstreams:prepare-assets
+
+      - name: Run CI gates and prebuild once
+        env:
+          HSR_CI_ASSETS_PREPARED: '1'
+        shell: bash
+        run: |
+          if [[ "$HSR_CLOUDFLARE_TARGET" == production ]]; then
+            pnpm ci:validate
+          else
+            pnpm ci:develop
+          fi
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke test the existing build
+        shell: bash
+        env:
+          PLAYWRIGHT_REUSE_BUILD: '1'
+        run: |
+          pnpm test:e2e:smoke
+          args=()
+          if [[ "$HSR_CLOUDFLARE_TARGET" == preview ]]; then args+=(--preview); fi
+          pnpm exec tsx scripts/deployment/cloudflare-static-smoke.ts "${args[@]}"
+
+      - name: Validate Wrangler artifacts and score in workerd
+        shell: bash
+        run: |
+          pnpm exec wrangler deploy --env "$HSR_CLOUDFLARE_TARGET" --dry-run --outdir .wrangler/static-upload
+          pnpm exec wrangler deploy --config wrangler.player.jsonc --env "$HSR_CLOUDFLARE_TARGET" --dry-run --outdir .wrangler/player-upload --outfile .wrangler/player.bundle
+          pnpm exec tsx scripts/deployment/cloudflare-player-smoke.ts
+          pnpm exec wrangler check startup --config wrangler.player.jsonc --env "$HSR_CLOUDFLARE_TARGET" --worker .wrangler/player.bundle --outfile .wrangler/player-startup.cpuprofile
+
+      - name: Deploy isolated API acceptance Worker
+        if: inputs.operation == 'acceptance'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler deploy --config wrangler.player.jsonc --env acceptance --message "$GITHUB_SHA"
+
+      - name: Deploy verified static site and API
+        if: inputs.operation == 'release'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm exec wrangler deploy --env "$HSR_CLOUDFLARE_TARGET" --message "$GITHUB_SHA"
+          pnpm exec wrangler deploy --config wrangler.player.jsonc --env "$HSR_CLOUDFLARE_TARGET" --message "$GITHUB_SHA"
+
+      - name: Smoke test deployed Preview
+        if: inputs.operation == 'release' && github.ref == 'refs/heads/develop'
+        shell: bash
+        run: |
+          pnpm exec tsx scripts/deployment/cloudflare-static-smoke.ts https://cf-preview.hsrarchive.cc --preview
+          pnpm exec tsx scripts/deployment/cloudflare-player-edge-smoke.ts https://cf-preview.hsrarchive.cc --routing-only
+
+      - name: Record deployment target and commit
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo '## Cloudflare deployment'
+            echo
+            echo "- Target: \`$HSR_CLOUDFLARE_TARGET\`"
+            echo "- Operation: \`$OPERATION\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            if [[ "$OPERATION" == release && "$HSR_CLOUDFLARE_TARGET" == preview ]]; then
+              echo '- Preview: https://cf-preview.hsrarchive.cc'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

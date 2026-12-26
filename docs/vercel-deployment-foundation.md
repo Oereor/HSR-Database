@@ -4,6 +4,8 @@
 远端项目与分支设置由维护者配置。
 早期测量与 Maintenance-06 记录保留在[部署基础历史](investigations/vercel-deployment-foundation-history.md)。
 
+Cloudflare 迁移和切换前验收见[Cloudflare 部署与验收](cloudflare-deployment.md)。本指南也是迁移期间的 Vercel 发布和回退入口。
+
 ## 构建输入与运行边界
 
 [upstream.lock.json](../upstream.lock.json)记录 TurnBasedGameData 和私有 HSR-Assets 的仓库地址与完整 commit SHA。

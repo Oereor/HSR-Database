@@ -2,7 +2,6 @@
 .upstream/
 .vercel/
 .wrangler/
-workers/
 .pnpm-store/
 .vite/
 .svelte-kit/

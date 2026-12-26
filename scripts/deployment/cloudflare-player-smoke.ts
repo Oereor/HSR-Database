@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { unstable_readConfig } from 'wrangler';
 import { createEnkaPlayerClient } from '../../api/_player/enka/client.js';
 import { handlePlayerRequest } from '../../api/player.js';
 
@@ -41,7 +42,7 @@ function upstream(input: Request | string | URL, count = false) {
     : new Response(body, { headers: { 'Content-Type': 'application/json' } });
 }
 
-const config = JSON.parse(await readFile('wrangler.player.jsonc', 'utf8'));
+const config = unstable_readConfig({ config: 'wrangler.player.jsonc', env: 'acceptance' });
 const bundle = path.resolve(process.argv[2] ?? '.wrangler/player-upload/player.js');
 const bundleRoot = path.dirname(bundle);
 const binaries = (await readdir(bundleRoot)).filter((file) => file.endsWith('.bin'));
