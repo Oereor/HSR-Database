@@ -1,13 +1,7 @@
 import { readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
-import type { handlePlayerRequest } from '../../api/player.js';
-import type { createEnkaPlayerClient } from '../../api/_player/enka/client.js';
-
-type Dependencies = {
-  handle: typeof handlePlayerRequest;
-  createClient: typeof createEnkaPlayerClient;
-};
+import { proxyPlayer } from '../../workers/player-proxy.js';
 const jsonError = (code: string, status: number) =>
   Response.json(
     { error: { code, retryable: status >= 500 } },
@@ -32,10 +26,10 @@ export function validateMockFileNames(names: readonly string[]): string[] {
 /** Fresh file read and client for every request; never calls the network. */
 export async function handleLocalPlayerRequest(
   request: Request,
-  directory: string,
-  deps: Dependencies
+  directory: string
 ): Promise<Response> {
-  if (request.method !== 'GET') return deps.handle(request, { log: () => {} });
+  if (request.method !== 'GET' || new URL(request.url).pathname !== '/api/player/')
+    return proxyPlayer(request, { fetchImpl: async () => new Response(null, { status: 404 }) });
   const values = new URL(request.url).searchParams.getAll('uid');
   if (values.length !== 1 || !/^\d{9}$/.test(values[0])) return jsonError('INVALID_UID', 400);
   const uid = values[0];
@@ -58,16 +52,11 @@ export async function handleLocalPlayerRequest(
   } catch {
     return jsonError('UPSTREAM_INVALID_RESPONSE', 502);
   }
-  const response = await deps.handle(request, {
-    client: deps.createClient({
-      fetchImpl: async () =>
-        new Response(payload, { headers: { 'Content-Type': 'application/json' } })
-    }),
-    log: () => {}
+  const response = await proxyPlayer(request, {
+    fetchImpl: async () =>
+      new Response(payload, { headers: { 'Content-Type': 'application/json' } })
   });
   response.headers.set('Cache-Control', 'no-store');
-  response.headers.delete('Vercel-CDN-Cache-Control');
-  response.headers.delete('CDN-Cache-Control');
   return response;
 }
 
@@ -98,16 +87,9 @@ export function localPlayerMock(directory: string): Plugin {
             res.end();
             return;
           }
-          const api = (await server.ssrLoadModule('/api/player.ts')) as {
-            handlePlayerRequest: typeof handlePlayerRequest;
-          };
-          const client = (await server.ssrLoadModule('/api/_player/enka/client.ts')) as {
-            createEnkaPlayerClient: typeof createEnkaPlayerClient;
-          };
           const response = await handleLocalPlayerRequest(
             new Request(url, { method: req.method }),
-            directory,
-            { handle: api.handlePlayerRequest, createClient: client.createEnkaPlayerClient }
+            directory
           );
           res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
           res.end(await response.text());

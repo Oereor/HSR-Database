@@ -17,10 +17,11 @@
 
 - [开发指南](development.md)：环境、三仓库布局、常用命令、验证策略与双语 changelog。
 - [UI 迁移计划](ui-migration.md)：shadcn-svelte 基础接入、CSS 兼容与分阶段迁移边界。
-- [部署与 CI](vercel-deployment-foundation.md)：构建 profile、分支流程、手动 Preview、Production 与上游更新。
+- [Cloudflare 部署与验收](cloudflare-deployment.md)记录手动 Preview、Player API 的 Free 门禁及切换清单。
+- [Vercel 部署与 CI](vercel-deployment-foundation.md)记录现行发布、回退路径、共享构建和上游维护。
 - [站点消息](site-ui-messages.md)：维护中英文 UI 消息、参数契约和 locale 调用。
 - [搜索维护](search-v2.md)：名称来源、人工别名、稳定目标与分片加载。
-- [遗器评分专题](relic-score-feature/README.md)：Profile、Benchmark 维护及模型演进证据。
+- [遗器评分专题](relic-score-feature/README.md)：Profile 审核、概率计算与模型演进证据。
 - [敌人技能专题](enemy-skill-details/README.md)：当前设计入口、解析边界与阶段实施记录。
 - [视觉资产与缺图报告](architecture/localization-and-data-generation.md#visual-assets)：语义寻址、网站投影和正式构建门禁。
 

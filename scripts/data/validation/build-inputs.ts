@@ -53,17 +53,15 @@ import {
   validateGeneratedArtifacts,
   type GeneratedArtifactValidationSummary
 } from '../generated-artifacts.js';
-import { assertPlayerRuntimeData } from '../player-runtime.js';
+import { assertPlayerRuntimeData } from '../../../src/lib/player/runtime-data.js';
 import { parsePlayerLightConeDetails } from '../../../src/lib/player/equipment-client.js';
 import { assertRelicScoreRecommendations } from '../../../src/lib/relic-score/recommendations.js';
 import {
   assertRatingV2Profiles,
   ratingV2SourceDigests,
-  readRatingV2PolicyInput,
-  readRatingV2BenchmarkInput
+  readRatingV2PolicyInput
 } from '../relic-rating-v2.js';
-import { assertRatingV2Overrides } from '../../../src/lib/relic-score/v2/overrides.js';
-import { stableBenchmarkSerialize } from '../../../src/lib/relic-score/benchmark/identity.js';
+import { stableJson } from '../stable-json.js';
 import {
   getGeneratedLocales,
   getPublicLocale,
@@ -294,10 +292,7 @@ export async function validateBuildInputs(
     throw new Error('Generated data revision is stale');
 
   const signatures = await readSignatures(options.signatureFile);
-  if (
-    stableBenchmarkSerialize(signatures.metadata) !==
-    stableBenchmarkSerialize(manifest.signatureInput)
-  )
+  if (stableJson(signatures.metadata) !== stableJson(manifest.signatureInput))
     throw new Error('Stale signature profile');
   const signatureEntity = ({ id, rarity, path, name }: Character | LightCone) => ({
     id,
@@ -452,22 +447,10 @@ export async function validateBuildInputs(
           const policyInput = await readRatingV2PolicyInput(options.ratingV2PolicyFile);
           const policy = policyInput.value;
           const sourceDigests = await ratingV2SourceDigests(rawRoot);
-          assertRatingV2Overrides(policy, manifest.routes.characters, sourceDigests);
-          if (
-            stableBenchmarkSerialize(policyInput.metadata) !==
-            stableBenchmarkSerialize(manifest.ratingV2PolicyInput)
-          )
+          if (stableJson(policyInput.metadata) !== stableJson(manifest.ratingV2PolicyInput))
             throw new Error('Rating V2 policy input mismatch');
-          if (
-            stableBenchmarkSerialize(await readRatingV2BenchmarkInput()) !==
-            stableBenchmarkSerialize(manifest.ratingV2BenchmarkInput)
-          )
-            throw new Error('Rating V2 benchmark input mismatch');
           assertRatingV2Profiles(value, manifest.routes.characters, manifest.sourceCommit, policy);
-          if (
-            stableBenchmarkSerialize(value.sourceDigests) !==
-            stableBenchmarkSerialize(sourceDigests)
-          )
+          if (stableJson(value.sourceDigests) !== stableJson(sourceDigests))
             throw new Error('Rating V2 source digest mismatch');
           return;
         }
@@ -475,6 +458,35 @@ export async function validateBuildInputs(
           if (metadata.locale !== undefined)
             throw new Error('Player runtime artifact must be locale-neutral');
           assertPlayerRuntimeData(value);
+          return;
+        }
+        if (logicalPath === PLAYER_REFERENCE_URLS_ARTIFACT) {
+          const references = value as Record<string, unknown>;
+          if (
+            metadata.locale !== undefined ||
+            references?.schemaVersion !== 1 ||
+            manifest.playerProbabilityDigest !== PLAYER_PROBABILITY_DIGEST
+          )
+            throw new Error('Invalid player reference inventory');
+          for (const name of ['runtime', 'ratings']) {
+            const url = references[name];
+            if (typeof url !== 'string') throw new Error('Missing player reference URL');
+            const match = url.match(
+              /^\/generated\/player\/(runtime|ratings)-([a-f0-9]{64})\.json$/
+            );
+            if (match?.[1] !== name || manifest.artifacts[`static${url}`]?.sha256 !== match[2])
+              throw new Error(`Invalid player reference URL: ${url}`);
+          }
+          return;
+        }
+        if (logicalPath.startsWith('static/generated/player/')) {
+          if (
+            metadata.locale !== undefined ||
+            !['runtime', 'ratings'].some(
+              (name) => logicalPath === `static/generated/player/${name}-${metadata.sha256}.json`
+            )
+          )
+            throw new Error(`Invalid player reference artifact: ${logicalPath}`);
           return;
         }
         if (logicalPath === 'runtime/relic-score-recommendations.json') {
@@ -866,3 +878,4 @@ export async function validateBuildInputs(
   );
   return { manifest, rawRoot, textMaps, artifacts };
 }
+import { PLAYER_PROBABILITY_DIGEST, PLAYER_REFERENCE_URLS_ARTIFACT } from '../player-reference.js';

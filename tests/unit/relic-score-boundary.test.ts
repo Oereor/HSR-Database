@@ -7,14 +7,14 @@ describe('relic score architecture boundary', () => {
     const source = files
       .map((name) => readFileSync(`src/lib/relic-score/${name}`, 'utf8'))
       .join('\n');
-    expect(source).not.toMatch(/api\/_player\/enka|HSR-Relic-Simulator-Cross-Platform/);
+    expect(source).not.toMatch(/player\/enka|HSR-Relic-Simulator-Cross-Platform/);
     expect(source).not.toMatch(/\.display\b|parseFloat\(/);
   });
 
   it('keeps production normalization separate from farming and simulation code', () => {
     const source = [
       readFileSync('src/lib/relic-score/normalize.ts', 'utf8'),
-      readFileSync('api/_player/enka/pipeline.ts', 'utf8')
+      readFileSync('src/lib/relic-score/v2/normalize.ts', 'utf8')
     ].join('\n');
     expect(source).not.toMatch(/(?:from|import\s*\()[^\n]*(?:farming|probability|simulat)/i);
     expect(source).not.toMatch(/HSR-Relic-Simulator-Cross-Platform/);

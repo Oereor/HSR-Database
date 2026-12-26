@@ -108,7 +108,10 @@ for (const locale of ['zh-CN', 'en']) {
     for (const label of [entry.pathName!, entry.elementName!]) {
       const icon = card.getByRole('img', { name: label, exact: true });
       await expect(icon).toHaveAttribute('data-icon-missing', 'true');
-      await expect(icon).not.toHaveText('');
+      await expect(icon.locator('[data-image-fallback]')).toHaveCSS(
+        'background-image',
+        /\/generated-assets\/utility\/missing-image\.png/
+      );
       await expect(icon.locator('img')).toHaveCount(0);
     }
     const lightCone = lightCones.find((item) => item.id === '20000')!;
@@ -118,7 +121,10 @@ for (const locale of ['zh-CN', 'en']) {
       .getByRole('img', { name: lightCone.pathName!, exact: true });
     await pathIcon.scrollIntoViewIfNeeded();
     await expect(pathIcon).toHaveAttribute('data-icon-missing', 'true');
-    await expect(pathIcon).not.toHaveText('');
+    await expect(pathIcon.locator('[data-image-fallback]')).toHaveCSS(
+      'background-image',
+      /\/generated-assets\/utility\/missing-image\.png/
+    );
     await expect(pathIcon.locator('img')).toHaveCount(0);
   });
 }

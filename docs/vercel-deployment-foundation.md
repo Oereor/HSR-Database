@@ -4,6 +4,8 @@
 远端项目与分支设置由维护者配置。
 早期测量与 Maintenance-06 记录保留在[部署基础历史](investigations/vercel-deployment-foundation-history.md)。
 
+v4.8 的目标平台和切换前验收见[Cloudflare 部署与验收](cloudflare-deployment.md)。本指南记录共享构建、上游维护和 Vercel 迁移期间的回退路径。
+
 ## 构建输入与运行边界
 
 [upstream.lock.json](../upstream.lock.json)记录 TurnBasedGameData 和私有 HSR-Assets 的仓库地址与完整 commit SHA。
@@ -11,12 +13,12 @@
 TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表、CHS/EN TextMap 及动态 Config 目录；HSR-Assets 只检出 `manifest.json` 和 `assets/`。正式构建可用 `HSR_DATA_ROOT` 和 `HSR_ASSET_ROOT` 指定匹配 pin 的本地 checkout。
 具体表和文件数量随源码/pin 变化，不采用旧测量中的固定数量。
 
-所有 profile 准备消息、游戏数据、正式 V2 Benchmark 校验、普通与敌方视觉资产，随后调用 Vite 构建并检查基础输出。
+所有 profile 准备消息、游戏数据和视觉资产，校验角色评分配置与概率模型，随后调用 Vite 构建并检查基础输出。玩家资料改造后的部署及验收入口见 [Cloudflare 部署与验收](cloudflare-deployment.md)。
 统一资产管线验证源文件的哈希、格式、尺寸与需求覆盖，使用 staging 发布图像和 URL manifest。所有部署 profile 检查最终资源引用，完整 profile 还验证路由闭包。
 
 资料站由 adapter-static 输出到 `build/`，运行时不需要 sibling checkout、Git 或完整 TextMap。
-玩家信息另外使用 [api/player.ts](../api/player.ts)提供 Vercel 原生 `/api/player/` Function，运行时请求 Enka.Network，并使用服务端 runtime 数据与评分分布。
-`build/` 的静态 preview 与本地 Vite 开发服务不等于远端 Function；可选私有本地验收见[Enka mock 步骤](investigations/player-local-enka-mock.md#入口与安全)。
+v4.8 的 `/api/player/` 由 Cloudflare Player Worker 代理 Enka.Network，浏览器 Worker 根据随静态站发布的参考资源解析玩家资料、合成属性并计算评分。
+Vercel 对 v4.8 候选可验证静态输出。本地 Player 测试可使用 [Enka mock](investigations/player-local-enka-mock.md#入口与安全)或 Cloudflare 指南中的 workerd 验收。
 
 [敌方出现位置](architecture/localization-and-data-generation.md#enemy-appearances)分片由预渲染输出。各 profile 在输出检查时按 Manifest 验证两语模板清单和 revision。完整资源检查也扫描这些无扩展名文件。静态分片不计入页面路由数量。
 
@@ -26,7 +28,7 @@ TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表�
 
 | 命令                           | 额外验证职责                                                                        |
 | ------------------------------ | ----------------------------------------------------------------------------------- |
-| `pnpm deploy:build:preview`    | 轻量 Preview：准备输入、producer 检查、评分分布、资产覆盖与完整性、Vite 和输出检查 |
+| `pnpm deploy:build:preview`    | 轻量 Preview：准备输入、评分模型和发布状态检查、资产覆盖与完整性、Vite 和输出检查 |
 | `pnpm deploy:build:production` | Preview 基础加 build-input integrity、数据完整性和双语路由闭包  |
 | `pnpm ci:develop`              | Preview 基础加官方名称、type、lint 与 unit checks，提供轻量开发反馈                 |
 | `pnpm ci:validate`             | 完整输入与业务语义审计、repository checks、Production 等价资源与输出验证            |
@@ -43,15 +45,15 @@ Production 信任受保护发布流程已通过完整 correctness，完整语义
 所有编辑在 `develop`，不得直接修改 `main`。[ci.yml](../.github/workflows/ci.yml)按事件分流：
 
 - develop push 或目标为 develop 的 PR：运行 `pnpm ci:develop`，check 名为 `Development`。
-- 目标为 main 的 PR：运行 `pnpm ci:validate`，check 名为 `Correctness`；安装 Chromium 后复用 build 运行 `test:e2e:smoke`。
+- 目标为 main 的 PR：运行 `pnpm ci:validate`，check 名为 `Correctness`。安装 Chromium 后复用 build 运行 `test:e2e:smoke`，并验证桌面与移动端 Player Worker。
 
 项目策略允许 develop 直接 push；Development 是非 required 反馈，`develop → main` 应以 Correctness 验证新 merge candidate 后由人工审核。
 在 GitHub 分支保护中核对 `Correctness` 必须通过。Fork PR 的完整门禁报错并说明需维护者审核。审核后由维护者把候选放到受信任的同仓库分支，凭该分支的完整检查进入合并审批。
 
-## 手动 Preview 与 Production
+## Vercel 静态 Preview 与回退
 
 [vercel.json](../vercel.json)仅允许 main 的 Git 自动部署；develop push 不自动触发 Vercel Preview。
-需要远端页面/Function 验收时，在 GitHub **Actions → Vercel Preview Deployment → Run workflow** 选择分支。
+经维护者批准进行 Vercel 静态 Preview 验收时，在 GitHub **Actions → Vercel Preview Deployment → Run workflow** 选择分支。
 [Preview workflow](../.github/workflows/vercel-preview.yml) 按 `github.sha` 检出精确提交，使用 Node 24 和固定的 Vercel CLI 59.16.0 上传源码，由 Vercel 远端构建。
 按 SHA 检出会产生 detached HEAD。部署命令传入 `--meta githubDeployment=1` 和 `--meta "githubCommitRef=$GITHUB_REF_NAME"`，让 Vercel 按手动触发时选择的分支匹配 Preview 环境变量。例如从 `develop` 触发时，Vercel 可应用限定给 `develop` 的 `HSR_ASSETS_TOKEN`。
 workflow summary 提供 ref、commit 与 Preview URL。验收时可用 summary 中的 ref 核对 Vercel 部署元数据中的 `githubCommitRef`。
@@ -61,9 +63,9 @@ workflow summary 提供 ref、commit 与 Preview URL。验收时可用 summary �
 手动 workflow 需要存在于默认分支，Actions 才提供入口。`.vercelignore` 排除本地上游、生成产物与临时认证文件。
 
 Vercel 项目应设置 Node 24.x、冻结锁文件安装、build command `pnpm deploy:build`、output `build`，并为 Production / Preview 配置匹配的 `PUBLIC_SITE_URL`。
-同时核对 Git Integration 的 Production branch 为 main、Player Function 产物和所需运行设置；仓库文件不证明这些远端配置当前已生效。
+在 v4.8 合并前核对 Git Integration 的 Production branch 与自动部署行为，协调合并和 Cloudflare 切换顺序。已有配置允许 `main` 自动触发 Vercel Production。
 历史工具链核对见[2026-09-27 报告](investigations/runtime-toolchain-alignment-2026-09-27.md)。
-合并或 push 到 main 按项目发布流程触发 Git Integration Production；Production 操作需要明确批准。
+切换前记录最后一个通过页面及 Player API 验收的 Vercel 部署 ID、URL 和源码 SHA。若维护者批准回退，使用该已验证部署，并按切换记录恢复对应的域名与路由。回退后复核中英文首页、玩家查询、详情页和静态资源。
 不要为自动验收修改 Deployment Protection；环境或认证阻断时记录未验证项，交由维护者完成受阻检查。
 
 ## 私有资产认证
@@ -76,14 +78,14 @@ Vercel 项目应设置 Node 24.x、冻结锁文件安装、build command `pnpm d
 
 1. 核对正式游戏数据完整 SHA、发行证据和敌方索引。在干净的网站提交上运行 `pnpm assets:requirements --data-pin <发行数据SHA> --out data/audit/asset-requirements.json`。本地完整检出可设置匹配 pin 的 `HSR_DATA_ROOT`，用其 Git 历史准备首页证据。导出可在资产补齐前完成。
 2. 在 HSR-Assets 更新正式发行锁和证据，运行 `pnpm assets missing --requirements <网站需求文件>`，审阅缺失与待确认。按资产仓库指南准备原图、预演、批准并正式导入。正式导入核验发布结果并自动刷新报告，提交前核对归档、需求和报告差异。
-3. 正常发布迁移后，由定时 Update upstreams 或经批准的手动任务运行维护。自动化分支 `automation/update-upstreams-v2` 从当时的 `develop` 建立。审核所选 pin、候选覆盖、首页、官方名称、别名、专属光锥和评分结果，再审核进入 `develop` 的 PR。
-4. 正式发布通过指向 `main` 的 PR。确认该合并候选的 Correctness 和 E2E smoke，同意发布后通过既有 Git Integration 触发 Vercel Production 构建。需要平台行为验收时使用手动 Preview，并核对分支及实际部署 SHA。
+3. 恢复上游刷新由维护者另行决定。启用后，定时 Update upstreams 或经批准的手动任务从 `develop` 建立 `automation/update-upstreams-v2`。审核所选 pin、候选覆盖、首页、官方名称、别名、专属光锥和评分结果，再审核进入 `develop` 的 PR。
+4. 正式发布候选通过指向 `main` 的 PR 验证 Correctness 和 E2E。v4.8 发布验收、同 SHA 校验和域名切换见 [Cloudflare 部署与验收](cloudflare-deployment.md)。
 
 维护命令 `pnpm upstreams:update` 优先检查最新资产。必需缺图时才尝试现有资产 pin，认证、读取、摘要异常会失败。覆盖与回退诊断见 workflow artifact 和 `data/audit/asset-coverage-{candidate,locked}.json`。图片不足时先完成资产补件。评分来源变化时按[评分政策维护](relic-score-feature/profile-maintenance.md)审核。
 
 定时作业只在已查询 HEAD、选定锁、干净的网站树和工具链匹配同一可信作业最近七天内的完整成功摘要时快退。摘要不可用时执行完整路径。手动输入 `force` 或本地 `pnpm upstreams:update --force` 可执行全量验证。仅检查当前 pin 时运行 `pnpm upstreams:update --locked --force`，查看诊断并保留受跟踪文件。锁定本地验证可指定两个匹配的上游目录。
 
-定时任务读取默认分支的工作流。完成现有 `develop → main` 发布迁移并检查私有资产权限后，再验收首次定时运行。新工作流会核对自己的定义和所用 `develop` 代码版本。旧任务和旧 PR 的维护结果分别按其历史处理。
+定时任务读取默认分支的工作流。维护者另行恢复刷新后，验收首次定时运行及私有资产权限。工作流会核对自己的定义和所用 `develop` 代码版本。旧任务和旧 PR 的维护结果分别按其历史处理。
 
 ## 本地验证与清理
 

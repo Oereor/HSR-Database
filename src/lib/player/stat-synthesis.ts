@@ -26,7 +26,8 @@ import type {
   RuntimePropertyValue
 } from './runtime-data.js';
 import { formatPlayerDisplayNumber } from './display-number.js';
-import { playerMainAffixValue, playerRuntimeKey, playerSubAffixValue } from './runtime-data.js';
+import { resolvePlayerRelics, type ResolvedPlayerRelic } from './relic-affixes.js';
+import { traceLevelBonus, type PlayerTraceBonuses } from './trace-level.js';
 
 interface StatBuckets {
   base: number;
@@ -95,20 +96,10 @@ function staticProperties(
   });
 }
 
-function affixContribution(
-  affix: PlayerRuntimeAffix,
-  value: number,
-  source: 'relicMain' | 'relicSub',
-  sourceId: string,
-  diagnostics: PlayerSynthesisDiagnostic[]
-): PropertyContribution[] {
-  const resolved = contribution(String(affix.propertyType), value, source, sourceId, diagnostics);
-  return resolved ? [resolved] : [];
-}
-
 export function collectPropertyContributions(
   build: CanonicalPlayerCharacterBuild,
-  runtime: PlayerRuntimeData
+  runtime: PlayerRuntimeData,
+  relics = resolvePlayerRelics(build.relics, runtime)
 ): { contributions: PropertyContribution[]; diagnostics: PlayerSynthesisDiagnostic[] } {
   const diagnostics: PlayerSynthesisDiagnostic[] = [];
   const contributions: PropertyContribution[] = [];
@@ -154,32 +145,28 @@ export function collectPropertyContributions(
   }
 
   const setCounts = new Map<string, number>();
-  for (const relic of build.relics) {
-    const identity = runtime.relics[relic.tid];
+  for (const { source: relic, identity, main, subAffixes } of relics) {
     if (!identity) {
       diagnostics.push({ code: 'UNKNOWN_RELIC', sourceId: relic.tid });
       continue;
     }
     setCounts.set(identity.setId, (setCounts.get(identity.setId) ?? 0) + 1);
-    const main =
-      runtime.relicMainAffixes[playerRuntimeKey(identity.mainAffixGroup, relic.mainAffixId)];
     if (!main)
       diagnostics.push({
         code: 'UNKNOWN_AFFIX',
         sourceId: `${relic.tid}:main:${relic.mainAffixId}`
       });
-    else
-      contributions.push(
-        ...affixContribution(
-          main,
-          playerMainAffixValue(main, relic.level),
-          'relicMain',
-          `${relic.tid}:${relic.mainAffixId}`,
-          diagnostics
-        )
+    else {
+      const resolved = contribution(
+        String(main.affix.propertyType),
+        main.value,
+        'relicMain',
+        `${relic.tid}:${relic.mainAffixId}`,
+        diagnostics
       );
-    for (const sub of relic.subAffixes) {
-      const affix = runtime.relicSubAffixes[playerRuntimeKey(identity.subAffixGroup, sub.affixId)];
+      if (resolved) contributions.push(resolved);
+    }
+    for (const { source: sub, affix, value } of subAffixes) {
       if (!affix) {
         diagnostics.push({
           code: 'UNKNOWN_AFFIX',
@@ -187,15 +174,14 @@ export function collectPropertyContributions(
         });
         continue;
       }
-      contributions.push(
-        ...affixContribution(
-          affix,
-          playerSubAffixValue(affix, sub.cnt, sub.step ?? 0),
-          'relicSub',
-          `${relic.tid}:${sub.affixId}`,
-          diagnostics
-        )
+      const resolved = contribution(
+        String(affix.propertyType),
+        value,
+        'relicSub',
+        `${relic.tid}:${sub.affixId}`,
+        diagnostics
       );
+      if (resolved) contributions.push(resolved);
     }
   }
 
@@ -260,9 +246,10 @@ export function finalizePlayerStats(buckets: Partial<Record<PlayerStatTarget, St
 
 export function synthesizePlayerCharacter(
   build: CanonicalPlayerCharacterBuild,
-  runtime: PlayerRuntimeData
+  runtime: PlayerRuntimeData,
+  relics?: ResolvedPlayerRelic[]
 ): SynthesizedPlayerCharacterBuild {
-  const collected = collectPropertyContributions(build, runtime);
+  const collected = collectPropertyContributions(build, runtime, relics);
   const failed = collected.diagnostics.length > 0;
   const finalized = failed
     ? { stats: [] as PlayerStat[], values: {} as Partial<Record<string, number>> }
@@ -278,11 +265,14 @@ export function synthesizePlayerCharacter(
 
 export function synthesizePlayerProfile(
   profile: CanonicalPlayerProfile,
-  runtime: PlayerRuntimeData
+  runtime: PlayerRuntimeData,
+  relics?: ResolvedPlayerRelic[][]
 ): ResolvedCanonicalPlayerProfile {
   return {
     profile,
-    characters: profile.characters.map((build) => synthesizePlayerCharacter(build, runtime))
+    characters: profile.characters.map((build, index) =>
+      synthesizePlayerCharacter(build, runtime, relics?.[index])
+    )
   };
 }
 
@@ -295,57 +285,52 @@ function resolvedAffix(affix: PlayerRuntimeAffix, value: number): PlayerRelicAff
   };
 }
 
-function resolvedSubAffix(
-  affix: PlayerRuntimeAffix,
-  value: number,
-  count: number
-): PlayerRelicSubAffix {
-  return { ...resolvedAffix(affix, value), count };
-}
-
-function presentRelic(
-  relic: CanonicalPlayerCharacterBuild['relics'][number],
-  runtime: PlayerRuntimeData
-): PlayerRelic {
-  const identity = runtime.relics[relic.tid];
+function presentRelic({
+  source: relic,
+  identity,
+  main,
+  subAffixes
+}: ResolvedPlayerRelic): PlayerRelic {
   if (!identity)
     return { type: relic.type, setId: '', level: relic.level, mainAffix: null, subAffixes: [] };
-  const main =
-    runtime.relicMainAffixes[playerRuntimeKey(identity.mainAffixGroup, relic.mainAffixId)];
+  const presentedSubAffixes: PlayerRelicSubAffix[] = [];
+  for (const { source, affix, value } of subAffixes)
+    if (affix) presentedSubAffixes.push({ ...resolvedAffix(affix, value), count: source.cnt });
   return {
     type: relic.type,
     setId: identity.setId,
     level: relic.level,
     ...(identity.rarity === undefined ? {} : { rarity: identity.rarity }),
-    mainAffix: main ? resolvedAffix(main, playerMainAffixValue(main, relic.level)) : null,
-    subAffixes: relic.subAffixes.flatMap((sub) => {
-      const affix = runtime.relicSubAffixes[playerRuntimeKey(identity.subAffixGroup, sub.affixId)];
-      return affix
-        ? [resolvedSubAffix(affix, playerSubAffixValue(affix, sub.cnt, sub.step ?? 0), sub.cnt)]
-        : [];
-    })
+    mainAffix: main ? resolvedAffix(main.affix, main.value) : null,
+    subAffixes: presentedSubAffixes
   };
 }
 
 function effectiveTraceLevel(
   build: CanonicalPlayerCharacterBuild,
   trace: CanonicalPlayerCharacterBuild['traces'][number],
-  runtime: PlayerRuntimeData
+  runtime: PlayerRuntimeData,
+  bonuses?: PlayerTraceBonuses
 ): number {
-  const skillIds = new Set(runtime.traces[trace.pointId]?.skillIds ?? []);
-  let bonus = 0;
-  for (let rank = 1; rank <= build.eidolon; rank += 1) {
-    const matching = (runtime.eidolonSkillLevels[build.avatarId]?.[String(rank)] ?? [])
-      .filter((entry) => skillIds.has(entry.skillId))
-      .map((entry) => entry.levelDelta);
-    bonus += matching.length ? Math.max(...matching) : 0;
+  if (bonuses) {
+    const cumulative = bonuses[build.avatarId]?.[trace.pointId];
+    return trace.rawLevel + (cumulative?.[Math.min(build.eidolon, cumulative.length - 1)] ?? 0);
   }
-  return trace.rawLevel + bonus;
+  return (
+    trace.rawLevel +
+    traceLevelBonus(
+      runtime.traces[trace.pointId]?.skillIds,
+      runtime.eidolonSkillLevels[build.avatarId],
+      build.eidolon
+    )
+  );
 }
 
 export function presentCanonicalPlayerProfile(
   resolved: ResolvedCanonicalPlayerProfile,
-  runtime: PlayerRuntimeData
+  runtime: PlayerRuntimeData,
+  relics?: ResolvedPlayerRelic[][],
+  traceBonuses?: PlayerTraceBonuses
 ): PlayerProfile {
   const profile = resolved.profile;
   return {
@@ -363,7 +348,7 @@ export function presentCanonicalPlayerProfile(
     characterCount: profile.records?.avatarCount ?? null,
     lightConeCount: profile.records?.equipmentCount ?? null,
     achievementCount: profile.records?.achievementCount ?? null,
-    characters: resolved.characters.map(({ build, stats }) => ({
+    characters: resolved.characters.map(({ build, stats }, index) => ({
       buildId: build.buildId,
       characterId: build.avatarId,
       display: build.display,
@@ -376,7 +361,7 @@ export function presentCanonicalPlayerProfile(
       },
       skillTree: build.traces.map((trace) => ({
         id: trace.pointId,
-        level: effectiveTraceLevel(build, trace, runtime)
+        level: effectiveTraceLevel(build, trace, runtime, traceBonuses)
       })),
       lightCone: build.lightCone
         ? {
@@ -386,7 +371,7 @@ export function presentCanonicalPlayerProfile(
             promotion: build.lightCone.promotion
           }
         : null,
-      relics: build.relics.map((relic) => presentRelic(relic, runtime)),
+      relics: (relics?.[index] ?? resolvePlayerRelics(build.relics, runtime)).map(presentRelic),
       stats
     }))
   };

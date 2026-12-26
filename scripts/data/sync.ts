@@ -8,6 +8,11 @@ import {
   projectEnhancementComparison
 } from './projection/enhancement-comparison.js';
 import { createHash } from 'node:crypto';
+import {
+  buildPlayerReferences,
+  PLAYER_PROBABILITY_DIGEST,
+  PLAYER_REFERENCE_URLS_ARTIFACT
+} from './player-reference.js';
 import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,11 +60,7 @@ import {
 } from './avatar-special-skills.js';
 import { characterLdSourceNames, characterLdSourceSpecs } from './character-sources.js';
 import { DATA_GENERATION_TABLE_NAMES } from './source-requirements.js';
-import {
-  buildRatingV2Profiles,
-  readRatingV2PolicyInput,
-  readRatingV2BenchmarkInput
-} from './relic-rating-v2.js';
+import { buildRatingV2Profiles, readRatingV2PolicyInput } from './relic-rating-v2.js';
 import { gameTextToPlain, normalizeGameText } from '../../src/lib/domain/game-text.js';
 import { buildPlayerEquipmentCatalog } from '../../src/lib/player/equipment.js';
 import { collectEndgameSearchTargets } from '../../src/lib/domain/search-index.js';
@@ -1182,6 +1183,10 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
         );
   };
   await writeArtifact(nextGeneratedRoot, 'runtime/player.json', playerRuntimeData);
+  const playerReferences = buildPlayerReferences(playerRuntimeData, ratingV2Profiles);
+  await writeArtifact(nextGeneratedRoot, PLAYER_REFERENCE_URLS_ARTIFACT, playerReferences.urls);
+  for (const { file, value } of playerReferences.assets)
+    await writeArtifact(nextStaticGeneratedRoot, file, value, {}, `static/generated/${file}`);
   await writeArtifact(nextGeneratedRoot, TEAM_RECOMMENDATIONS_ARTIFACT, teamRecommendations);
   await writeArtifact(nextGeneratedRoot, 'runtime/relic-rating-v2.json', ratingV2Profiles);
   await writeArtifact(
@@ -1304,7 +1309,7 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
     schemaVersion: DATA_MANIFEST_SCHEMA_VERSION,
     signatureInput: signatures.metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput()).metadata,
-    ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
+    playerProbabilityDigest: PLAYER_PROBABILITY_DIGEST,
     sourceCommit: commit,
     sourceVersion,
     ...gameVersion,

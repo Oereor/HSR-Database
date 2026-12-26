@@ -1,6 +1,7 @@
 .git/
 .upstream/
 .vercel/
+.wrangler/
 .pnpm-store/
 .vite/
 .svelte-kit/

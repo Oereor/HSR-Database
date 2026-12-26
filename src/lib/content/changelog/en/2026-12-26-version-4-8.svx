@@ -1,0 +1,10 @@
+---
+title: 'HSR v4.8 Is Now Live'
+---
+
+The homepage now displays new Characters, Light Cones, Relics, and Enemy Creatures. Updates to Endgame modes are also included: 
+
+1. **MoC** "Lotus of Afterlife"; 
+2. **PF** "Painted Mortal Realm"; 
+3. **AS** "Militant Celestial"; 
+4. **AA** "Glee and Gloom". 

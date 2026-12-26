@@ -11,14 +11,20 @@ export function calculateEffectiveHits(
   piece: NormalizedRelicPiece,
   recommendation: RelicScoreRecommendation
 ): EffectiveHits {
-  const recommended = new Set(recommendation.subStatPropertyTypes);
   let known = 0;
   let unknownRecommendedSubstats = 0;
   for (const sub of piece.substats) {
-    if (!recommended.has(sub.key)) continue;
+    if (!recommendation.subStatPropertyTypes.includes(sub.key)) continue;
     if (sub.rollCount.status === 'exact') known += sub.rollCount.count;
     else unknownRecommendedSubstats++;
   }
+  return summarizeEffectiveHits(known, unknownRecommendedSubstats);
+}
+
+export function summarizeEffectiveHits(
+  known: number,
+  unknownRecommendedSubstats: number
+): EffectiveHits {
   return {
     status: unknownRecommendedSubstats ? (known ? 'partial' : 'unavailable') : 'exact',
     known,

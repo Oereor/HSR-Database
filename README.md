@@ -21,18 +21,11 @@
 SvelteKit / Svelte、TypeScript、Vite、Tailwind CSS、Paraglide、FlexSearch 与 pnpm。
 
 资料页面为静态构建，无需实时依赖上游的数据仓库。
-玩家公开信息由 Vercel 原生 `/api/player/` Function 查询 Enka.Network。
+Cloudflare Player Worker 通过同源 `/api/player/` 查询 Enka.Network。浏览器 Worker 解析资料、计算属性和遗器评分。
 
 ## 快速本地启动
 
-需要 **Node.js 24.x、pnpm 11.9.0 与 Git**。两个上游与网站保持独立仓库，按以下目录准备：
-
-```text
-workspace/
-├── TurnBasedGameData/
-├── HSR-Assets/         # 私有视觉资产归档
-└── HSR-Database/
-```
+需要 **Node.js 24.x、pnpm 11.9.0 与 Git**。构建输入、路径和代理配置见[开发指南](docs/development.md#环境变量与启动)。
 
 在 `HSR-Database/` 的 `develop` 分支执行：
 
@@ -42,7 +35,6 @@ pnpm dev
 ```
 
 默认开发地址为 `http://127.0.0.1:4174`，以终端输出为准。
-自定义路径、站点 URL 和代理配置见[开发指南](docs/development.md#环境变量与启动)。
 
 ## 文档
 
@@ -51,9 +43,9 @@ pnpm dev
 
 ## 数据来源与致谢
 
-- [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData)：本站主要的游戏数据来源。
-- HSR-Assets 私有归档提供网站视觉素材。感谢 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 和 [Nanoka](https://static.nanoka.cc) 提供历史基线素材。
-- [Enka.Network](https://enka.network/)：玩家公开信息查询服务。
+- 结构化游戏数据来自 [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData)。
+- 感谢 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 提供视觉素材，以及 [nanoka](https://static.nanoka.cc) 提供敌方图像参考。
+- 玩家公开信息来自 [Enka.Network](https://enka.network/)。
 
 特别感谢以上项目、社区服务及其维护者。
 

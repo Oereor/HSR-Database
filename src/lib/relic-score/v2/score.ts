@@ -1,31 +1,23 @@
 import type { RelicSlot } from '../../domain/types.js';
-import { lookupDenseCdf } from '../benchmark/cdf.js';
 import type { RelicScoreReferenceData } from '../reference.js';
 import { RELIC_SLOTS, RELIC_SCORE_CONFIG } from '../scoring-config.js';
 import {
-  calculateEffectiveHits,
   evaluateSetIntegrity,
+  summarizeEffectiveHits,
   type EffectiveHits,
   type SetIntegrity
 } from '../metrics.js';
-import { isRelicStatKey, relicStatSemantics } from '../stat-registry.js';
+import { isRelicStatKey, relicStatSemantics, type RelicStatKey } from '../stat-registry.js';
 import type { NormalizedRelicPiece } from '../types.js';
-import { subUtilityTerm, ratingV2RawSubUtility } from './utility.js';
+import { substatRollEquivalent, weightedSubUtility } from './utility.js';
 import type { RatingV2Profile } from './profile.js';
-import type { RatingV2BuildInput } from './normalize.js';
-import {
-  ratingV2SubDigest,
-  validateRatingV2Benchmark,
-  type RatingV2Benchmark,
-  type RatingV2ExpectedBenchmark
-} from './benchmark.js';
-
+import type { NormalizedPlayerBuildInput, RatingV2BuildInput } from './normalize.js';
 export const RATING_V2_ALPHA = 0.35;
 export type RatingV2Reason =
   | 'profile-unavailable'
   | 'profile-review-required'
   | 'main-weight-unavailable'
-  | 'benchmark-unavailable'
+  | 'distribution-unavailable'
   | 'piece-unavailable'
   | 'incomplete-build';
 export type RatingV2Result<T> =
@@ -38,7 +30,7 @@ export interface RatingV2Piece {
   mainCompletion: number | null;
   mainContribution: number;
   subContribution: number;
-  benchmarkPercentile: number;
+  substatPercentile: number;
   rawSubUtility: number;
   effectiveHits: EffectiveHits;
   substats: Array<{
@@ -57,16 +49,30 @@ export interface RatingV2Build {
   setIntegrity: SetIntegrity;
   effectiveHits: EffectiveHits;
 }
-export interface RatingV2Sources {
-  profile?: RatingV2Profile;
+export type RatingV2ScoringProfile = Pick<
+  RatingV2Profile,
+  | 'characterId'
+  | 'status'
+  | 'anomalies'
+  | 'slots'
+  | 'recommendation'
+  | 'subWeights'
+  | 'mainWeights'
+  | 'effectiveSubWeights'
+>;
+
+interface RatingV2SourceProfile {
+  profile?: RatingV2ScoringProfile;
   reference: RelicScoreReferenceData;
-  benchmark?: RatingV2Benchmark;
-  expected: RatingV2ExpectedBenchmark;
-  sourceCommit: string;
-  /** Set only by the server/maintenance caller after complete artifact validation. */
-  benchmarkValidated?: true;
 }
+
+export interface RatingV2Sources extends RatingV2SourceProfile {
+  percentile(piece: NormalizedRelicPiece): number;
+}
+
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+const isFraction = (value: number | null) =>
+  value !== null && Number.isFinite(value) && value >= 0 && value <= 1;
 export function ratingV2Contributions(
   mode: RatingV2Piece['mainMode'],
   suitability: number | null,
@@ -75,11 +81,9 @@ export function ratingV2Contributions(
   alpha = RATING_V2_ALPHA
 ) {
   if (
-    ![percentile, alpha].every((value) => Number.isFinite(value) && value >= 0 && value <= 1) ||
-    (mode === 'continuous' &&
-      ![suitability, completion].every(
-        (value) => value !== null && Number.isFinite(value) && value >= 0 && value <= 1
-      ))
+    !isFraction(percentile) ||
+    !isFraction(alpha) ||
+    (mode === 'continuous' && (!isFraction(suitability) || !isFraction(completion)))
   )
     throw new Error('Invalid Rating V2 contribution input');
   const mainContribution = mode === 'continuous' ? alpha * suitability! * completion! : 0;
@@ -90,11 +94,44 @@ export function ratingV2Contributions(
     score: 100 * clamp(mainContribution + subContribution)
   };
 }
-export function scoreRatingV2Piece(
+function validPieceShape(piece: NormalizedRelicPiece): boolean {
+  if (
+    !RELIC_SLOTS.includes(piece.slot) ||
+    !isRelicStatKey(piece.mainStat.key) ||
+    !relicStatSemantics(piece.mainStat.key).mainSlots.includes(piece.slot) ||
+    !Number.isFinite(piece.mainStat.value) ||
+    piece.mainStat.value <= 0 ||
+    !Number.isSafeInteger(piece.rarity) ||
+    !Number.isSafeInteger(piece.level) ||
+    piece.level < 0
+  )
+    return false;
+  const seen = new Set<RelicStatKey>();
+  for (const sub of piece.substats) {
+    if (
+      !isRelicStatKey(sub.key) ||
+      !relicStatSemantics(sub.key).canBeSubstat ||
+      sub.key === piece.mainStat.key ||
+      seen.has(sub.key) ||
+      !Number.isFinite(sub.value) ||
+      sub.value <= 0 ||
+      !Number.isSafeInteger(sub.occurrenceCount) ||
+      sub.occurrenceCount < 1 ||
+      !Number.isSafeInteger(sub.cumulativeStep) ||
+      sub.cumulativeStep < 0
+    )
+      return false;
+    seen.add(sub.key);
+  }
+  return true;
+}
+
+function scorePiece(
   piece: NormalizedRelicPiece,
   characterId: string,
   sources: RatingV2Sources,
-  alpha = RATING_V2_ALPHA
+  alpha: number,
+  normalizedByPlayer: boolean
 ): RatingV2Result<RatingV2Piece> {
   const unavailable = (reason: RatingV2Reason): RatingV2Result<RatingV2Piece> => ({
     status: 'unavailable',
@@ -105,31 +142,11 @@ export function scoreRatingV2Piece(
   if (profile.status !== 'ready' || profile.anomalies.length)
     return unavailable('profile-review-required');
   if (
-    !RELIC_SLOTS.includes(piece.slot) ||
-    !isRelicStatKey(piece.mainStat.key) ||
-    !relicStatSemantics(piece.mainStat.key).mainSlots.includes(piece.slot) ||
-    !Number.isFinite(piece.mainStat.value) ||
-    piece.mainStat.value <= 0 ||
-    !Number.isSafeInteger(piece.rarity) ||
     piece.rarity < 1 ||
     piece.rarity > 5 ||
-    !Number.isSafeInteger(piece.level) ||
-    piece.level < 0 ||
     piece.level > piece.rarity * 3 ||
     piece.substats.length > 4 ||
-    new Set(piece.substats.map((sub) => sub.key)).size !== piece.substats.length ||
-    piece.substats.some(
-      (sub) =>
-        !isRelicStatKey(sub.key) ||
-        !relicStatSemantics(sub.key).canBeSubstat ||
-        sub.key === piece.mainStat.key ||
-        !Number.isFinite(sub.value) ||
-        sub.value <= 0 ||
-        !Number.isSafeInteger(sub.occurrenceCount) ||
-        sub.occurrenceCount < 1 ||
-        !Number.isSafeInteger(sub.cumulativeStep) ||
-        sub.cumulativeStep < 0
-    )
+    (!normalizedByPlayer && !validPieceShape(piece))
   )
     return unavailable('piece-unavailable');
   const reference = sources.reference.mainAt15[piece.slot]?.[piece.mainStat.key];
@@ -142,36 +159,41 @@ export function scoreRatingV2Piece(
     (!state || !(slot.maximum! > 0) || !Number.isFinite(slot.maximum))
   )
     return unavailable('main-weight-unavailable');
-  if (!sources.benchmark) return unavailable('benchmark-unavailable');
-  try {
-    if (!sources.benchmarkValidated)
-      validateRatingV2Benchmark(sources.benchmark, sources.expected, sources.sourceCommit);
-  } catch {
-    return unavailable('benchmark-unavailable');
-  }
-  const distribution =
-    sources.benchmark.distributions[characterId]?.[piece.slot]?.[piece.mainStat.key];
-  if (
-    !distribution ||
-    sources.benchmark.metadata.samplingDigest !== sources.expected.samplingDigest ||
-    ratingV2SubDigest(profile) !== sources.expected.profileDigests[characterId] ||
-    sources.benchmark.metadata.profileDigests[characterId] !==
-      sources.expected.profileDigests[characterId] ||
-    distribution.identityDigest !==
-      sources.expected.identities[`${characterId}:${piece.slot}:${piece.mainStat.key}`]
-  )
-    return unavailable('benchmark-unavailable');
   try {
     const weights = profile.effectiveSubWeights;
-    const highRoll = (key: NormalizedRelicPiece['mainStat']['key']) =>
-      sources.reference.subHighRoll[key]!;
-    const rawSubUtility = ratingV2RawSubUtility(piece.substats, weights, highRoll);
-    const percentile = lookupDenseCdf(distribution.quantiles, rawSubUtility);
+    const recommended = profile.recommendation.subStatPropertyTypes;
+    const substats: RatingV2Piece['substats'] = [];
+    let rawSubUtility = 0;
+    let known = 0;
+    let unknown = 0;
+    for (const sub of piece.substats) {
+      const { key } = sub;
+      const weight = weights[key] ?? 0;
+      const rollEq = substatRollEquivalent(sub.value, sources.reference.subHighRoll[key]!);
+      const utility = weightedSubUtility(rollEq, weight);
+      rawSubUtility += utility;
+      let effectiveHit: number | null = 0;
+      if (recommended.includes(key)) {
+        if (sub.rollCount.status === 'exact') {
+          effectiveHit = sub.rollCount.count;
+          known += effectiveHit;
+        } else {
+          effectiveHit = null;
+          unknown++;
+        }
+      }
+      substats.push({ key, weight, rollEq, utility, effectiveHit });
+    }
+    let percentile;
+    try {
+      percentile = sources.percentile(piece);
+    } catch {
+      return unavailable('distribution-unavailable');
+    }
     const mainSuitability =
       slot.mode === 'continuous' ? clamp(state!.weight / slot.maximum!) : null;
     const mainCompletion =
       slot.mode === 'continuous' ? clamp(piece.mainStat.value / reference) : null;
-    const recommended = new Set(profile.recommendation.subStatPropertyTypes);
     return {
       status: 'available',
       value: {
@@ -180,60 +202,61 @@ export function scoreRatingV2Piece(
         mainSuitability,
         mainCompletion,
         ...ratingV2Contributions(slot.mode, mainSuitability, mainCompletion, percentile, alpha),
-        benchmarkPercentile: percentile,
+        substatPercentile: percentile,
         rawSubUtility,
-        effectiveHits: calculateEffectiveHits(piece, profile.recommendation),
-        substats: piece.substats.map((sub) => ({
-          key: sub.key,
-          weight: weights[sub.key] ?? 0,
-          rollEq: sub.value / highRoll(sub.key),
-          utility: subUtilityTerm(sub.value, highRoll(sub.key), weights[sub.key] ?? 0),
-          effectiveHit: recommended.has(sub.key)
-            ? sub.rollCount.status === 'exact'
-              ? sub.rollCount.count
-              : null
-            : 0
-        }))
+        effectiveHits: summarizeEffectiveHits(known, unknown),
+        substats
       }
     };
   } catch {
     return unavailable('piece-unavailable');
   }
 }
-export function scoreRatingV2Build(
-  input: RatingV2BuildInput,
+export function scoreRatingV2Piece(
+  piece: NormalizedRelicPiece,
+  characterId: string,
   sources: RatingV2Sources,
   alpha = RATING_V2_ALPHA
+): RatingV2Result<RatingV2Piece> {
+  return scorePiece(piece, characterId, sources, alpha, false);
+}
+
+function scoreBuild(
+  input: RatingV2BuildInput,
+  sources: RatingV2Sources,
+  alpha: number,
+  normalizedByPlayer: boolean
 ) {
-  const pieces = input.relics.map((piece) =>
-    scoreRatingV2Piece(piece, input.characterId, sources, alpha)
-  );
-  const slots = new Set(input.relics.map((piece) => piece.slot));
+  const pieces: RatingV2Result<RatingV2Piece>[] = [];
+  const slots = new Set<RelicSlot>();
+  let unavailable: { status: 'unavailable'; reason: RatingV2Reason } | undefined;
+  let mainContribution = 0;
+  let subContribution = 0;
+  let known = 0;
+  let unknown = 0;
+  for (const piece of input.relics) {
+    const scored = scorePiece(piece, input.characterId, sources, alpha, normalizedByPlayer);
+    pieces.push(scored);
+    slots.add(piece.slot);
+    if (scored.status === 'unavailable') {
+      unavailable ??= scored;
+      continue;
+    }
+    const weight = RELIC_SCORE_CONFIG.slots[piece.slot];
+    mainContribution += weight * scored.value.mainContribution;
+    subContribution += weight * scored.value.subContribution;
+    known += scored.value.effectiveHits.known;
+    unknown += scored.value.effectiveHits.unknownRecommendedSubstats;
+  }
   let build: RatingV2Result<RatingV2Build>;
   if (slots.size !== input.relics.length)
     build = { status: 'unavailable', reason: 'piece-unavailable' };
   else if (RELIC_SLOTS.some((slot) => !slots.has(slot)))
     build = { status: 'unavailable', reason: 'incomplete-build' };
-  else if (pieces.some((piece) => piece.status !== 'available'))
-    build = pieces.find((piece) => piece.status !== 'available') as Extract<
-      typeof build,
-      { status: 'unavailable' }
-    >;
+  else if (unavailable) build = unavailable;
   else {
-    const available = pieces.map(
-      (piece) => (piece as Extract<typeof piece, { status: 'available' }>).value
-    );
-    const weighted = (key: 'mainContribution' | 'subContribution') =>
-      available.reduce((sum, piece) => sum + RELIC_SCORE_CONFIG.slots[piece.slot] * piece[key], 0);
-    const mainContribution = weighted('mainContribution');
-    const subContribution = weighted('subContribution');
     const statCompletion = clamp(mainContribution + subContribution);
     const setIntegrity = evaluateSetIntegrity(input.relics, sources.profile!.recommendation);
-    const known = available.reduce((sum, piece) => sum + piece.effectiveHits.known, 0);
-    const unknown = available.reduce(
-      (sum, piece) => sum + piece.effectiveHits.unknownRecommendedSubstats,
-      0
-    );
     build = {
       status: 'available',
       value: {
@@ -242,14 +265,25 @@ export function scoreRatingV2Build(
         mainContribution,
         subContribution,
         setIntegrity,
-        effectiveHits: {
-          status: unknown ? (known ? 'partial' : 'unavailable') : 'exact',
-          known,
-          unknownRecommendedSubstats: unknown,
-          total: unknown ? null : known
-        }
+        effectiveHits: summarizeEffectiveHits(known, unknown)
       }
     };
   }
   return { build, pieces };
+}
+
+export function scoreRatingV2Build(
+  input: RatingV2BuildInput,
+  sources: RatingV2Sources,
+  alpha = RATING_V2_ALPHA
+) {
+  return scoreBuild(input, sources, alpha, false);
+}
+
+/** Fresh pieces from the Player normalizer already satisfy the per-affix shape checks. */
+export function scoreNormalizedPlayerBuild(
+  input: NormalizedPlayerBuildInput,
+  sources: RatingV2Sources
+) {
+  return scoreBuild(input, sources, RATING_V2_ALPHA, true);
 }

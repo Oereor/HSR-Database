@@ -15,7 +15,7 @@ export function relicScoreUnavailableMessage(reason: RatingV2Reason): string {
       return m.player_relic_rating_v2_main_unavailable();
     case 'profile-unavailable':
       return m.player_relic_score_profile_unavailable();
-    case 'benchmark-unavailable':
+    case 'distribution-unavailable':
       return m.player_relic_score_benchmark_unavailable();
     case 'incomplete-build':
       return m.player_relic_score_incomplete_build();

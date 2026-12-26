@@ -8,8 +8,6 @@ import type {
 } from './probability-model.js';
 import type { SeededRng } from './prng.js';
 
-export { NATURAL_GENERATOR_VERSION } from '../benchmark/versions.js';
-
 export interface GeneratedNaturalRelic {
   slot: RelicSlot;
   rarity: 5;

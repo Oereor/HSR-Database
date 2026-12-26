@@ -5,10 +5,7 @@ import {
   assertRelicScoreRecommendations,
   type RelicScoreRecommendation
 } from '../../src/lib/relic-score/recommendations.js';
-import {
-  benchmarkSha256,
-  stableBenchmarkSerialize
-} from '../../src/lib/relic-score/benchmark/identity.js';
+import { stableJsonSha256, stableJson } from './stable-json.js';
 import {
   deriveRatingV2Profile,
   validateRatingV2Profile,
@@ -22,20 +19,29 @@ import {
 } from '../../src/lib/relic-score/v2/profile.js';
 import { isRelicStatKey } from '../../src/lib/relic-score/stat-registry.js';
 import { mergeConfigSources, readTable } from './raw.js';
-import {
-  assertRatingV2Overrides,
-  exceptionsFor,
-  type RatingV2Overrides
-} from '../../src/lib/relic-score/v2/overrides.js';
+import { assertRatingV2Overrides, exceptionsFor } from '../../src/lib/relic-score/v2/overrides.js';
 import {
   RATING_V2_SOURCE_NAMES,
   type RatingV2SourceDigests
 } from '../../src/lib/relic-score/v2/source-identity.js';
 
-export const ratingV2PolicyFile = path.resolve(
+const ratingV2PolicyFile = path.resolve(
   import.meta.dirname,
   '../../data/relic-score/v2/profile-overrides.json'
 );
+export function assertRatingV2PublicationReady(
+  profiles: Pick<RatingV2Profiles, 'sourceCommit' | 'profiles'>,
+  expectedCommit: string
+): void {
+  if (profiles.sourceCommit !== expectedCommit)
+    throw new Error('Rating V2 source differs from upstream lock');
+  const blockers = profiles.profiles.filter((profile) => profile.status !== 'ready');
+  if (blockers.length)
+    throw new Error(
+      `Rating V2 review blockers: ${blockers.map((profile) => profile.characterId).join(',')}`
+    );
+}
+
 export async function readRatingV2PolicyInput(file = ratingV2PolicyFile) {
   const bytes = await readFile(file);
   return {
@@ -45,20 +51,6 @@ export async function readRatingV2PolicyInput(file = ratingV2PolicyFile) {
       bytes: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex')
     }
-  };
-}
-
-export async function readRatingV2BenchmarkInput() {
-  const root = path.resolve(import.meta.dirname, '../../data/relic-score/v2');
-  const [benchmark, audit] = await Promise.all([
-    readFile(path.join(root, 'farming-benchmarks.json')),
-    readFile(path.join(root, 'benchmark-generation-audit.json'))
-  ]);
-  return {
-    schemaVersion: 4 as const,
-    bytes: benchmark.length,
-    sha256: createHash('sha256').update(benchmark).digest('hex'),
-    auditSha256: createHash('sha256').update(audit).digest('hex')
   };
 }
 
@@ -211,11 +203,11 @@ export async function buildRatingV2Profiles(
     algorithmVersion: 2,
     sourceCommit,
     sourceDigests,
-    overrideDigest: benchmarkSha256(policy),
+    overrideDigest: stableJsonSha256(policy),
     mainMappingVersion: MAIN_MAPPING_VERSION,
     subMappingVersion: SUB_MAPPING_VERSION,
     utilityVersion: UTILITY_VERSION,
-    semanticDigest: benchmarkSha256(profiles),
+    semanticDigest: stableJsonSha256(profiles),
     profiles
   };
 }
@@ -223,7 +215,7 @@ export async function ratingV2SourceDigests(root: string): Promise<RatingV2Sourc
   return Object.fromEntries(
     await Promise.all(
       RATING_V2_SOURCE_NAMES.map(
-        async (name) => [name, benchmarkSha256(await readTable(root, name))] as const
+        async (name) => [name, stableJsonSha256(await readTable(root, name))] as const
       )
     )
   ) as RatingV2SourceDigests;
@@ -249,7 +241,7 @@ export function assertRatingV2Profiles(
   value: unknown,
   expectedIds: readonly string[],
   sourceCommit: string,
-  policy: RatingV2Overrides
+  policy: unknown
 ): asserts value is RatingV2Profiles {
   const artifact = record(value);
   if (
@@ -260,16 +252,16 @@ export function assertRatingV2Profiles(
     artifact.mainMappingVersion !== MAIN_MAPPING_VERSION ||
     artifact.subMappingVersion !== SUB_MAPPING_VERSION ||
     artifact.utilityVersion !== UTILITY_VERSION ||
-    artifact.overrideDigest !== benchmarkSha256(policy) ||
+    artifact.overrideDigest !== stableJsonSha256(policy) ||
     !Array.isArray(artifact.profiles) ||
-    benchmarkSha256(artifact.profiles) !== artifact.semanticDigest
+    stableJsonSha256(artifact.profiles) !== artifact.semanticDigest
   )
     throw new Error('Invalid/stale Rating V2 profile artifact');
   const profiles = artifact.profiles as RatingV2Profiles['profiles'];
   assertRatingV2Overrides(policy, expectedIds, artifact.sourceDigests as RatingV2SourceDigests);
   if (
-    stableBenchmarkSerialize(profiles.map((profile) => profile.characterId).sort()) !==
-    stableBenchmarkSerialize([...expectedIds].sort())
+    stableJson(profiles.map((profile) => profile.characterId).sort()) !==
+    stableJson([...expectedIds].sort())
   )
     throw new Error('Rating V2 profile closure mismatch');
   for (const profile of profiles) {

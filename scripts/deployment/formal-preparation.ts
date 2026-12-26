@@ -61,9 +61,7 @@ export async function prepareFormalBuild(options: FormalPreparationOptions = {})
   await stage('data-ensure', () =>
     run(options.forceData ? ['data:ensure', '--force'] : ['data:ensure'], childEnv)
   );
-  await stage('relic-score-benchmarks-validate', () =>
-    run(['relic-score:v2:benchmarks:validate'], childEnv)
-  );
+  await stage('relic-score-model-validate', () => run(['relic-score:farming:validate'], childEnv));
   const dataValidation = options.dataValidation;
   if (dataValidation)
     await stage(dataValidation.replaceAll(':', '-'), () => run([dataValidation], childEnv));

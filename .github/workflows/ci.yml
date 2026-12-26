@@ -74,4 +74,6 @@ jobs:
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         env:
           PLAYWRIGHT_REUSE_BUILD: '1'
-        run: pnpm test:e2e:smoke
+        run: |
+          pnpm test:e2e:smoke
+          pnpm exec playwright test tests/e2e/player-worker.spec.ts --project=desktop-chromium --project=mobile-chromium

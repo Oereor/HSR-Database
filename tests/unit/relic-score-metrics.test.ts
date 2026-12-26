@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { lookupDenseCdf } from '../../src/lib/relic-score/benchmark/cdf.js';
 import { evaluateSetIntegrity, calculateEffectiveHits } from '../../src/lib/relic-score/metrics.js';
 import { buildPlayerInput } from '../fixtures/relic-score/builders.js';
 import recommendations from '../../src/lib/generated/runtime/relic-score-recommendations.json';
 import type { RelicScoreRecommendation } from '../../src/lib/relic-score/recommendations.js';
 
 describe('shared scoring metrics', () => {
-  it('keeps right-continuous ties, interpolation and finite CDF bounds', () => {
-    expect(lookupDenseCdf([0, 0, 1, 2, 2], -1)).toBe(0);
-    expect(lookupDenseCdf([0, 0, 1, 2, 2], 0)).toBe(0.25);
-    expect(lookupDenseCdf([0, 0, 1, 2, 2], 0.5)).toBe(0.375);
-    expect(lookupDenseCdf([0, 0, 1, 2, 2], 2)).toBe(1);
-    expect(() => lookupDenseCdf([0, 1], NaN)).toThrow();
-  });
   it('uses recommendation membership for hits and preserves partial evidence', () => {
     const input = buildPlayerInput();
     const recommendation = (recommendations as Record<string, RelicScoreRecommendation>)[

@@ -109,7 +109,7 @@ describe('formal prebuild', () => {
     expect(run.mock.calls.map(([args]) => args)).toEqual([
       ['messages:compile'],
       ['data:ensure'],
-      ['relic-score:v2:benchmarks:validate'],
+      ['relic-score:farming:validate'],
       ['assets:ensure']
     ]);
     for (const [, childEnv] of run.mock.calls)

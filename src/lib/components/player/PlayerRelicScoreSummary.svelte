@@ -1,7 +1,10 @@
 <script lang="ts">
   import * as Card from '$lib/components/ui/card';
   import { m } from '$lib/paraglide/messages.js';
-  import type { PlayerRelicBuildScoreV2 } from '$lib/player/relic-rating-v2-contract';
+  import {
+    PLAYER_RELIC_ALGORITHM_VERSION,
+    type PlayerRelicBuildScoreV2
+  } from '$lib/player/relic-rating-v2-contract';
   import {
     formatRelicScore,
     formatRelicScorePercent,
@@ -14,7 +17,7 @@
   size="sm"
   class="@container"
   data-player-relic-score-summary
-  data-player-algorithm-version="2"
+  data-player-algorithm-version={PLAYER_RELIC_ALGORITHM_VERSION}
 >
   <Card.Content class="grid grid-cols-2 gap-x-4 gap-y-2 @2xl:grid-cols-4 @2xl:gap-x-6">
     <div class="col-span-2 row-span-2 grid min-w-0 grid-cols-subgrid grid-rows-subgrid">

@@ -12,6 +12,7 @@ import {
   verifyEnemyOccurrenceOutputs
 } from './verify-build.js';
 import { verifyBuildPageRoutes } from './verify-routes.js';
+import { cloudflareTarget, prepareCloudflareStatic } from './cloudflare-static.js';
 
 export type BuildProfile = 'preview' | 'production' | 'development' | 'ci';
 
@@ -27,7 +28,7 @@ const TIMING_ORDER = [
   'prepare-turnbased',
   'prepare-hsr-assets',
   'data-ensure',
-  'relic-score-benchmarks-validate',
+  'relic-score-model-validate',
   'data-validate-full',
   'data-validate-build-inputs',
   'assets-ensure',
@@ -38,7 +39,8 @@ const TIMING_ORDER = [
   'vite-build',
   'output-smoke',
   'deploy-verify',
-  'route-verify'
+  'route-verify',
+  'cloudflare-static'
 ] as const;
 
 function requestedProfile(args: string[]): BuildProfile | undefined {
@@ -91,6 +93,7 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
   const profile = resolveBuildProfile(process.env, explicitProfile);
   const fullIntegrity = profile === 'production' || profile === 'ci';
   const repositoryChecks = profile === 'development' || profile === 'ci';
+  const cloudflare = cloudflareTarget(process.env.HSR_CLOUDFLARE_TARGET);
 
   console.log(`[deploy] profile=${profile}`);
   console.log(`[deploy] VERCEL_ENV=${process.env.VERCEL_ENV?.trim() || 'unavailable'}`);
@@ -114,7 +117,13 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
 
   try {
     const { env } = await prepareFormalBuild({
-      env: { ...process.env, HSR_BUILD_VERSION: deploymentBuildVersion(process.env) },
+      env: {
+        ...process.env,
+        HSR_BUILD_VERSION: deploymentBuildVersion(process.env),
+        ...(cloudflare
+          ? { VITE_HSR_CLOUDFLARE: '1', PUBLIC_SITE_URL: 'https://hsrarchive.cc' }
+          : {})
+      },
       stage: timed,
       parallelPrerequisites: true,
       dataValidation:
@@ -142,15 +151,13 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
     });
     const summary = await timed('deploy-verify', () => verifyBuildAssetClosure());
     logFileSummary('build-output', summary);
-    if (fullIntegrity) {
-      await timed('route-verify', () =>
-        verifyBuildPageRoutes(
-          manifest.publicLocales.flatMap((locale) =>
-            manifest.routePaths.map((route) => localizedHref(route, locale))
-          )
-        )
-      );
-    }
+    const pages = manifest.publicLocales.flatMap((locale) =>
+      manifest.routePaths.map((route) => localizedHref(route, locale))
+    );
+    if (fullIntegrity || cloudflare)
+      await timed('route-verify', () => verifyBuildPageRoutes(pages));
+    if (cloudflare)
+      await timed('cloudflare-static', () => prepareCloudflareStatic(cloudflare, manifest, pages));
   } finally {
     const byLabel = new Map(timings.map((timing) => [timing.label, timing]));
     console.log('[deploy:stage] summary');

@@ -752,7 +752,7 @@ export interface DataManifest {
   schemaVersion: typeof DATA_MANIFEST_SCHEMA_VERSION;
   signatureInput: { schemaVersion: 1; bytes: number; sha256: string };
   ratingV2PolicyInput: { schemaVersion: 2; bytes: number; sha256: string };
-  ratingV2BenchmarkInput: { schemaVersion: 4; bytes: number; sha256: string; auditSha256: string };
+  playerProbabilityDigest: string;
   sourceCommit: string;
   sourceVersion: string;
   gameVersionFull: string | null;

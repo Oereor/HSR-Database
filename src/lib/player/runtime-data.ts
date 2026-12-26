@@ -57,8 +57,8 @@ export interface PlayerRuntimeData {
   >;
 }
 
-export function playerRuntimeKey(...parts: Array<string | number>): string {
-  return parts.map(String).join(':');
+export function playerRuntimeKey(group: string, affixId: number): string {
+  return `${group}:${affixId}`;
 }
 
 export function playerMainAffixValue(affix: PlayerRuntimeAffix, level: number): number {

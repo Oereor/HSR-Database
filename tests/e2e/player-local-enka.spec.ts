@@ -2,6 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { LightCone } from '../../src/lib/domain/types.js';
 import type { PlayerProfile } from '../../src/lib/player/contract.js';
+import { createPlayerComputer } from '../../src/lib/player/compute.js';
+import type {
+  PlayerRatingsData,
+  PlayerReferenceUrls
+} from '../../src/lib/player/compute-resources.js';
+import type { PlayerRuntimeData } from '../../src/lib/player/runtime-data.js';
 
 const directory = process.env.PLAYER_MOCK_DIR;
 const files =
@@ -34,7 +40,19 @@ for (const [sample, file] of files.entries())
         if (new URL(response.url()).pathname === '/api/player/') {
           requests++;
           expect(response.headers()['cache-control']).toBe('no-store');
-          responseBody = (await response.json()) as PlayerProfile;
+          const urls = JSON.parse(
+            readFileSync('src/lib/generated/runtime/player-reference-urls.json', 'utf8')
+          ) as PlayerReferenceUrls;
+          const runtime = JSON.parse(
+            readFileSync(`static${urls.runtime}`, 'utf8')
+          ) as PlayerRuntimeData;
+          const ratings = JSON.parse(
+            readFileSync(`static${urls.ratings}`, 'utf8')
+          ) as PlayerRatingsData;
+          responseBody = await createPlayerComputer(runtime, ratings)(
+            await response.json(),
+            file.slice(0, 9)
+          );
         }
       });
       await page.goto(`${prefix}/player/?uid=${file.slice(0, 9)}`);
@@ -43,7 +61,7 @@ for (const [sample, file] of files.entries())
       const profile = responseBody!;
       await expect(links).toHaveCount(profile.characters.length);
       for (const character of profile.characters) {
-        expect(character.relicScore).toMatchObject({ version: 3, algorithmVersion: 2 });
+        expect(character.relicScore).toMatchObject({ version: 3, algorithmVersion: 3 });
         const href = `${prefix}/characters/${character.characterId}/?uid=${profile.uid}&build=${encodeURIComponent(character.buildId)}`;
         await page
           .locator('.player-characters a')
@@ -55,7 +73,7 @@ for (const [sample, file] of files.entries())
             anchor.click();
           }, href);
         const summary = page.locator('[data-player-relic-score-summary]');
-        await expect(summary).toHaveAttribute('data-player-algorithm-version', '2');
+        await expect(summary).toHaveAttribute('data-player-algorithm-version', '3');
         await expect(summary).not.toContainText('V2');
         await expect(page.locator('[data-player-rating-v2-details]')).toHaveCount(0);
         await expect(page.locator('[data-player-relic-slot]')).toHaveCount(6);
@@ -131,7 +149,7 @@ for (const [sample, file] of files.entries())
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth
           )
         ).toBeLessThanOrEqual(1);
-        await page.locator('.player-context-notice a').click();
+        await page.locator('a.back-link').click();
         await expect(links).toHaveCount(profile.characters.length);
       }
       expect(requests).toBe(1);

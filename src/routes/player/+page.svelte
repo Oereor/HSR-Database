@@ -24,7 +24,7 @@
     type PlayerUidQueryState
   } from '$lib/player/resolve';
   import { formatDocumentTitle } from '$lib/site';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
 
   export let data;
 
@@ -33,6 +33,7 @@
   let clientReady = false;
   let handledSearch: string | null = null;
   let requestVersion = 0;
+  let playerRequest: AbortController | undefined;
   let state: ViewState = 'idle';
   let profile: PlayerProfile | null = null;
   let requestError: PlayerApiError | null = null;
@@ -42,6 +43,10 @@
   const characterCatalog = createCharacterCatalogIndex(data.characters);
 
   onMount(() => (clientReady = true));
+  onDestroy(() => {
+    requestVersion++;
+    playerRequest?.abort();
+  });
 
   $: if (clientReady)
     synchronizeQuery(
@@ -86,6 +91,7 @@
     if (handledSearch === search) return;
     handledSearch = search;
     requestVersion += 1;
+    playerRequest?.abort();
     const version = requestVersion;
     draftUid = next.kind === 'valid' ? next.uid : next.input;
     localError = null;
@@ -103,7 +109,8 @@
     }
 
     state = 'loading';
-    void fetchPlayerProfile(next.uid)
+    playerRequest = new AbortController();
+    void fetchPlayerProfile(next.uid, playerRequest.signal)
       .then((result) => {
         if (requestVersion !== version) return;
         profile = result;

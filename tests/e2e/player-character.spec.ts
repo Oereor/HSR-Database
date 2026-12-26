@@ -1,3 +1,4 @@
+import { usePlayerPresentationFixtures } from './player-presentation-fixtures.js';
 import { readGameLabels } from '../helpers/game-labels';
 import { switchLanguage } from '../helpers/language';
 import { setSliderValue } from '../helpers/slider';
@@ -117,6 +118,8 @@ const heroStats = [
   { field: 'heal_rate', percent: true, total: '34.5%' },
   { field: 'unknown_stat', percent: false, total: '42' }
 ];
+
+test.beforeEach(async ({ page }) => usePlayerPresentationFixtures(page));
 
 test('player Trailblazer retains actual avatar, build and progression over the static preference', async ({
   page
@@ -926,10 +929,10 @@ for (const prefix of ['', '/en'])
       Object.assign(fixture.characters[0], {
         relicScore: {
           version: 3,
-          algorithmVersion: 2,
+          algorithmVersion: 3,
           build: {
             status: 'available',
-            algorithmVersion: 2,
+            algorithmVersion: 3,
             score: 84.3,
             statCompletion: 0.835,
             mainContribution: 0.28,
@@ -942,14 +945,14 @@ for (const prefix of ['', '/en'])
               slot,
               {
                 status: 'available',
-                algorithmVersion: 2,
+                algorithmVersion: 3,
                 score: 80,
                 mainMode: index < 2 ? 'fixed' : 'continuous',
                 mainSuitability: index < 2 ? null : 1,
                 mainCompletion: index < 2 ? null : 1,
                 mainContribution: index < 2 ? 0 : 0.35,
                 subContribution: index < 2 ? 0.8 : 0.45,
-                benchmarkPercentile: 0.8,
+                substatPercentile: 0.8,
                 rawSubUtility: 4,
                 effectiveHits: {
                   status: 'exact',
@@ -1072,7 +1075,7 @@ test('keeps piece scores when a five-piece build cannot be scored', async ({ pag
     Object.assign(fixture.characters[0], {
       relicScore: {
         version: 3,
-        algorithmVersion: 2,
+        algorithmVersion: 3,
         build: { status: 'unavailable', reason: 'incomplete-build' },
         pieces: Object.fromEntries(
           ['HEAD', 'HAND', 'BODY', 'FOOT', 'NECK'].map((slot) => [
@@ -1081,13 +1084,13 @@ test('keeps piece scores when a five-piece build cannot be scored', async ({ pag
               status: 'available',
               score: 84.5,
               mainCompletion: 1,
-              algorithmVersion: 2,
+              algorithmVersion: 3,
               mainMode: 'continuous',
               mainSuitability: 1,
               mainContribution: 0.35,
               subContribution: 0.495,
               substats: [],
-              benchmarkPercentile: 0.7,
+              substatPercentile: 0.7,
               rawSubUtility: 10,
               effectiveHits: {
                 status: 'exact',

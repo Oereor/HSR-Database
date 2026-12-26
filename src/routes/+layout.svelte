@@ -22,7 +22,7 @@
   import { provideTrailblazerPreference } from '$lib/client/trailblazer-preference';
   import { staticTrailblazerText, trailblazerGender } from '$lib/domain/trailblazer';
 
-  if (!dev) injectAnalytics();
+  if (!dev && !import.meta.env.VITE_HSR_CLOUDFLARE) injectAnalytics();
 
   export let data;
   const faviconUrl = getBrandIconUrl('train-party');
@@ -103,10 +103,11 @@
           <p>
             {m.footer_data_source()}<a href="https://github.com/DimbreathBot/TurnBasedGameData"
               >TurnBasedGameData</a
-            >{m.footer_asset_source()}HSR-Assets ·
+            >{m.footer_asset_source()}
             <a href="https://github.com/Mar-7th/StarRailRes">StarRailRes</a>
             (<a href="/licenses/StarRailRes-AGPL-3.0.txt">{m.footer_license()}</a
-            >){m.footer_player_data_source()}<a href="https://enka.network/">Enka.Network</a
+            >){m.footer_enemy_image_source()}<a href="https://static.nanoka.cc">nanoka</a
+            >{m.footer_player_data_source()}<a href="https://enka.network/">Enka.Network</a
             >{m.footer_scope_note()}
           </p>
         </div>

@@ -82,7 +82,10 @@ for (const locale of ['zh-CN', 'en'] as const) {
     await expect(card.locator('[data-enemy-portrait]')).toHaveCount(0);
     await expect(card).toContainText(target.name);
     await expect(card.locator('[data-image-fallback]')).toBeVisible();
-    await expect(card.locator('[data-image-fallback]')).not.toHaveText('');
+    await expect(card.locator('[data-image-fallback]')).toHaveCSS(
+      'background-image',
+      /\/generated-assets\/utility\/missing-image\.png/
+    );
   });
 }
 
