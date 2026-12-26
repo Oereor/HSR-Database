@@ -1,11 +1,19 @@
 import { expect, test } from '@playwright/test';
-import enka from '../fixtures/enka/compatibility-control-b.sanitized.json';
+import { readFileSync } from 'node:fs';
+
+const enka = JSON.parse(
+  readFileSync(
+    new URL('../fixtures/enka/compatibility-control-b.sanitized.json', import.meta.url),
+    'utf8'
+  )
+) as { uid: string | number };
 
 for (const prefix of ['', '/en']) {
   test(`eight Enka builds use the browser Worker (${prefix || 'zh-CN'})`, async ({
     page,
     context
   }, info) => {
+    test.setTimeout(120_000);
     let calls = 0;
     const references = new Set<string>();
     const failures: string[] = [];
@@ -25,6 +33,7 @@ for (const prefix of ['', '/en']) {
     await page.goto(`${prefix}/player/?uid=${enka.uid}`);
     const links = page.locator('.player-characters a.entity-overview-card');
     await worker;
+    await expect(page.locator('#player-uid-input')).toBeEditable();
     await expect(links).toHaveCount(8, { timeout: 30_000 });
     info.annotations.push({
       type: 'navigation-to-eight-builds-ms',
@@ -39,7 +48,7 @@ for (const prefix of ['', '/en']) {
       await expect(page.locator('[data-player-algorithm-version="3"]')).toBeVisible();
       await expect(page.locator('[data-player-build-score]')).toBeVisible();
       await expect(page.locator('[data-player-relic-piece-score]')).toHaveCount(6);
-      await page.locator('.player-context-notice a').click();
+      await page.locator('a.back-link').click();
       await expect(links).toHaveCount(8);
     }
     expect(references.size).toBe(2);

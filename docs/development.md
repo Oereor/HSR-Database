@@ -112,13 +112,13 @@ try { pnpm run prebuild } finally { Remove-Item Env:GIT_TRACE2_EVENT }
 | `pnpm test`                               | 运行 Vitest；优先用 `pnpm exec vitest run <相关测试文件>` 做定向验证            |
 | `pnpm test:components`                    | 组件浏览器测试                                                                  |
 | `pnpm test:e2e` / `pnpm test:e2e:smoke`   | 桌面/移动 E2E / 发布门禁 smoke                                                  |
-| `pnpm run prebuild`                      | 校验正式数据源，再编译消息、准备数据与资源及校验评分 Benchmark；不运行 Vite 构建 |
+| `pnpm run prebuild`                      | 校验正式来源、编译消息、准备数据与资源并验证评分概率模型 |
 | `pnpm build`                              | 执行正式 prebuild 后生成静态站点；未设置游戏数据路径时默认准备 lock 固定源 |
 | `pnpm ci:develop` / `pnpm ci:validate`    | 自准备 pinned 输入的轻量开发验证 / 完整 correctness 验证                        |
 
 数据生成结果主要位于 `src/lib/generated/`、`static/generated/`，视觉资源位于 `src/lib/generated-assets/`、`static/generated-assets/`；这些目录的生成内容被忽略。
 敌方图片也由同一投影产生，头像与立绘有独立用途。报告与本地校验缓存位于忽略的 `data/audit/`。
-正式评分 Benchmark 与维护输入遵守[遗器评分专题](relic-score-feature/README.md)的独立契约，不能手工改写或混用历史产物。
+角色权重维护和自然遗器概率验证见 [遗器评分专题](relic-score-feature/README.md)。
 
 独立运行 `pnpm test` 或 `pnpm data:validate:full` 前，先准备所需的生成数据。新克隆、更新 pin 或发布前使用自带准备步骤的 CI profile。已有工作区按定向测试的依赖准备。
 生成失败不能用旧 build 作为新改动的验收证据。Windows 下清理或重生成前停止同仓库 dev/preview，避免文件发布冲突。
@@ -142,7 +142,7 @@ GitHub main PR 随后复用 build 执行 smoke；本地复用方式见[部署指
 - 部署、CI、上游候选更新：[部署与 CI](vercel-deployment-foundation.md)。
 - 官方名称刷新与人工别名：[搜索维护](search-v2.md)。
 - 中英文 UI 消息：[站点消息](site-ui-messages.md)。
-- Profile 审核与 Benchmark 生成：[遗器评分维护](relic-score-feature/README.md)。
+- Profile 审核与概率模型校验见 [遗器评分维护](relic-score-feature/README.md)。
 - 敌人技能解析与数值解释：[敌人技能专题](enemy-skill-details/README.md)。
 - 可选本地私有 Enka 验收：既有[本地 mock 报告的启动步骤](investigations/player-local-enka-mock.md#入口与安全)。默认关闭，使用 loopback，不提交玩家原文；后文结果是历史验收，不能视为本次验证。
 
@@ -159,7 +159,7 @@ node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/ve
 
 ## 专属光锥关联
 
-更新入口在隔离目录准备候选，同一次执行刷新专属光锥、官方名称和别名骨架。审核 PR 中的新增 AvatarID / EquipmentID、候选缺图与警告。评分策略及 Benchmark 的人工审核继续按既有流程进行。详见[游戏版本更新](vercel-deployment-foundation.md#游戏版本更新)。
+更新入口在隔离目录准备候选，同一次执行刷新专属光锥、官方名称和别名骨架。审核 PR 中的新增 AvatarID / EquipmentID、候选缺图、警告及角色权重例外。详见 [游戏版本更新](vercel-deployment-foundation.md#游戏版本更新)。
 
 本地使用与锁文件一致的完整 `HSR_DATA_ROOT`，默认指向相邻 TurnBasedGameData。运行 `pnpm data:signature-light-cones:audit` 只读核对，再用 `pnpm data:signature-light-cones:update` 追加有效限定关系。输出中的 pools 为角色池 ID，对应光锥池 ID 加 1000。复刻、推荐变化和历史池缺失不会覆盖旧值。若出现冲突，先核对原始卡池类型和预制体路径，再修正解析规则并重新运行。常驻组仅由维护者确认修改。更新后执行 `pnpm data:ensure` 和 `pnpm data:validate:full`。
 

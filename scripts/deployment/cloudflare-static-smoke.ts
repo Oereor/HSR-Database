@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { chromium } from '@playwright/test';
 import { unstable_readConfig } from 'wrangler';
+import playerReferences from '../../src/lib/generated/runtime/player-reference-urls.json' with { type: 'json' };
 
 const publicOrigin = 'https://hsrarchive.cc';
 const detail = '/characters/1001/';
@@ -69,6 +70,12 @@ async function smoke(origin: URL, preview: boolean) {
   const chunk = await request(immutable, { method: 'HEAD' });
   assert.equal(chunk.status, 200);
   assert.equal(chunk.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  for (const url of [playerReferences.runtime, playerReferences.ratings]) {
+    const resource = await request(url, { method: 'HEAD' });
+    assert.equal(resource.status, 200);
+    assert.match(resource.headers.get('content-type') ?? '', /application\/json/);
+    assert.equal(resource.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  }
 
   const browser = await chromium.launch();
   try {

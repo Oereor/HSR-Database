@@ -21,7 +21,7 @@
 - [Vercel 部署与 CI](vercel-deployment-foundation.md)记录现行发布、回退路径、共享构建和上游维护。
 - [站点消息](site-ui-messages.md)：维护中英文 UI 消息、参数契约和 locale 调用。
 - [搜索维护](search-v2.md)：名称来源、人工别名、稳定目标与分片加载。
-- [遗器评分专题](relic-score-feature/README.md)：Profile、Benchmark 维护及模型演进证据。
+- [遗器评分专题](relic-score-feature/README.md)：Profile 审核、概率计算与模型演进证据。
 - [敌人技能专题](enemy-skill-details/README.md)：当前设计入口、解析边界与阶段实施记录。
 - [视觉资产与缺图报告](architecture/localization-and-data-generation.md#visual-assets)：语义寻址、网站投影和正式构建门禁。
 

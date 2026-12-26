@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { PlayerRelicScorePresentationV2 } from '../../src/lib/player/relic-rating-v2-contract.js';
+import { decodeEnkaResponse } from '../../src/lib/player/enka/decode.js';
 
 const origin = new URL(process.argv[2]);
 const endpoint = new URL('/api/player/', origin);
@@ -16,7 +16,7 @@ assert.equal(method.headers.get('allow'), 'GET');
 if (!process.argv.includes('--routing-only')) {
   const uid = process.env.HSR_PLAYER_ACCEPTANCE_UID;
   assert.ok(
-    uid && /^\d+$/.test(uid),
+    uid && /^\d{1,20}$/.test(uid),
     'Set HSR_PLAYER_ACCEPTANCE_UID to an approved public Enka UID'
   );
   endpoint.searchParams.set('uid', uid);
@@ -26,29 +26,23 @@ if (!process.argv.includes('--routing-only')) {
       throw new Error('Player API request failed');
     });
     assert.equal(response.status, 200);
-    const profile = (await response.json()) as {
-      characters: { relicScore: PlayerRelicScorePresentationV2 }[];
-    };
-    const scores = profile.characters.map((character) => character.relicScore);
-    const complete = scores.filter(
-      ({ build, pieces }) =>
-        build.status === 'available' &&
-        Number.isFinite(build.score) &&
-        Object.values(pieces).length === 6 &&
-        Object.values(pieces).every(
-          (piece) => piece?.status === 'available' && Number.isFinite(piece.score)
-        )
-    );
-    assert.ok(complete.length, 'Expected numerical scores for a complete build and its six relics');
+    assert.equal(response.headers.get('x-hsr-player-format'), 'enka-v1');
+    const cache = response.headers.get('x-hsr-player-cache');
+    assert.ok(cache === 'MISS' || cache === 'HIT', 'Expected versioned edge cache');
+    const body = await response.text();
+    const enka = decodeEnkaResponse(JSON.parse(body));
+    assert.equal(enka.uid === uid, true, 'Unexpected Enka UID');
     console.log(
       JSON.stringify({
         sample,
-        characters: scores.length,
-        fullyScored: complete.length,
+        characters: enka.detailInfo.avatarDetailList?.length ?? 0,
+        bytes: Buffer.byteLength(body),
+        cache,
         wallMs: Math.round(performance.now() - start),
         cfRay: response.headers.get('cf-ray')
       })
     );
+    if (sample === 1) await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }
 console.log(`[cloudflare:player-edge] passed ${origin.origin}`);

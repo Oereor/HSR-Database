@@ -13,7 +13,7 @@ Cloudflare 迁移和切换前验收见[Cloudflare 部署与验收](cloudflare-de
 TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表、CHS/EN TextMap 及动态 Config 目录；HSR-Assets 只检出 `manifest.json` 和 `assets/`。正式构建可用 `HSR_DATA_ROOT` 和 `HSR_ASSET_ROOT` 指定匹配 pin 的本地 checkout。
 具体表和文件数量随源码/pin 变化，不采用旧测量中的固定数量。
 
-所有 profile 准备消息、游戏数据、正式 V2 Benchmark 校验、普通与敌方视觉资产，随后调用 Vite 构建并检查基础输出。
+所有 profile 准备消息、游戏数据和视觉资产，校验角色评分配置与概率模型，随后调用 Vite 构建并检查基础输出。玩家资料改造后的部署及验收入口见 [Cloudflare 部署与验收](cloudflare-deployment.md)。
 统一资产管线验证源文件的哈希、格式、尺寸与需求覆盖，使用 staging 发布图像和 URL manifest。所有部署 profile 检查最终资源引用，完整 profile 还验证路由闭包。
 
 资料站由 adapter-static 输出到 `build/`，运行时不需要 sibling checkout、Git 或完整 TextMap。

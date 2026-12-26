@@ -1,5 +1,8 @@
 import type { RelicSlot } from '../../domain/types.js';
-import type { PlayerRelicScorePresentationV2 } from '../../player/relic-rating-v2-contract.js';
+import {
+  PLAYER_RELIC_ALGORITHM_VERSION as algorithmVersion,
+  type PlayerRelicScorePresentationV2
+} from '../../player/relic-rating-v2-contract.js';
 import type { RatingV2Normalization } from './normalize.js';
 import type { scoreRatingV2Build } from './score.js';
 
@@ -13,7 +16,7 @@ export function presentRatingV2(
     const scored = result.pieces[index];
     if (scored?.status === 'available') {
       const { slot, ...value } = scored.value;
-      pieces[slot] = { status: 'available', algorithmVersion: 3, ...value };
+      pieces[slot] = { status: 'available', algorithmVersion, ...value };
     } else
       pieces[piece.slot] = { status: 'unavailable', reason: scored?.reason ?? 'piece-unavailable' };
   }
@@ -29,10 +32,10 @@ export function presentRatingV2(
       : result.build.status === 'available'
         ? {
             status: 'available',
-            algorithmVersion: 3,
+            algorithmVersion,
             ...result.build.value,
             setIntegrity: result.build.value.setIntegrity.total
           }
         : result.build;
-  return { version: 3, algorithmVersion: 3, build, pieces };
+  return { version: 3, algorithmVersion, build, pieces };
 }

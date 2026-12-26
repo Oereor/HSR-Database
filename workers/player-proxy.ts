@@ -16,6 +16,7 @@ const endpoint = '/api/player/';
 const upstream = 'https://enka.network/api/hsr/uid/';
 const browserCache = 'public, max-age=0, must-revalidate';
 const edgeCache = 'public, max-age=300';
+const cachedEncoding = 'X-HSR-Cached-Content-Encoding';
 const transientStatuses = new Set([500, 502, 503, 504]);
 
 interface ProxyOptions {
@@ -24,6 +25,12 @@ interface ProxyOptions {
   cache?: Cache;
   version?: string;
   waitUntil?: (task: Promise<unknown>) => void;
+}
+
+function streamPlayerBody(body: ReadableStream | null, headers: Headers): Response {
+  // The fetch and cache bodies can contain already-compressed bytes on Workers.
+  const init = { headers, encodeBody: 'manual' };
+  return new Response(body, init);
 }
 
 async function requestEnka(uid: string, options: ProxyOptions): Promise<Response> {
@@ -38,6 +45,7 @@ async function requestEnka(uid: string, options: ProxyOptions): Promise<Response
         redirect: 'manual',
         headers: {
           Accept: 'application/json',
+          'Accept-Encoding': 'gzip',
           'User-Agent': 'HSR-Database-PlayerInfo (+https://hsrarchive.cc)'
         },
         signal
@@ -65,14 +73,15 @@ async function requestEnka(uid: string, options: ProxyOptions): Promise<Response
       void response.body?.cancel().catch(() => undefined);
       throw new PlayerApiError('UPSTREAM_INVALID_RESPONSE');
     }
-    return new Response(response.body, {
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'X-Content-Type-Options': 'nosniff',
-        [PLAYER_FORMAT_HEADER]: PLAYER_RESPONSE_FORMAT,
-        'Cache-Control': browserCache
-      }
+    const headers = new Headers({
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      [PLAYER_FORMAT_HEADER]: PLAYER_RESPONSE_FORMAT,
+      'Cache-Control': browserCache
     });
+    const encoding = response.headers.get('Content-Encoding');
+    if (encoding) headers.set('Content-Encoding', encoding);
+    return streamPlayerBody(response.body, headers);
   }
   throw new PlayerApiError(failure);
 }
@@ -99,7 +108,12 @@ export async function proxyPlayer(request: Request, options: ProxyOptions = {}):
     cacheKey = new Request(key);
     const hit = await cache.match(cacheKey).catch(() => undefined);
     if (hit) {
-      const response = new Response(hit.body, hit);
+      const response = streamPlayerBody(hit.body, hit.headers);
+      const encoding = response.headers.get(cachedEncoding);
+      if (encoding) {
+        response.headers.delete(cachedEncoding);
+        response.headers.set('Content-Encoding', encoding);
+      }
       response.headers.set('Cache-Control', browserCache);
       response.headers.set('X-HSR-Player-Cache', 'HIT');
       return response;
@@ -110,6 +124,12 @@ export async function proxyPlayer(request: Request, options: ProxyOptions = {}):
     if (cache && cacheKey && waitUntil) {
       const copy = response.clone();
       copy.headers.set('Cache-Control', edgeCache);
+      const encoding = copy.headers.get('Content-Encoding');
+      if (encoding) {
+        // Cache API treats Content-Encoding as an instruction to encode the body.
+        copy.headers.delete('Content-Encoding');
+        copy.headers.set(cachedEncoding, encoding);
+      }
       waitUntil(cache.put(cacheKey, copy).catch(() => console.warn('Player cache write failed')));
     }
     response.headers.set('X-HSR-Player-Cache', cacheKey ? 'MISS' : 'BYPASS');

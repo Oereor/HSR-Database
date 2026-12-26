@@ -83,7 +83,7 @@ const sourcePath = (source: string) => source.replaceAll('\\', '/').replace(/^(?
 const synthesisIndex = map.sources.findIndex((source: string) =>
   source.endsWith('/player/stat-synthesis.ts')
 );
-const synthesisSource = (map.sourcesContent[synthesisIndex] as string).split('\n');
+const synthesisSource = String(map.sourcesContent[synthesisIndex] ?? '').split('\n');
 const displayStart = synthesisSource.findIndex((line) => line.includes('function resolvedAffix'));
 
 function sourceFrame(frame: Frame) {
@@ -111,7 +111,8 @@ function stageFor(frame: Frame, source: ReturnType<typeof sourceFrame>): string 
     return line >= displayStart ? 'player-presentation' : 'stat-synthesis';
   if (file.endsWith('/player/display-number.ts')) return 'player-presentation';
   if (file.endsWith('/_player/errors.ts')) return 'response-json';
-  if (file.endsWith('workers/player.ts')) return 'worker-and-cache';
+  if (file.endsWith('workers/player.ts') || file.endsWith('workers/player-proxy.ts'))
+    return 'worker-and-cache';
 }
 
 type Totals = Record<string, number>;
@@ -228,6 +229,11 @@ async function runFixture(fixture: string, count: number, cold: boolean) {
       assert.equal(response.status, 200);
       assert.equal(calls.get(uid), 1, 'expected exactly one Enka fetch for this cache miss');
       if (verify) {
+        if (response.headers.get('x-hsr-player-format') === 'enka-v1') {
+          assert.equal(response.headers.get('x-hsr-player-cache'), 'MISS');
+          assert.equal(await response.text(), body);
+          return;
+        }
         const profile: PlayerProfile = await response.json();
         assert.equal(profile.characters.length, expectedCharacters);
         fullyScored = fullyScoredCharacters(profile);

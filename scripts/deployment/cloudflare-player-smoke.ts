@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 import {
   createPlayerHarness,
   enkaRequestUid,
@@ -13,6 +14,10 @@ const worker = await createPlayerHarness(candidate, (request) => {
   calls.set(uid, (calls.get(uid) ?? 0) + 1);
   if (uid === '429') return new Response(null, { status: 429, headers: { 'Retry-After': '17' } });
   if (uid === '503') return new Response(null, { status: 503 });
+  if (uid === '100000002')
+    return new Response(gzipSync(body), {
+      headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' }
+    });
   if (uid !== '100000001') return new Response(null, { status: 404 });
   return new Response(body, { headers: { 'Content-Type': 'application/json' } });
 });
@@ -43,29 +48,39 @@ try {
   assert.equal(calls.get('503'), 2);
   assert.equal((await worker.dispatchFetch(endpoint, { method: 'POST' })).status, 405);
 
-  const url = endpoint + '?uid=100000001';
-  const miss = await worker.dispatchFetch(url);
-  assert.equal(miss.headers.get('x-hsr-player-cache'), 'MISS');
-  assert.equal(miss.headers.get('x-hsr-player-format'), 'enka-v1');
-  assert.equal(await miss.text(), body);
-  let hit = false;
-  for (let i = 0; i < 20; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    const response = await worker.dispatchFetch(url);
-    assert.equal(await response.text(), body);
-    if (response.headers.get('x-hsr-player-cache') === 'HIT') {
-      hit = true;
-      break;
+  const loopback = await worker.ready;
+  for (const uid of ['100000001', '100000002']) {
+    const url = new URL('/api/player/?uid=' + uid, loopback);
+    const headers = { 'Accept-Encoding': 'gzip' };
+    const miss = await fetch(url, { headers });
+    assert.equal(miss.headers.get('x-hsr-player-cache'), 'MISS');
+    assert.equal(miss.headers.get('x-hsr-player-format'), 'enka-v1');
+    if (uid === '100000002') assert.equal(miss.headers.get('content-encoding'), 'gzip');
+    assert.ok((await miss.text()) === body, 'Cache miss must decode to the original Enka body');
+    let hit = false;
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const response = await fetch(url, { headers });
+      assert.ok(
+        (await response.text()) === body,
+        'Cached response must decode to the original Enka body'
+      );
+      if (response.headers.get('x-hsr-player-cache') === 'HIT') {
+        assert.equal(response.headers.has('x-hsr-cached-content-encoding'), false);
+        hit = true;
+        break;
+      }
     }
+    assert.ok(hit, 'Expected a cached Enka stream');
+    console.log(
+      JSON.stringify({
+        rawBytes: Buffer.byteLength(body),
+        encoding: miss.headers.get('content-encoding'),
+        hit,
+        cacheMissUpstreamCalls: calls.get(uid)
+      })
+    );
   }
-  assert.ok(hit, 'Expected a cached Enka stream');
-  console.log(
-    JSON.stringify({
-      rawBytes: Buffer.byteLength(body),
-      hit,
-      cacheMissUpstreamCalls: calls.get('100000001')
-    })
-  );
 } finally {
   await worker.dispose();
 }

@@ -20,7 +20,11 @@ describe('Enka streaming proxy', () => {
       'https://enka.network/api/hsr/uid/100000001/',
       expect.objectContaining({
         redirect: 'manual',
-        headers: { Accept: 'application/json', 'User-Agent': expect.any(String) }
+        headers: {
+          Accept: 'application/json',
+          'Accept-Encoding': 'gzip',
+          'User-Agent': expect.any(String)
+        }
       })
     );
     expect(response.headers.get('X-HSR-Player-Format')).toBe('enka-v1');

@@ -9,7 +9,7 @@ on:
         options: [validate, acceptance, release]
         default: validate
       accepted_sha:
-        description: Full commit SHA verified with real scoring and Workers Free logs for release
+        description: Full commit SHA verified on the Workers Free acceptance proxy
         type: string
         required: false
 
@@ -94,15 +94,17 @@ jobs:
           PLAYWRIGHT_REUSE_BUILD: '1'
         run: |
           pnpm test:e2e:smoke
+          pnpm exec playwright test tests/e2e/player-worker.spec.ts --project=desktop-chromium --project=mobile-chromium
           args=()
           if [[ "$HSR_CLOUDFLARE_TARGET" == preview ]]; then args+=(--preview); fi
           pnpm exec tsx scripts/deployment/cloudflare-static-smoke.ts "${args[@]}"
 
-      - name: Validate Wrangler artifacts and score in workerd
+      - name: Validate Wrangler artifacts and proxy in workerd
         shell: bash
         run: |
           pnpm exec wrangler deploy --env "$HSR_CLOUDFLARE_TARGET" --dry-run --outdir .wrangler/static-upload
-          pnpm exec wrangler deploy --config wrangler.player.jsonc --env "$HSR_CLOUDFLARE_TARGET" --dry-run --outdir .wrangler/player-upload --outfile .wrangler/player.bundle
+          pnpm exec wrangler deploy --config wrangler.player.jsonc --env "$HSR_CLOUDFLARE_TARGET" --dry-run --outdir .wrangler/player-upload --outfile .wrangler/player.bundle --metafile .wrangler/player-meta.json
+          pnpm exec tsx scripts/deployment/verify-player-bundle.ts .wrangler/player-meta.json .wrangler/player-upload/player.js
           pnpm exec tsx scripts/deployment/cloudflare-player-smoke.ts
           pnpm exec wrangler check startup --config wrangler.player.jsonc --env "$HSR_CLOUDFLARE_TARGET" --worker .wrangler/player.bundle --outfile .wrangler/player-startup.cpuprofile
 

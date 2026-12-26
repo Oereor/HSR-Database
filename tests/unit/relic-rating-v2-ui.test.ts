@@ -53,6 +53,7 @@ describe('Rating V2 locale presentation', () => {
     it(`renders concise scores and review states in ${locale}`, () => {
       overwriteGetLocale(() => locale);
       const summary = render(PlayerRelicScoreSummary, { props: { score: build } }).body;
+      expect(summary).toContain('data-player-algorithm-version="3"');
       expect(summary).toMatch(/data-player-build-score[^>]*>84\.0</);
       expect(summary).toMatch(/data-player-effective-hits[\s\S]*?<strong[^>]*>2<\/strong>/);
       expect(summary.match(/<dt\b/g)).toHaveLength(2);

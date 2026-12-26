@@ -268,13 +268,14 @@ for (const prefix of ['', '/en']) {
     await expect(input).toBeEnabled();
     await input.fill('100000003');
     expect(requests.has('100000003')).toBe(false);
+    const canceled = page.waitForEvent(
+      'requestfailed',
+      (request) => new URL(request.url()).searchParams.get('uid') === '100000002'
+    );
     await page.goBack();
     await expect(name).toHaveText('Player 100000001');
-    const response = page.waitForResponse(
-      (r) => r.url().includes('/api/player/') && r.url().includes('100000002')
-    );
     release();
-    await (await response).finished();
+    await canceled;
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     );
@@ -285,7 +286,7 @@ for (const prefix of ['', '/en']) {
     await submit.click();
     await expect(name).toHaveText('Player 100000002');
     expect(requests.get('100000001')).toBe(1);
-    expect(requests.get('100000002')).toBe(1);
+    expect(requests.get('100000002')).toBe(2);
     await page.goBack();
     await expect(name).toHaveText('Player 100000001');
     await page.goForward();
