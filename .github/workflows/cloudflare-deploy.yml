@@ -1,0 +1,21 @@
+name: Cloudflare Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Deploy the isolated API acceptance Worker from develop
+        type: choice
+        options: [acceptance]
+        default: acceptance
+
+permissions: {}
+
+jobs:
+  select-develop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the develop deployment workflow
+        run: |
+          echo '::error::Run Cloudflare Deployment on the develop branch with operation acceptance.'
+          exit 1
