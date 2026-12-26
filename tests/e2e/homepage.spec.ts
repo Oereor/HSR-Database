@@ -200,19 +200,22 @@ for (const locale of ['zh-CN', 'en'] as const) {
   }
 }
 
-test('Footer 仅保留正式服说明、数据仓库与本地许可证', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Viewport-independent message contract runs once');
-  await page.goto('/');
-  const footer = page.locator('main > footer');
-  await expect(footer.locator('p')).toHaveCount(2);
-  await expect(footer.locator('p').first()).not.toHaveText('');
-  await expect(footer.locator('p').nth(1)).not.toHaveText('');
-  for (const href of [
-    'https://github.com/DimbreathBot/TurnBasedGameData',
-    'https://github.com/Mar-7th/StarRailRes',
-    '/licenses/StarRailRes-AGPL-3.0.txt',
-    'https://enka.network/'
-  ]) {
-    await expect(footer.locator(`a[href="${href}"]`)).toHaveCount(1);
-  }
-});
+for (const route of ['/', '/en/']) {
+  test(`footer shows public sources on ${route}`, async ({ page }) => {
+    await page.goto(route);
+    const footer = page.locator('main > footer');
+    const paragraphs = footer.locator('p');
+    await expect(paragraphs).toHaveCount(2);
+    await expect(paragraphs.first()).not.toHaveText('');
+    await expect(footer).not.toContainText(/HSR-Assets/i);
+    for (const href of [
+      'https://github.com/DimbreathBot/TurnBasedGameData',
+      'https://github.com/Mar-7th/StarRailRes',
+      '/licenses/StarRailRes-AGPL-3.0.txt',
+      'https://static.nanoka.cc',
+      'https://enka.network/'
+    ]) {
+      await expect(paragraphs.last().locator(`a[href="${href}"]`)).toHaveCount(1);
+    }
+  });
+}
