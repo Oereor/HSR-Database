@@ -1,37 +1,27 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import path from 'node:path';
-import { unstable_readConfig } from 'wrangler';
 import { createEnkaPlayerClient } from '../../api/_player/enka/client.js';
 import { handlePlayerRequest } from '../../api/player.js';
+import {
+  createPlayerHarness,
+  enkaRequestUid,
+  fullyScoredCharacters,
+  readEnkaFixture
+} from './cloudflare-player-harness.js';
 
-// Use the workerd version shipped with the pinned Wrangler that produced this bundle.
-const requireWrangler = createRequire(
-  createRequire(import.meta.url).resolve('wrangler/package.json')
-);
-const {
-  Miniflare,
-  Response: WorkerdResponse,
-  convertV4MiniflareOptions
-} = requireWrangler('miniflare');
 const fixtures = new Map([
   ['100000001', 'phase1-player.sanitized.json'],
   ['100000101', 'compatibility-missing-promotion.sanitized.json'],
   ['100000104', 'compatibility-missing-relic-level.sanitized.json']
 ]);
 const bodies = new Map<string, string>();
-for (const [uid, fixture] of fixtures)
-  bodies.set(uid, await readFile(path.join('tests/fixtures/enka', fixture), 'utf8'));
+for (const [uid, fixture] of fixtures) bodies.set(uid, await readEnkaFixture(fixture));
 const incomplete = JSON.parse(bodies.get('100000001')!);
 incomplete.detailInfo.avatarDetailList[0].relicList = [];
 bodies.set('100000105', JSON.stringify(incomplete));
 
 const counted = new Map<string, number>();
 function upstream(input: Request | string | URL, count = false) {
-  const url = new URL(typeof input === 'object' && 'url' in input ? input.url : input);
-  assert.equal(url.origin, 'https://enka.network');
-  const uid = url.pathname.split('/').at(-2)!;
+  const uid = enkaRequestUid(input);
   if (count) counted.set(uid, (counted.get(uid) ?? 0) + 1);
   if (uid === '429') return new Response(null, { status: 429, headers: { 'Retry-After': '17' } });
   if (uid === '503') return new Response(null, { status: 503 });
@@ -42,29 +32,10 @@ function upstream(input: Request | string | URL, count = false) {
     : new Response(body, { headers: { 'Content-Type': 'application/json' } });
 }
 
-const config = unstable_readConfig({ config: 'wrangler.player.jsonc', env: 'acceptance' });
-const bundle = path.resolve(process.argv[2] ?? '.wrangler/player-upload/player.js');
-const bundleRoot = path.dirname(bundle);
-const binaries = (await readdir(bundleRoot)).filter((file) => file.endsWith('.bin'));
-assert.equal(binaries.length, 1, 'expected the private quantile module in the Wrangler bundle');
 const start = performance.now();
-const mf = new Miniflare(
-  convertV4MiniflareOptions({
-    name: config.name,
-    cf: false,
-    modulesRoot: bundleRoot,
-    modules: [
-      { type: 'ESModule', path: bundle },
-      { type: 'Data', path: path.join(bundleRoot, binaries[0]) }
-    ],
-    compatibilityDate: config.compatibility_date,
-    compatibilityFlags: config.compatibility_flags,
-    bindings: { VERSION: { id: 'local-smoke-version' } },
-    outboundService: (request: Request) => {
-      const response = upstream(request, true);
-      return new WorkerdResponse(response.body, response);
-    }
-  })
+const mf = await createPlayerHarness(
+  process.argv[2] ?? '.wrangler/player-upload/player.js',
+  (request) => upstream(request, true)
 );
 
 try {
@@ -99,24 +70,7 @@ try {
     assert.equal(response.headers.has('Vercel-CDN-Cache-Control'), false);
     assert.deepEqual(actual, await expected.json());
     if (status === 200) {
-      const available = actual.characters.filter(
-        (character: {
-          relicScore: {
-            build: { status: string; score?: number };
-            pieces: Record<string, { status: string; score?: number }>;
-          };
-        }) => {
-          const { build, pieces } = character.relicScore;
-          return (
-            build.status === 'available' &&
-            Number.isFinite(build.score) &&
-            Object.values(pieces).length === 6 &&
-            Object.values(pieces).every(
-              (piece) => piece.status === 'available' && Number.isFinite(piece.score)
-            )
-          );
-        }
-      ).length;
+      const available = fullyScoredCharacters(actual);
       assert.ok(available > 0, 'expected numerical whole-build and piece scores');
       if (query === 'uid=100000001') assert.equal(available, 6);
       if (query === 'uid=100000105') assert.ok(available < actual.characters.length);
