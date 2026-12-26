@@ -36,6 +36,14 @@ async function projectSet(
   const config = getLocaleConfig(locale);
   const resolver = await createTextResolver({ locale, textMapCode: config.textMapCode }, textMap);
   return projectRelic(domain, {
+    slotLabels: {
+      HEAD: 'Head fixture',
+      HAND: 'Hands fixture',
+      BODY: 'Body fixture',
+      FOOT: 'Feet fixture',
+      NECK: 'Sphere fixture',
+      OBJECT: 'Rope fixture'
+    },
     locale,
     resolver,
     categoryLabels: { cavern: 'cavern', planar: 'planar' },

@@ -81,12 +81,13 @@
           href={localizedHref(`/characters/${avatar.id}/`)}
           aria-label={gameTextToPlain(avatar.name)}
           data-team-avatar={avatar.id}
-          class="bg-muted hover:border-primary focus-visible:ring-ring block aspect-square min-w-0 overflow-hidden rounded-md border outline-none focus-visible:ring-2"
+          class="bg-muted hover:border-primary focus-visible:ring-ring block aspect-square min-w-0 overflow-hidden rounded-full border outline-none focus-visible:ring-2"
           class:w-full={primary}
           class:max-w-16={primary}
           class:w-10={!primary}
         >
           <AssetImage
+            avatar
             src={getCharacterIconUrl(avatar.id)}
             alt=""
             width={primary ? '64' : '40'}

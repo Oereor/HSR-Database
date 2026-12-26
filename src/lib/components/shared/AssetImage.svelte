@@ -10,6 +10,7 @@
     src?: string | null;
     alt?: string;
     decorative?: boolean;
+    avatar?: boolean;
     fallbackClass?: string;
     missing?: boolean;
     frame?: Snippet<[Snippet]>;
@@ -18,6 +19,7 @@
   export let src: string | null | undefined = undefined;
   export let alt = '';
   export let decorative = false;
+  export let avatar = false;
   export let fallbackClass = '';
   export let missing = false;
   export let frame: Snippet<[Snippet]> | undefined = undefined;
@@ -52,7 +54,8 @@
     {#snippet image()}
       <img
         {...$$restProps}
-        class={className || undefined}
+        class={[className, avatar && 'rounded-full object-contain'].filter(Boolean).join(' ') ||
+          undefined}
         src={attempt.source}
         alt={decorative ? '' : alt}
         use:observeImage={attempt}
@@ -61,7 +64,7 @@
     {#if frame}{@render frame(image)}{:else}{@render image()}{/if}
   {:else if !decorative}
     <ImageFallback
-      class={fallbackClass}
+      class={[fallbackClass, avatar && 'rounded-full'].filter(Boolean).join(' ')}
       label={$$restProps['aria-hidden'] === true || $$restProps['aria-hidden'] === 'true'
         ? ''
         : alt}

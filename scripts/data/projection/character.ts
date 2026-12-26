@@ -22,7 +22,11 @@ import {
   type SkillVariantInput,
   SKILL_CATEGORY_LABELS
 } from '../skills.js';
-import { normalizeSkillCombatMeta, SKILL_EFFECT_LABELS } from '../skill-combat.js';
+import { normalizeSkillCombatMeta } from '../skill-combat.js';
+import {
+  projectCharacterSkillTag,
+  type CharacterSkillTagDiagnostic
+} from './character-skill-tag.js';
 import { optionalText, projectLevels, requiredText } from './shared.js';
 import { configuredCharacterDetailIconKey } from '../character-detail-icons.js';
 import { annotateSpecialEffectCards } from '../special-effect-triggers.js';
@@ -84,7 +88,7 @@ export interface CharacterProjectionContext {
   extraEffectsById: ReadonlyMap<string, NeutralExtraEffect>;
   nickname?: string;
   skillCategoryLabels?: Partial<typeof SKILL_CATEGORY_LABELS>;
-  skillEffectLabels?: Parameters<typeof normalizeSkillCombatMeta>[1];
+  onSkillTagDiagnostic?: (diagnostic: CharacterSkillTagDiagnostic) => void;
 }
 
 const textContext = (domain: CharacterDomain, context: CharacterProjectionContext) => ({
@@ -150,7 +154,6 @@ function projectSkillVariant(
         textContext(domain, context)
       )
     : undefined;
-  const effectLabels = context.skillEffectLabels ?? SKILL_EFFECT_LABELS;
   const combatMetaLevels = (variant.combatLevels ?? []).map((combat) => {
     const resourceSource = {
       entity: 'character',
@@ -189,19 +192,23 @@ function projectSkillVariant(
     const extraEffects = projectExtraEffects(domain, context, variant.extraEffectIds);
     return {
       level: combat.level,
-      combatMeta: normalizeSkillCombatMeta(
-        {
-          skillEffect: combat.effectCode,
-          specialResource: resource,
-          bpNeed: combat.bpNeed,
-          bpAdd: combat.bpAdd,
-          spBase: combat.spBase,
-          stanceDamageDisplay: combat.stanceDamageDisplay,
-          showStanceList: combat.showStanceList,
-          extraEffects
-        },
-        effectLabels
-      )
+      combatMeta: normalizeSkillCombatMeta({
+        skillEffect: combat.effectCode,
+        effectLabel: projectCharacterSkillTag(
+          variant,
+          combat,
+          context.resolver,
+          textContext(domain, context),
+          context.onSkillTagDiagnostic
+        ),
+        specialResource: resource,
+        bpNeed: combat.bpNeed,
+        bpAdd: combat.bpAdd,
+        spBase: combat.spBase,
+        stanceDamageDisplay: combat.stanceDamageDisplay,
+        showStanceList: combat.showStanceList,
+        extraEffects
+      })
     };
   });
   const name = requiredText(
@@ -244,6 +251,38 @@ function projectSkillVariant(
   };
 }
 
+export function projectSpecialEnergyName(
+  status: NonNullable<CharacterDomain['profiles']['base']['energy']['resourceStatus']>,
+  resolver: TextResolver
+): string | undefined {
+  const provenance = {
+    table: 'AvatarStatusConfig',
+    entity: 'special-energy',
+    id: status.id,
+    field: 'StatusName'
+  };
+  const diagnosticDisposition = {
+    requirement: 'optional',
+    visibility: 'emitted',
+    fallbackUsed: true,
+    productRouteReachability: 'reachable'
+  } as const;
+  if (!status.nameSource) {
+    resolver.recordAbsent(provenance, diagnosticDisposition);
+    return undefined;
+  }
+  const result = resolver.projectGameText(status.nameSource, {
+    provenance,
+    diagnosticDisposition,
+    requireVisibleText: true
+  });
+  if (result.status === 'available') return result.value.text;
+  if (result.status === 'missing' || result.status === 'empty') return undefined;
+  throw new Error(
+    `[AvatarStatusConfig.${status.id}.StatusName] ${resolver.locale} ${result.status}`
+  );
+}
+
 function projectProfile(
   domain: CharacterDomain,
   profile: CharacterDomain['profiles']['base'],
@@ -259,10 +298,33 @@ function projectProfile(
       )
     )
   };
-  const inputs = profile.skills
-    .filter((skill) => skill.visibility !== 'hidden')
-    .map((skill) => projectSkillVariant(domain, skill, context));
-  const cards = buildSkillCards(inputs, (category) => categoryLabel(context, category));
+  const visible = profile.skills.filter((skill) => skill.visibility !== 'hidden');
+  for (const skill of profile.skills.filter((skill) => skill.visibility === 'hidden'))
+    for (const combat of skill.combatLevels ?? [])
+      projectCharacterSkillTag(
+        skill,
+        combat,
+        context.resolver,
+        textContext(domain, context),
+        context.onSkillTagDiagnostic
+      );
+  const inputs = visible.map((skill) => projectSkillVariant(domain, skill, context));
+  const cards = buildSkillCards(inputs, (category) => {
+    const members = visible.filter(
+      (skill) => skill.category === category && skill.source !== 'avatar-global-buff'
+    );
+    const sources = members.flatMap((skill) =>
+      skill.typeSource ? [JSON.stringify(skill.typeSource.ref)] : []
+    );
+    if (new Set(sources).size === 1) {
+      const type = inputs.find(
+        (skill) =>
+          skill.category === category && skill.source !== 'avatar-global-buff' && skill.type
+      )?.type;
+      if (type?.trim()) return type;
+    }
+    return categoryLabel(context, category);
+  });
   const skillCards = cards.map((card) => {
     const cardSources = card.variants.flatMap((variant) => {
       const source = profile.skills.find((skill) => skill.id === variant.id);
@@ -427,8 +489,8 @@ function projectProfile(
     if (!name && !description) return [];
     const iconKey = trace.iconPath
       ? configuredCharacterDetailIconKey(
-          trace.type === 'stat' ? 'property' : 'skill-tree',
-          trace.type === 'stat' ? (trace.propertyType ?? trace.id) : trace.id,
+          'skill-tree',
+          trace.id,
           trace.iconPath,
           `AvatarSkillTreeConfig.${trace.id}`
         )
@@ -539,10 +601,16 @@ function projectProfile(
       { domain: 'character', entityId: domain.id, field: `exEidolon.${eidolon.id}.description` },
       domain.gender
     ),
-    extraEffects: projectExtraEffects(domain, context, eidolon.extraEffectIds)
-    // The upstream skill-style path is retained in Neutral. No ordinary rank asset lookup.
+    extraEffects: projectExtraEffects(domain, context, eidolon.extraEffectIds),
+    iconKey: configuredCharacterDetailIconKey(
+      'ex-rank',
+      eidolon.id,
+      eidolon.iconPath,
+      `AvatarExRankConfig.${eidolon.id}`
+    )
   }));
-  const { iconCode, iconPath, ...energy } = profile.energy;
+  const { iconCode, iconPath, resourceStatus, ...energy } = profile.energy;
+  const resourceName = resourceStatus && projectSpecialEnergyName(resourceStatus, context.resolver);
   const iconKey =
     iconCode && iconPath
       ? configuredCharacterDetailIconKey(
@@ -553,7 +621,11 @@ function projectProfile(
         )
       : undefined;
   return {
-    energy: { ...energy, ...(iconKey ? { iconKey } : {}) },
+    energy: {
+      ...energy,
+      ...(iconKey ? { iconKey } : {}),
+      ...(resourceName ? { resourceName } : {})
+    },
     skillCards,
     specialEffects,
     traces,

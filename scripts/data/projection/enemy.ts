@@ -253,9 +253,9 @@ export function projectEnemySkillDescription(
   );
 }
 
-function projectStatusName(id: string | undefined, context: EnemyProjectionContext) {
-  const nameSource = id && context.statusNamesById?.get(id);
-  if (!id || !nameSource) return undefined;
+export function projectStatusName(id: string | undefined, context: EnemyProjectionContext) {
+  if (!id) return undefined;
+  const nameSource = context.statusNamesById?.get(id);
   return projectText(context.resolver, nameSource, source('enemy-status', id, 'StatusName'), '', {
     requirement: 'required',
     visibility: 'emitted',

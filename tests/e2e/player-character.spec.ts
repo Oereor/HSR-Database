@@ -1,3 +1,4 @@
+import { readGameLabels } from '../helpers/game-labels';
 import { switchLanguage } from '../helpers/language';
 import { setSliderValue } from '../helpers/slider';
 import { expect, test } from '@playwright/test';
@@ -665,6 +666,11 @@ test('reuses the Player cache and renders real progression without changing stat
   const coneStats = lightConeCard.locator('[data-player-light-cone-stats]');
   const coneEffect = lightConeCard.locator('[data-player-light-cone-effect]');
   await expect(page.locator('[data-player-relic-slot]')).toHaveCount(6);
+  const { relicSlots } = readGameLabels('zh-CN');
+  for (const slot of ['HEAD', 'HAND', 'BODY', 'FOOT', 'NECK', 'OBJECT'] as const)
+    await expect(page.locator(`[data-player-relic-slot="${slot}"]`)).toContainText(
+      relicSlots[slot]
+    );
   await expect(page.locator('[data-player-relic-slot="BODY"]')).toHaveAttribute(
     'href',
     '/relics/103/'

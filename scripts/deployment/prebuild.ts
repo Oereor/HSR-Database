@@ -1,34 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { siteRoot } from '../data/paths.js';
-import { readUpstreamLock, type UpstreamLock } from './lock.js';
-import { resolveFormalDataSource } from './formal-source.js';
-import { runPnpm } from './run-pnpm.js';
+import { prepareFormalBuild, type FormalPreparationOptions } from './formal-preparation.js';
 
-interface PrebuildDependencies {
-  env?: NodeJS.ProcessEnv;
-  readLock?: () => Promise<UpstreamLock>;
-  run?: typeof runPnpm;
-}
-
-export async function runPrebuild(dependencies: PrebuildDependencies = {}): Promise<void> {
-  const env = dependencies.env ?? process.env;
-  const lock = await (dependencies.readLock ?? (() => readUpstreamLock(siteRoot)))();
-  const source = await resolveFormalDataSource(lock, env);
-  const childEnv = {
-    ...env,
-    HSR_DATA_ROOT: source.root,
-    HSR_EXPECTED_DATA_COMMIT: source.commit
-  };
-  const run = dependencies.run ?? runPnpm;
-  console.log(`[prebuild] HSR_DATA_ROOT=${source.root}; commit=${source.commit}`);
-  for (const command of [
-    'messages:compile',
-    'data:ensure',
-    'assets:ensure',
-    'relic-score:v2:benchmarks:validate'
-  ])
-    await run([command], childEnv);
+export async function runPrebuild(options: FormalPreparationOptions = {}): Promise<void> {
+  await prepareFormalBuild(options);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

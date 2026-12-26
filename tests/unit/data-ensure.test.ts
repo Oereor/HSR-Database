@@ -30,6 +30,23 @@ describe('data ensure validation reuse', () => {
     );
   });
 
+  it('forces a rebuild and verifies it even when a cache is available', async () => {
+    const readManifest = vi.fn(async () => manifest);
+    const sync = vi.fn(async () => manifest);
+    const validateArtifacts = vi.fn(async () => undefined);
+    await ensureData({
+      force: true,
+      readManifest,
+      resolveSource: async () => source,
+      ensureSearch: async () => false,
+      sync,
+      validateArtifacts
+    });
+    expect(readManifest).not.toHaveBeenCalled();
+    expect(sync).toHaveBeenCalledOnce();
+    expect(validateArtifacts).toHaveBeenCalledExactlyOnceWith(manifest);
+  });
+
   it('regenerates an invalid cache and validates the replacement once', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const replacement = { ...manifest } as DataManifest;

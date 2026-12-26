@@ -37,6 +37,7 @@ export interface DataEnsureSource {
 
 export interface DataEnsureDependencies {
   env?: NodeJS.ProcessEnv;
+  force?: boolean;
   readManifest?: (onFailure?: (reason: DataManifestFailure) => void) => Promise<DataManifest>;
   validateCache?: (candidate: DataManifest) => Promise<boolean>;
   resolveSource?: () => Promise<DataEnsureSource>;
@@ -150,13 +151,15 @@ export async function ensureData(dependencies: DataEnsureDependencies = {}): Pro
 
   let manifest: DataManifest | undefined;
   let cacheResult: 'hit' | 'miss' | 'fallback' = 'miss';
-  let cacheReason = 'manifest-read-failed';
-  try {
-    manifest = await readManifest((reason) => {
-      cacheReason = reason;
-    });
-  } catch {
-    // A missing, obsolete, or interrupted generation is handled below.
+  let cacheReason = dependencies.force ? 'forced' : 'manifest-read-failed';
+  if (!dependencies.force) {
+    try {
+      manifest = await readManifest((reason) => {
+        cacheReason = reason;
+      });
+    } catch {
+      // A missing, obsolete, or interrupted generation is handled below.
+    }
   }
   let validated = manifest ? await validateCache(manifest) : false;
   if (manifest && !validated) cacheReason = 'generated-artifacts-invalid';
@@ -211,5 +214,7 @@ export async function ensureData(dependencies: DataEnsureDependencies = {}): Pro
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  await withProcessTelemetry('data-ensure', ensureData);
+  await withProcessTelemetry('data-ensure', () =>
+    ensureData({ force: process.argv.includes('--force') })
+  );
 }

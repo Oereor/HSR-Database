@@ -1,35 +1,10 @@
-import { refreshHomepageBaseline } from './data/homepage-history.js';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-import {
-  LOCK_FILE,
-  parseUpstreamLock,
-  readUpstreamLock,
-  type UpstreamLock,
-  type UpstreamPin
-} from './deployment/lock.js';
+import { parseUpstreamLock, type UpstreamLock } from './deployment/lock.js';
 import { runGit, type GitCommandRunner } from './deployment/git.js';
-import { writeFileAtomically } from './deployment/write-file.js';
+import { withAssetGit } from './deployment/asset-auth.js';
+import { resolveUpstreamRoot } from './deployment/prepare.js';
 
-export type UpstreamName = 'turnBasedGameData' | 'starRailRes';
-
-export interface UpstreamUpdate {
-  name: UpstreamName;
-  repository: string;
-  pinnedSha: string;
-  latestSha: string;
-  changed: boolean;
-}
-
-export interface UpstreamUpdateResult {
-  lock: UpstreamLock;
-  updates: UpstreamUpdate[];
-  changed: boolean;
-}
-
-export type LockWriter = (file: string, contents: string) => Promise<void>;
-
-const upstreamNames: UpstreamName[] = ['turnBasedGameData', 'starRailRes'];
+type UpstreamName = 'turnBasedGameData' | 'hsrAssets';
+const upstreamNames: UpstreamName[] = ['turnBasedGameData', 'hsrAssets'];
 
 export function parseLsRemoteHead(output: string): string {
   const lines = output
@@ -42,72 +17,32 @@ export function parseLsRemoteHead(output: string): string {
   return match[1].toLowerCase();
 }
 
-export function compareAndUpdateLock(
-  value: unknown,
-  latest: Record<UpstreamName, string>
-): UpstreamUpdateResult {
+export function candidateLock(value: unknown, heads: Record<UpstreamName, string>): UpstreamLock {
   const lock = parseUpstreamLock(value);
-  const updates = upstreamNames.map((name) => {
-    const latestSha = latest[name];
-    if (typeof latestSha !== 'string' || !/^[0-9a-f]{40}$/i.test(latestSha))
-      throw new Error(`[upstream] ${name} 最新 SHA 无效`);
-    const normalizedLatest = latestSha.toLowerCase();
-    return {
-      name,
-      repository: lock[name].repository,
-      pinnedSha: lock[name].commit,
-      latestSha: normalizedLatest,
-      changed: lock[name].commit !== normalizedLatest
-    };
-  });
-  const next: UpstreamLock = {
-    schemaVersion: lock.schemaVersion,
-    turnBasedGameData: {
-      repository: lock.turnBasedGameData.repository,
-      commit: updates[0].latestSha
-    },
-    starRailRes: {
-      repository: lock.starRailRes.repository,
-      commit: updates[1].latestSha
-    }
-  };
-  return { lock: next, updates, changed: updates.some((entry) => entry.changed) };
+  for (const name of upstreamNames) {
+    const sha = heads[name];
+    if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/i.test(sha))
+      throw new Error('[upstream] ' + name + ' 最新 SHA 无效');
+    lock[name].commit = sha.toLowerCase();
+  }
+  return lock;
 }
 
-export async function updateUpstreamLockFile(
+export async function queryUpstreamHeads(
   siteRoot: string,
-  runner: GitCommandRunner = runGit,
-  writer: LockWriter = writeFileAtomically,
-  refreshHomepage: (root: string, pin: UpstreamPin) => Promise<unknown> = refreshHomepageBaseline
-): Promise<UpstreamUpdateResult> {
-  const lock = await readUpstreamLock(siteRoot);
+  lock: UpstreamLock,
+  runner = runGit,
+  env = process.env
+): Promise<Record<UpstreamName, string>> {
   const latestEntries = await Promise.all(
     upstreamNames.map(async (name) => {
-      const output = await runner(['ls-remote', lock[name].repository, 'HEAD']);
+      const query = (git: GitCommandRunner) => git(['ls-remote', lock[name].repository, 'HEAD']);
+      const output =
+        name === 'hsrAssets' && runner === runGit
+          ? await withAssetGit(resolveUpstreamRoot(siteRoot), lock.hsrAssets.repository, env, query)
+          : await query(runner);
       return [name, parseLsRemoteHead(output)] as const;
     })
   );
-  const latest = Object.fromEntries(latestEntries) as Record<UpstreamName, string>;
-  const result = compareAndUpdateLock(lock, latest);
-  for (const entry of result.updates) {
-    console.log(`[upstream] ${entry.name}`);
-    console.log(`  pinned: ${entry.pinnedSha}`);
-    console.log(`  latest: ${entry.latestSha}`);
-    console.log(`  update: ${entry.changed ? 'yes' : 'no'}`);
-  }
-  await refreshHomepage(siteRoot, result.lock.turnBasedGameData);
-  if (result.changed) {
-    const file = path.join(siteRoot, LOCK_FILE);
-    await writer(file, `${JSON.stringify(result.lock, null, 2)}\n`);
-  }
-  return result;
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const rootArgument = process.argv.slice(2).find((argument) => argument !== '--');
-  const siteRoot = rootArgument ? path.resolve(rootArgument) : process.cwd();
-  updateUpstreamLockFile(siteRoot).catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
-  });
+  return Object.fromEntries(latestEntries) as Record<UpstreamName, string>;
 }

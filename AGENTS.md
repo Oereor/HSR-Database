@@ -6,29 +6,14 @@ Due to special network environment, all Internet-related operations must go thro
 
 ## Repository boundaries
 
-- This repository contains the HSR database website.
-- The shared workspace normally contains three sibling Git repositories:
-
-  - `HSR-Database/`: the website repository and the only repository that may be modified.
-  - `../TurnBasedGameData/`: authoritative structured game data and TextMap source; read-only.
-  - `../StarRailRes/`: visual asset source; read-only.
-
-- Only create or modify files inside `HSR-Database/`.
-- `main` branch of `HSR-Database/` is protected; all edits must be performed on `develop` branch. If the current branch is not `develop`, check out to `develop` before making any changes. Any operation that could change the state of `main` branch must get approved before performed.
-- Never edit, format, move, delete, stage, commit, reset, clean, or switch branches in `../TurnBasedGameData/` or `../StarRailRes/`.
-- Never initialize a Git repository in the shared parent directory.
-- Do not convert either external repository into a submodule or subtree unless explicitly requested.
-- When commands are executed from the shared parent directory, use explicit repository paths, for example:
-
-  - `git -C HSR-Database ...`
-  - `git -C TurnBasedGameData ...`
-  - `git -C StarRailRes ...`
+- This repository owns the HSR database website. Run website maintenance in this worktree, on `develop`. Changes to the website's `main` require explicit approval.
+- Website commands consume sibling inputs through the site configuration and must leave their checkouts intact. Maintenance of a separate repository takes place in that repository's own worktree under its own instructions.
+- Keep the game data, asset archive, and website as independent repositories. Use explicit repository paths when issuing Git commands from the shared parent directory.
 
 ## Data rules
 
 - `../TurnBasedGameData/` is the authoritative source for structured game data.
 - Use only real game data discovered in `../TurnBasedGameData/`.
-- Do not use StarRailRes index files as a replacement source for character, skill, trace, light-cone, enemy, stat, or relationship data unless explicitly requested.
 - Do not invent characters, items, skills, statistics, IDs, descriptions, translations, or relationships.
 - Data generation and public loaders support `zh-CN` and `en` from their matching pinned TextMaps. Chinese routes have no locale prefix; English routes use `/en/`. Preserve the shared locale-neutral route inventory and trailing slashes.
 - Paraglide compiles manually maintained `zh-CN` and `en` Site Messages. Use explicit locale message calls and URL-authoritative locale selection, including the existing language switch links. Do not add mutable locale state, cross-locale TextMap fallback, or locale detection/redirects.
@@ -45,15 +30,14 @@ Due to special network environment, all Internet-related operations must go thro
 
 ## Visual asset rules
 
-- `../StarRailRes/` is a visual asset source, not an authoritative game-data source.
+- Consume external visual assets exclusively from `../HSR-Assets/`, using the archive manifest and game identities. TurnBasedGameData owns structured data and text.
 - Prefer stable game IDs such as `AvatarID` when associating visual assets with normalized domain records; do not maintain Chinese-name-to-filename mappings when an ID-based mapping is available.
 - Prefer the smallest asset appropriate for the UI. For example, use avatar icons for overview cards rather than full character portraits.
-- Copy or generate only the assets actually needed by the website; never copy, bundle, or ship the complete StarRailRes repository.
+- Project only website image requirements. Keep the archive, source audit metadata, private credential and asset checkout out of browser and Function bundles.
 - Browser/runtime code must not depend on sibling-repository filesystem paths. External visual assets must enter the application through the existing build/static asset pipeline.
-- Missing visual assets must fail gracefully and must not produce broken-image UI or prevent a build.
-- Do not use StarRailRes index files to silently create a second application data model.
-- Read the README and LICENSE of both external repositories before copying or redistributing their data or assets.
-- Configure the visual asset source through `HSR_ASSET_ROOT`, with `../StarRailRes` as the documented local default.
+- Local development may display placeholders for unavailable inputs or missing images. Formal builds must fail on unexpected required gaps, mismatched pins or corrupt files. Reviewed absent enemy uses retain their individual placeholders.
+- Review upstream README and available license terms before redistributing assets or data.
+- Configure the visual asset source through `HSR_ASSET_ROOT`, with `../HSR-Assets` as the local default. CI and Vercel use the locked `.upstream/HSR-Assets` checkout. See the deployment guide for scoped authentication and compatibility reviews.
 
 ## Development rules
 
@@ -101,7 +85,4 @@ Choose checks according to the surface changed; "applicable" does not mean "run 
 - Run the full unit/browser regression suites only at an explicit broad regression boundary or when targeted verification identifies cross-cutting risk.
 - Before finishing, inspect the final diff/status and ensure the checks actually exercised the changed behavior.
 
-Finally verify that both external repositories have the same Git status they had before the task began:
-
-- `../TurnBasedGameData/`
-- `../StarRailRes/`
+Finally verify that website commands left the input checkouts intact.

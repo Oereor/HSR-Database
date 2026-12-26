@@ -1,48 +1,23 @@
 import path from 'node:path';
 import { TURN_BASED_DEPLOYMENT_PATHS } from '../data/source-requirements.js';
 import { bakedTableSourcePaths } from '../data/raw.js';
-import { readUpstreamLock, type UpstreamLock } from './lock.js';
+import { readUpstreamLock, type UpstreamLock, type UpstreamPin } from './lock.js';
 import { prepareCheckout, type CheckoutPreparationResult } from './git.js';
+import { withAssetGit } from './asset-auth.js';
 
 export const siteRoot = path.resolve(import.meta.dirname, '..', '..');
 export const resolveUpstreamRoot = (root: string): string => path.resolve(root, '.upstream');
 export const upstreamRoot = resolveUpstreamRoot(siteRoot);
-
-export const starRailIndexPaths = [
-  'index_new/cn/characters.json',
-  'index_new/cn/light_cones.json',
-  'index_new/cn/relic_sets.json',
-  'index_new/cn/relics.json',
-  'index_new/cn/properties.json',
-  'index_new/cn/character_skills.json',
-  'index_new/cn/character_skill_trees.json',
-  'index_new/cn/character_ranks.json'
-];
-
-export const starRailAssetDirectories = [
-  'image/character_preview/',
-  'image/character_portrait/',
-  'image/light_cone_preview/',
-  'image/light_cone_portrait/',
-  'icon/relic/',
-  'icon/property/',
-  'icon/skill/',
-  'icon/element/',
-  'icon/path/',
-  'icon/sign/',
-  'icon/avatar/',
-  'icon/character/',
-  'icon/item/'
-];
-
-export const starRailSparsePaths = [...starRailIndexPaths, ...starRailAssetDirectories];
+export const preparedAssetRoot = path.join(upstreamRoot, 'HSR-Assets');
 
 export interface PreparedUpstream {
   directory: string;
   result: CheckoutPreparationResult;
 }
 
-export async function prepareTurnBasedGameData(lock: UpstreamLock): Promise<PreparedUpstream> {
+export async function prepareTurnBasedGameData(
+  lock: Pick<UpstreamLock, 'turnBasedGameData'>
+): Promise<PreparedUpstream> {
   const directory = path.join(upstreamRoot, 'TurnBasedGameData');
   console.log(`[upstream] TurnBasedGameData @ ${lock.turnBasedGameData.commit}`);
   const result = await prepareCheckout(
@@ -56,14 +31,14 @@ export async function prepareTurnBasedGameData(lock: UpstreamLock): Promise<Prep
   return { directory, result };
 }
 
-export async function prepareStarRailRes(lock: UpstreamLock): Promise<PreparedUpstream> {
-  const directory = path.join(upstreamRoot, 'StarRailRes');
-  console.log(`[upstream] StarRailRes @ ${lock.starRailRes.commit}`);
-  const result = await prepareCheckout(
-    directory,
-    lock.starRailRes,
-    starRailSparsePaths,
-    upstreamRoot
+export async function prepareHSRAssets(
+  pin: UpstreamPin,
+  env = process.env,
+  directory = preparedAssetRoot
+): Promise<PreparedUpstream> {
+  console.log(`[upstream] ${path.basename(directory)} @ ${pin.commit}`);
+  const result = await withAssetGit(upstreamRoot, pin.repository, env, (git) =>
+    prepareCheckout(directory, pin, ['manifest.json', 'assets/'], upstreamRoot, git)
   );
   return { directory, result };
 }

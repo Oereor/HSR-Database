@@ -29,6 +29,7 @@
     style:color={resolvedColor}
     aria-hidden="true"
     ><AssetImage
+      avatar={Boolean(iconUrl)}
       src={iconUrl}
       alt=""
       width="24"

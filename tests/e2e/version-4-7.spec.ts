@@ -142,10 +142,53 @@ for (const locale of ['zh-CN', 'en'] as const) {
       const ex = page.locator('#eidolons [data-eidolon-kind="ex-rank"]');
       await expect(ex).toHaveCount(1);
       await expect(ex).not.toHaveAttribute('data-player-state');
-      await expect(ex.locator('img[src*="rank--"]')).toHaveCount(0);
+      await expect(ex.locator('img.rank-icon')).toBeVisible();
     }
   });
 }
+
+test('player mode displays ExRank activation for the selected build independently of E1', async ({
+  page
+}) => {
+  const profile: PlayerProfile = {
+    uid: '100000001',
+    nickname: 'Synthetic Player',
+    level: 70,
+    worldLevel: 6,
+    avatar: null,
+    signature: '',
+    characterCount: 1,
+    lightConeCount: 0,
+    achievementCount: 0,
+    characters: [
+      { buildId: 'ex-rank-active', rank: 0, exRankIds: ['130801'] },
+      { buildId: 'ordinary-rank-active', rank: 1, exRankIds: [] }
+    ].map(({ buildId, rank, exRankIds }, sourceOrder) => ({
+      buildId,
+      characterId: '1308',
+      display: { area: 'showcase', position: sourceOrder + 1, sourceOrder },
+      progression: { rank, exRankIds, level: 80, promotion: 6, enhanced: false },
+      skillTree: [],
+      lightCone: null,
+      relics: [],
+      stats: []
+    }))
+  };
+  await page.route('**/api/player/**', (route) => route.fulfill({ json: profile }));
+
+  const ex = page.locator('[data-eidolon-kind="ex-rank"][data-eidolon-id="130801"]');
+  const e1 = page.locator('[data-eidolon-kind="rank"][data-eidolon-id="130801"]');
+  await page.goto('/characters/1308/?uid=100000001&build=ex-rank-active');
+  await expect(ex).toHaveAttribute('data-player-state-source', 'player');
+  await expect(ex).toHaveAttribute('data-player-state', 'active');
+  await expect(ex.locator('[data-player-state-label="active"]')).toBeVisible();
+  await expect(e1).toHaveAttribute('data-player-state', 'inactive');
+
+  await page.goto('/characters/1308/?uid=100000001&build=ordinary-rank-active');
+  await expect(ex).toHaveAttribute('data-player-state-source', 'player');
+  await expect(ex).toHaveAttribute('data-player-state', 'inactive');
+  await expect(e1).toHaveAttribute('data-player-state', 'active');
+});
 
 test('player mode preserves missing ExRank provenance and default Point23 semantics', async ({
   page

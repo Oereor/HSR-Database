@@ -1,11 +1,11 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "turnBasedGameData": {
     "repository": "https://github.com/DimbreathBot/TurnBasedGameData.git",
-    "commit": "19bc581507c870c31024f8ff27acd31dac5c7c86"
+    "commit": "1d1c113d09a6087123687227eb37ebff699fff5f"
   },
-  "starRailRes": {
-    "repository": "https://github.com/Mar-7th/StarRailRes.git",
-    "commit": "03907e798b46f9eb109a1f882055cdf49ce3d374"
+  "hsrAssets": {
+    "repository": "https://github.com/Oereor/HSR-Assets.git",
+    "commit": "32d3e9b082a0687eb582fd0e2de5eb94b7a850c1"
   }
 }

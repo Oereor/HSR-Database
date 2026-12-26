@@ -54,10 +54,6 @@ src/lib/generated-assets/*
 static/generated-assets/*
 !static/generated-assets/.gitkeep
 
-# Tracked enemy snapshot; only updater staging/rollback directories are disposable.
-static/.generated-enemy-assets.staging-*/
-static/.generated-enemy-assets.previous-*/
-
 /src/lib/paraglide/
 /project.inlang/cache/
 *-Enka.json

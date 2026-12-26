@@ -1,15 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { DataManifest } from '../../src/lib/domain/types.js';
-import {
-  loadDeploymentLock,
-  prepareStarRailRes,
-  prepareTurnBasedGameData,
-  siteRoot
-} from './prepare.js';
+import { siteRoot } from './prepare.js';
+import { prepareFormalBuild, readBuildManifest } from './formal-preparation.js';
+import { checkRepository } from './check.js';
+import { buildEnvironment } from './asset-env.js';
 import { runPnpm } from './run-pnpm.js';
-import { logFileSummary, summarizeDirectory, withProcessTelemetry } from './telemetry.js';
+import { logFileSummary } from './telemetry.js';
 import {
   verifyBuildAssetClosure,
   verifyBuildSmoke,
@@ -29,14 +25,12 @@ const TIMING_ORDER = [
   'lock',
   'messages-compile',
   'prepare-turnbased',
-  'prepare-starrailres',
+  'prepare-hsr-assets',
   'data-ensure',
   'relic-score-benchmarks-validate',
   'data-validate-full',
   'data-validate-build-inputs',
-  'enemy-assets-validate',
   'assets-ensure',
-  'assets-verify',
   'search-names-check',
   'check',
   'lint',
@@ -81,22 +75,13 @@ function resolveBuildProfile(
   throw new Error(`无法从 VERCEL_ENV=${vercelEnv} 解析 build profile`);
 }
 
-function namedError(label: string, error: unknown): Error {
-  return new Error(`[deploy] ${label} failed: ${(error as Error).message}`, { cause: error });
-}
-
-function throwCollected(errors: Error[], message: string): void {
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) throw new AggregateError(errors, message);
-}
-
 function deploymentBuildVersion(env: NodeJS.ProcessEnv): string {
   for (const candidate of [env.VERCEL_GIT_COMMIT_SHA, env.GITHUB_SHA])
     if (candidate && /^[0-9a-f]{40}$/i.test(candidate)) return candidate.toLowerCase();
   return execFileSync(
     'git',
     ['-c', `safe.directory=${siteRoot.replaceAll('\\', '/')}`, 'rev-parse', 'HEAD'],
-    { cwd: siteRoot, encoding: 'utf8', windowsHide: true }
+    { cwd: siteRoot, encoding: 'utf8', windowsHide: true, env: buildEnvironment(env) }
   ).trim();
 }
 
@@ -128,108 +113,22 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
   };
 
   try {
-    const lock = await timed('lock', loadDeploymentLock);
-    const initialEnv = {
-      ...process.env,
-      HSR_DEPLOYMENT_BUILD: '1',
-      HSR_BUILD_VERSION: deploymentBuildVersion(process.env),
-      HSR_EXPECTED_ASSET_COMMIT: lock.starRailRes.commit,
-      HSR_EXPECTED_DATA_COMMIT: lock.turnBasedGameData.commit
-    };
-    const settle = <T>(label: string, promise: Promise<T>) =>
-      promise.then(
-        (value) => ({ value }),
-        (error) => ({ error: namedError(label, error) })
-      );
-    const messages = settle(
-      'messages-compile',
-      timed('messages-compile', () => runPnpm(['messages:compile'], initialEnv))
-    );
-    const turnBasedPreparation = settle(
-      'prepare-turnbased',
-      timed('prepare-turnbased', () => prepareTurnBasedGameData(lock))
-    );
-    const starRailPreparation = settle(
-      'prepare-starrailres',
-      timed('prepare-starrailres', () => prepareStarRailRes(lock))
-    );
-
-    const earlyErrors: Error[] = [];
-    const messagesResult = await messages;
-    if ('error' in messagesResult) earlyErrors.push(messagesResult.error);
-    const turnBasedResult = await turnBasedPreparation;
-    if ('error' in turnBasedResult) earlyErrors.push(turnBasedResult.error);
-    if (earlyErrors.length) {
-      const starRailResult = await starRailPreparation;
-      if ('error' in starRailResult) earlyErrors.push(starRailResult.error);
-      throwCollected(earlyErrors, 'Deployment prerequisites failed');
-    }
-    if (!('value' in turnBasedResult)) throw turnBasedResult.error;
-
-    const starRailDirectory = path.join(siteRoot, '.upstream', 'StarRailRes');
-    const env = {
-      ...initialEnv,
-      HSR_DATA_ROOT: path.relative(siteRoot, turnBasedResult.value.directory).replaceAll('\\', '/'),
-      HSR_ASSET_ROOT: path.relative(siteRoot, starRailDirectory).replaceAll('\\', '/')
-    };
-    console.log(`[data] HSR_DATA_ROOT=${env.HSR_DATA_ROOT}`);
-    await timed('data-ensure', () => runPnpm(['data:ensure'], env));
-    await timed('relic-score-benchmarks-validate', () =>
-      runPnpm(['relic-score:v2:benchmarks:validate'], env)
-    );
-    const manifest = JSON.parse(
-      await readFile(path.join(siteRoot, 'src/lib/generated/manifest.json'), 'utf8')
-    ) as DataManifest;
-    if (profile === 'ci')
-      await timed('data-validate-full', () => runPnpm(['data:validate:full'], env));
-    else if (profile === 'production')
-      await timed('data-validate-build-inputs', () => runPnpm(['data:validate:build-inputs'], env));
-
-    const starRailResult = await starRailPreparation;
-    if (!('value' in starRailResult)) throw starRailResult.error;
-    console.log(`[assets] HSR_ASSET_ROOT=${env.HSR_ASSET_ROOT}`);
-    console.log(
-      `[deploy:cache] turnbased-checkout result=${turnBasedResult.value.result} reason=pinned-source`
-    );
-    console.log(
-      `[deploy:cache] starrailres-checkout result=${starRailResult.value.result} reason=pinned-source`
-    );
-    const ignoredCheckoutEntries = new Set(['.git']);
-    const [turnBasedSummary, starRailSummary] = await Promise.all([
-      summarizeDirectory(turnBasedResult.value.directory, ignoredCheckoutEntries),
-      summarizeDirectory(starRailResult.value.directory, ignoredCheckoutEntries)
-    ]);
-    logFileSummary('turnbased-input', turnBasedSummary);
-    logFileSummary('starrailres-input', starRailSummary);
-
-    const [enemyResult, generalResult] = await Promise.allSettled([
-      timed('enemy-assets-validate', () => runPnpm(['validate:enemy-assets'], env)),
-      (async () => {
-        const { ensureAssets } = await import('../assets/ensure.js');
-        const context = await timed('assets-ensure', () =>
-          withProcessTelemetry('general-assets', () => ensureAssets({ env }))
-        );
-        logFileSummary('general-assets-output', context.observation.summary);
-        if (fullIntegrity) {
-          const { verifyAssets } = await import('../assets/verify.js');
-          await timed('assets-verify', () => verifyAssets(context, env));
-        }
-      })()
-    ]);
-    const assetErrors: Error[] = [];
-    if (enemyResult.status === 'rejected')
-      assetErrors.push(namedError('enemy-assets-validate', enemyResult.reason));
-    if (generalResult.status === 'rejected')
-      assetErrors.push(namedError('general-assets', generalResult.reason));
-    throwCollected(assetErrors, 'Asset preparation failed');
-    logFileSummary(
-      'enemy-assets-output',
-      await summarizeDirectory(path.join(siteRoot, 'static/generated-enemy-assets'))
-    );
+    const { env } = await prepareFormalBuild({
+      env: { ...process.env, HSR_BUILD_VERSION: deploymentBuildVersion(process.env) },
+      stage: timed,
+      parallelPrerequisites: true,
+      dataValidation:
+        profile === 'ci'
+          ? 'data:validate:full'
+          : profile === 'production'
+            ? 'data:validate:build-inputs'
+            : undefined
+    });
+    const manifest = await readBuildManifest();
 
     if (repositoryChecks) {
       await timed('search-names-check', () => runPnpm(['data:search-names:check'], env));
-      await timed('check', () => runPnpm(['check'], env));
+      await timed('check', () => checkRepository(env, true));
       await timed('lint', () => runPnpm(['lint'], env));
       await timed('test', () => runPnpm(['test'], env));
     }
@@ -241,9 +140,9 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
       await verifyBuildSmoke(rootPagePaths);
       await verifyEnemyOccurrenceOutputs(manifest);
     });
+    const summary = await timed('deploy-verify', () => verifyBuildAssetClosure());
+    logFileSummary('build-output', summary);
     if (fullIntegrity) {
-      const summary = await timed('deploy-verify', () => verifyBuildAssetClosure());
-      logFileSummary('build-output', summary);
       await timed('route-verify', () =>
         verifyBuildPageRoutes(
           manifest.publicLocales.flatMap((locale) =>
@@ -251,8 +150,6 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
           )
         )
       );
-    } else {
-      logFileSummary('build-output', await summarizeDirectory(path.join(siteRoot, 'build')));
     }
   } finally {
     const byLabel = new Map(timings.map((timing) => [timing.label, timing]));

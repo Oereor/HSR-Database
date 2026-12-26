@@ -1,3 +1,4 @@
+import { readGameLabels } from '../helpers/game-labels';
 import { expect, test, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { selectTrailblazer } from '../helpers/trailblazer';
@@ -42,6 +43,9 @@ test('角色装备推荐解析真实实体、同权属性与本地资源', async
   const surface = section.locator('.recommendation-stats-surface');
   const slots = surface.locator('[data-relic-slot]');
   await expect(slots).toHaveCount(4);
+  const { relicSlots } = readGameLabels('zh-CN');
+  for (const slot of ['BODY', 'FOOT', 'NECK', 'OBJECT'] as const)
+    await expect(surface.locator(`[data-relic-slot="${slot}"]`)).toContainText(relicSlots[slot]);
   expect(
     await slots.evaluateAll((items) => items.map((item) => item.getAttribute('data-relic-slot')))
   ).toEqual(['BODY', 'FOOT', 'NECK', 'OBJECT']);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { provideGameLabels } from '$lib/i18n/game-labels';
   import { onMount } from 'svelte';
   import { createEndgameClock } from '$lib/client/endgame-clock';
   import { afterNavigate } from '$app/navigation';
@@ -22,6 +23,8 @@
   import { formatDocumentTitle } from '$lib/site';
   import { m } from '$lib/paraglide/messages.js';
   export let data;
+  const gameLabels = provideGameLabels(data.gameLabels);
+  $: gameLabels.set(data.gameLabels);
 
   const clock = createEndgameClock(() => data.group.periods);
   onMount(clock.mount);

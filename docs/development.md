@@ -11,7 +11,7 @@ Vite 固定为 8.3.1，采用默认浏览器目标；版本对齐的历史依据
 ```text
 workspace/
 ├── TurnBasedGameData/  # 结构化游戏数据及 CHS/EN TextMap，只读
-├── StarRailRes/        # 视觉资源，只读
+├── HSR-Assets/        # 私有视觉资产归档，只读
 └── HSR-Database/       # 网站，develop 分支
 ```
 
@@ -26,7 +26,7 @@ workspace/
 | 变量              | 用途与默认值                                                         |
 | ----------------- | -------------------------------------------------------------------- |
 | `HSR_DATA_ROOT`   | 游戏数据根目录；开发脚本默认 `../TurnBasedGameData`，正式 prebuild / V2 命令默认准备锁定 `.upstream/TurnBasedGameData` |
-| `HSR_ASSET_ROOT`  | 脚本视觉资源根目录，默认 `../StarRailRes`                            |
+| `HSR_ASSET_ROOT`  | 脚本视觉资源根目录，默认 `../HSR-Assets`                            |
 | `PUBLIC_SITE_URL` | 页面站点 URL、sitemap 与 robots 的绝对地址基础，应与访问 origin 一致 |
 
 [.env.example](../.env.example) 提供变量参考，本地环境文件不要提交。
@@ -35,16 +35,18 @@ workspace/
 
 ```powershell
 $env:HSR_DATA_ROOT = '../TurnBasedGameData'
-$env:HSR_ASSET_ROOT = '../StarRailRes'
+$env:HSR_ASSET_ROOT = '../HSR-Assets'
 $env:PUBLIC_SITE_URL = 'http://127.0.0.1:4174'
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`predev` 依次执行 `messages:compile`、`data:ensure` 与 `assets:ensure`，先准备站点消息，再准备或复用生成数据和普通资源；启动后以终端实际地址为准。
-这些准备步骤不刷新 tracked enemy snapshot。需要离线核对时运行 `pnpm validate:enemy-assets`。
+`predev` 依次执行 `messages:compile`、`data:ensure` 与 `assets:ensure`，先准备站点消息，再准备或复用生成数据和视觉资源；启动后以终端实际地址为准。
+本地开发可在视觉源不可用或缺图时继续使用可用图片和问号占位。用 `pnpm assets:verify` 严格校验落盘资产。在 `data/audit/asset-coverage.json` 查看覆盖、已核准的空用途以及意外缺图原因。
 
-从 sibling 开发数据切回正式构建时，可清除显式游戏数据路径并单独运行准备步骤。prebuild 先校验源，再依次编译消息、准备数据和资源、校验 V2；所有子进程共用已验证的游戏数据路径和预期提交。视觉资源路径规则保持不变。
+从 sibling 开发数据切回正式构建时，可清除显式游戏数据路径并单独运行准备步骤。prebuild 先解析锁定的数据和资产，再编译消息、准备数据和资产并校验 V2。已有匹配 pin 的本地 HSR-Assets checkout 可离线使用。CI 和 Vercel 将资产检出到 `.upstream/HSR-Assets`。
+
+内容图片缺失或加载失败时，共享组件使用资产 manifest 中的 `utility:missing-image`。256×256 的 PNG 原样投影，并按图片框尺寸显示。装饰性图片仍可静默省略。正式构建必须具备完整可校验的占位图，原图覆盖仍按各自需求和已审核的逐项豁免判定。
 
 ```powershell
 Remove-Item Env:HSR_DATA_ROOT -ErrorAction SilentlyContinue
@@ -103,9 +105,8 @@ try { pnpm run prebuild } finally { Remove-Item Env:GIT_TRACE2_EVENT }
 | `pnpm data:ensure` / `pnpm data:sync`     | 按身份复用或生成 / 显式重新生成网站数据                                         |
 | `pnpm data:validate:full`                 | 完整输入与业务语义审计                                                          |
 | `pnpm data:validate:build-inputs`         | 独立检查落盘输入、身份、bytes/schema/inventory 及消费者闭包，不重新计算业务语义 |
-| `pnpm assets:ensure` / `pnpm assets:sync` | 准备或复用 / 显式同步普通视觉资源                                               |
-| `pnpm assets:verify`                      | 验证普通视觉资源 manifest、文件集合与图片 metadata                              |
-| `pnpm validate:enemy-assets`              | 离线验证 tracked enemy snapshot                                                 |
+| `pnpm assets:ensure` / `pnpm assets:sync` | 准备或复用 / 显式同步视觉资源                                               |
+| `pnpm assets:verify`                      | 验证视觉资源 manifest、文件集合与图片 metadata                              |
 | `pnpm check`                              | 消息校验编译、Svelte、scripts 与 API TypeScript 检查                            |
 | `pnpm lint`                               | 按现有 ignore 执行 Prettier 与 ESLint 检查                                      |
 | `pnpm test`                               | 运行 Vitest；优先用 `pnpm exec vitest run <相关测试文件>` 做定向验证            |
@@ -115,8 +116,8 @@ try { pnpm run prebuild } finally { Remove-Item Env:GIT_TRACE2_EVENT }
 | `pnpm build`                              | 执行正式 prebuild 后生成静态站点；未设置游戏数据路径时默认准备 lock 固定源 |
 | `pnpm ci:develop` / `pnpm ci:validate`    | 自准备 pinned 输入的轻量开发验证 / 完整 correctness 验证                        |
 
-数据生成结果主要位于 `src/lib/generated/`、`static/generated/`，普通视觉资源位于 `src/lib/generated-assets/`、`static/generated-assets/`；这些目录的生成内容被忽略。
-`static/generated-enemy-assets/` 是例外：它是受 Git 跟踪的维护快照，构建只离线消费。
+数据生成结果主要位于 `src/lib/generated/`、`static/generated/`，视觉资源位于 `src/lib/generated-assets/`、`static/generated-assets/`；这些目录的生成内容被忽略。
+敌方图片也由同一投影产生，头像与立绘有独立用途。报告与本地校验缓存位于忽略的 `data/audit/`。
 正式评分 Benchmark 与维护输入遵守[遗器评分专题](relic-score-feature/README.md)的独立契约，不能手工改写或混用历史产物。
 
 独立运行 `pnpm test` 或 `pnpm data:validate:full` 前，先准备所需的生成数据。新克隆、更新 pin 或发布前使用自带准备步骤的 CI profile。已有工作区按定向测试的依赖准备。
@@ -138,7 +139,7 @@ GitHub main PR 随后复用 build 执行 smoke；本地复用方式见[部署指
 
 ## 专题操作入口
 
-- 部署、CI、upstream 更新、enemy snapshot 更新：[部署与 CI](vercel-deployment-foundation.md)。
+- 部署、CI、上游候选更新：[部署与 CI](vercel-deployment-foundation.md)。
 - 官方名称刷新与人工别名：[搜索维护](search-v2.md)。
 - 中英文 UI 消息：[站点消息](site-ui-messages.md)。
 - Profile 审核与 Benchmark 生成：[遗器评分维护](relic-score-feature/README.md)。
@@ -158,7 +159,7 @@ node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/ve
 
 ## 专属光锥关联
 
-版本更新工作流在刷新锁文件后运行 `pnpm data:signature-light-cones:update --prepare`，单独检出新 pin 的六张维护表。审核更新 PR 中新增的 AvatarID / EquipmentID 和异常提示，并检查 `data/signature-light-cones/profile.json` 的差异。若来源不可用，工作流保留已有关系并报告原因。普通构建仅读取已提交的 Profile。
+更新入口在隔离目录准备候选，同一次执行刷新专属光锥、官方名称和别名骨架。审核 PR 中的新增 AvatarID / EquipmentID、候选缺图与警告。评分策略及 Benchmark 的人工审核继续按既有流程进行。详见[游戏版本更新](vercel-deployment-foundation.md#游戏版本更新)。
 
 本地使用与锁文件一致的完整 `HSR_DATA_ROOT`，默认指向相邻 TurnBasedGameData。运行 `pnpm data:signature-light-cones:audit` 只读核对，再用 `pnpm data:signature-light-cones:update` 追加有效限定关系。输出中的 pools 为角色池 ID，对应光锥池 ID 加 1000。复刻、推荐变化和历史池缺失不会覆盖旧值。若出现冲突，先核对原始卡池类型和预制体路径，再修正解析规则并重新运行。常驻组仅由维护者确认修改。更新后执行 `pnpm data:ensure` 和 `pnpm data:validate:full`。
 

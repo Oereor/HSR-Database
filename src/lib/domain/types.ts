@@ -236,6 +236,7 @@ export type CharacterEnergy = (
   { kind: 'standard'; max: number } | { kind: 'special'; max: number | null }
 ) & {
   iconKey?: import('./character-detail-icons.js').CharacterDetailIconKey;
+  resourceName?: string;
 };
 
 export interface Eidolon {

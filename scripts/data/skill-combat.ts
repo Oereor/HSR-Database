@@ -6,22 +6,27 @@ import type {
   SkillStanceDisplay
 } from '../../src/lib/domain/types.js';
 
-export const SKILL_EFFECT_LABELS: Record<KnownSkillEffect, string> = {
-  SingleAttack: '单攻',
-  Blast: '扩散',
-  AoEAttack: '群攻',
-  Bounce: '弹射',
-  Enhance: '强化',
-  Impair: '妨害',
-  Support: '辅助',
-  Defence: '防御',
-  Restore: '回复',
-  Summon: '召唤',
-  MazeAttack: '秘技攻击'
-};
+const knownSkillEffects = new Set<KnownSkillEffect>([
+  'SingleAttack',
+  'Blast',
+  'AoEAttack',
+  'Bounce',
+  'Enhance',
+  'Impair',
+  'Support',
+  'Defence',
+  'Restore',
+  'Summon',
+  'MazeAttack'
+]);
+
+export function isKnownSkillEffect(code: string): code is KnownSkillEffect {
+  return knownSkillEffects.has(code as KnownSkillEffect);
+}
 
 export interface SkillCombatInput {
   skillEffect?: unknown;
+  effectLabel?: string;
   specialResource?: string;
   bpNeed?: number;
   bpAdd?: number;
@@ -51,16 +56,13 @@ export function normalizeStanceDisplay(value: unknown): SkillStanceDisplay[] | u
   return display.length ? display : undefined;
 }
 
-export function normalizeSkillCombatMeta(
-  input: SkillCombatInput,
-  labels: Record<KnownSkillEffect, string> = SKILL_EFFECT_LABELS
-): SkillCombatMeta {
+export function normalizeSkillCombatMeta(input: SkillCombatInput): SkillCombatMeta {
   if (positive(input.bpNeed) && positive(input.bpAdd)) {
     throw new Error('技能同时具有正 BPNeed 和 BPAdd，不能推测净变化');
   }
 
   const effectCode = typeof input.skillEffect === 'string' ? input.skillEffect.trim() : '';
-  const knownEffect = effectCode in SKILL_EFFECT_LABELS;
+  const knownEffect = isKnownSkillEffect(effectCode);
   const normalizedResource = normalizeGameText(input.specialResource ?? '').trim();
   const hasSpecialResource = gameTextToPlain(normalizedResource).trim().length > 0;
   const stanceDisplay = normalizeStanceDisplay(input.showStanceList);
@@ -70,7 +72,7 @@ export function normalizeSkillCombatMeta(
       ? {
           effect: {
             code: effectCode,
-            label: knownEffect ? labels[effectCode as KnownSkillEffect] : effectCode,
+            label: input.effectLabel ?? effectCode,
             known: knownEffect
           }
         }

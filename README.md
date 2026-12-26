@@ -30,7 +30,7 @@ SvelteKit / Svelte、TypeScript、Vite、Tailwind CSS、Paraglide、FlexSearch �
 ```text
 workspace/
 ├── TurnBasedGameData/
-├── StarRailRes/
+├── HSR-Assets/         # 私有视觉资产归档
 └── HSR-Database/
 ```
 
@@ -52,8 +52,7 @@ pnpm dev
 ## 数据来源与致谢
 
 - [TurnBasedGameData](https://github.com/DimbreathBot/TurnBasedGameData)：本站主要的游戏数据来源。
-- [StarRailRes](https://github.com/Mar-7th/StarRailRes)：角色、光锥、遗器与图标等视觉资源。
-- [nanoka.cc](https://static.nanoka.cc)：敌方单位卡片图（`MonsterMiddleIcon`）和详情立绘（`MonsterFigure`），维护为仓库内快照。
+- HSR-Assets 私有归档提供网站视觉素材。感谢 [StarRailRes](https://github.com/Mar-7th/StarRailRes) 和 [Nanoka](https://static.nanoka.cc) 提供历史基线素材。
 - [Enka.Network](https://enka.network/)：玩家公开信息查询服务。
 
 特别感谢以上项目、社区服务及其维护者。

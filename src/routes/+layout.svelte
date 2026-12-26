@@ -103,9 +103,8 @@
           <p>
             {m.footer_data_source()}<a href="https://github.com/DimbreathBot/TurnBasedGameData"
               >TurnBasedGameData</a
-            >{m.footer_asset_source()}<a href="https://github.com/Mar-7th/StarRailRes"
-              >StarRailRes</a
-            >
+            >{m.footer_asset_source()}HSR-Assets ·
+            <a href="https://github.com/Mar-7th/StarRailRes">StarRailRes</a>
             (<a href="/licenses/StarRailRes-AGPL-3.0.txt">{m.footer_license()}</a
             >){m.footer_player_data_source()}<a href="https://enka.network/">Enka.Network</a
             >{m.footer_scope_note()}

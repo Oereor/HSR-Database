@@ -72,7 +72,8 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
         <AssetImage
-          class="border-border bg-secondary size-10 shrink-0 rounded-lg border sm:size-12"
+          avatar
+          class="border-border bg-secondary size-10 shrink-0 border sm:size-12"
           src={getCharacterIconUrl(comparison.avatarId)}
           decorative
           width={48}

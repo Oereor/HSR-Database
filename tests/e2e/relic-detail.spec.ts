@@ -1,3 +1,4 @@
+import { readGameLabels } from '../helpers/game-labels';
 import { expect, test } from '@playwright/test';
 
 for (const [prefix, examples] of [
@@ -104,6 +105,11 @@ test('隧洞遗器详情使用双栏 Hero、唯一套装效果和四张部件卡
 
   const pieces = page.locator('[data-relic-piece-id]');
   await expect(pieces).toHaveCount(4);
+  await expect(pieces.locator('.relic-piece-card__slot')).toHaveText(
+    (['HEAD', 'HAND', 'BODY', 'FOOT'] as const).map(
+      (slot) => readGameLabels('zh-CN').relicSlots[slot]
+    )
+  );
   await expect(pieces.getByRole('heading', { level: 3 })).toHaveCount(4);
   expect(
     await pieces.evaluateAll((cards) => cards.map((card) => card.getAttribute('data-relic-slot')))

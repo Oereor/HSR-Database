@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { internalStanceToToughness } from '$lib/domain/decimal';
   import { formatRatioPercentage, formatRoundedDecimal } from '$lib/domain/endgame-view';
   import type { DecimalString } from '$lib/domain/endgame';
@@ -7,6 +8,8 @@
   import SectionHeading from '$lib/components/shared/SectionHeading.svelte';
   import StatList from '$lib/components/shared/StatList.svelte';
   import StatRow from '$lib/components/shared/StatRow.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let baseStats: EnemyTemplateBaseStats;
 
@@ -18,9 +21,17 @@
     value === undefined ? '-' : formatRatioPercentage(value);
 
   $: rows = [
-    ['hp', m.enemy_base_hp(), numeric(baseStats.hp)],
-    ['attack', m.enemy_base_attack(), numeric(baseStats.attack)],
-    ['defence', m.enemy_base_defence(), numeric(baseStats.defence)],
+    ['hp', $gameLabels?.properties.BaseHP ?? m.enemy_base_hp(), numeric(baseStats.hp)],
+    [
+      'attack',
+      $gameLabels?.properties.BaseAttack ?? m.enemy_base_attack(),
+      numeric(baseStats.attack)
+    ],
+    [
+      'defence',
+      $gameLabels?.properties.BaseDefence ?? m.enemy_base_defence(),
+      numeric(baseStats.defence)
+    ],
     ['speed', m.common_base_speed(), numeric(baseStats.speed)],
     ['toughness', m.enemy_base_toughness(), toughness(baseStats.stance)],
     ['critical-damage', m.enemy_base_critical_damage(), percentage(baseStats.criticalDamage)],

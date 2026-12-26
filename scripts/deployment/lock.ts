@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-export const LOCK_SCHEMA_VERSION = 1 as const;
+export const LOCK_SCHEMA_VERSION = 2 as const;
 export const LOCK_FILE = 'upstream.lock.json';
+export const HSR_ASSETS_REPOSITORY = 'https://github.com/Oereor/HSR-Assets.git';
 
 export interface UpstreamPin {
   repository: string;
@@ -12,12 +13,12 @@ export interface UpstreamPin {
 export interface UpstreamLock {
   schemaVersion: typeof LOCK_SCHEMA_VERSION;
   turnBasedGameData: UpstreamPin;
-  starRailRes: UpstreamPin;
+  hsrAssets: UpstreamPin;
 }
 
 const REPOSITORIES = {
   turnBasedGameData: 'https://github.com/DimbreathBot/TurnBasedGameData.git',
-  starRailRes: 'https://github.com/Mar-7th/StarRailRes.git'
+  hsrAssets: HSR_ASSETS_REPOSITORY
 } as const;
 
 function fail(message: string): never {
@@ -42,7 +43,7 @@ export function parseUpstreamLock(value: unknown): UpstreamLock {
   return {
     schemaVersion: LOCK_SCHEMA_VERSION,
     turnBasedGameData: parsePin(lock.turnBasedGameData, 'turnBasedGameData'),
-    starRailRes: parsePin(lock.starRailRes, 'starRailRes')
+    hsrAssets: parsePin(lock.hsrAssets, 'hsrAssets')
   };
 }
 

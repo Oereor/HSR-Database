@@ -37,6 +37,11 @@ const list = (value: unknown): unknown[] => {
 };
 const ids = (value: unknown): string[] => list(value).map(String);
 const unique = <T>(values: T[]): T[] => [...new Set(values)];
+// These statuses name the same resource that gates the owning character's Ultimate.
+const specialEnergyStatusIds: Readonly<Record<string, string>> = {
+  '1408': '100140810', // MAvatar_Phainon_00_SPOverflow
+  '1506': '10015062' // MAvatar_SilverWolf999_00_SP
+};
 const supportGlobalBuffTagHash = '12601813654230214900';
 
 export function getSpecialEnergyAvatarIds(ultraSkills: readonly Raw[]): Set<string> {
@@ -60,6 +65,24 @@ export function readCharacterEnergy(avatar: Raw, specialIds: ReadonlySet<string>
   return { kind: special ? 'special' : 'standard', max };
 }
 
+export function readCharacterSkillTag(
+  value: unknown,
+  table: NonNullable<NeutralSkillCombatLevel['tagTable']>,
+  id: string,
+  level: number
+): Pick<NeutralSkillCombatLevel, 'tagSource' | 'tagSourceEmpty' | 'tagTable'> {
+  if (value === undefined) return { tagTable: table };
+  if (
+    value === null ||
+    (typeof value === 'string' && !value.trim()) ||
+    (typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length)
+  )
+    return { tagTable: table, tagSourceEmpty: true };
+  const tagSource = textSource(value);
+  if (!tagSource) throw new Error(`[${table}.${id}:${level}.SkillTag] invalid text reference`);
+  return { tagTable: table, tagSource };
+}
+
 function buildSkillVariant(
   skillId: string,
   skillRows: Raw[],
@@ -67,7 +90,8 @@ function buildSkillVariant(
   source: NeutralSkillVariant['source'],
   progressionId: string | undefined,
   visibility: 'visible' | 'hidden',
-  onUnsupportedHidden: (diagnostic: string) => void
+  onUnsupportedHidden: (diagnostic: string) => void,
+  ldSkills: ReadonlySet<Raw>
 ): NeutralSkillVariant | undefined {
   const ordered = [...skillRows].sort((a, b) => Number(a.Level ?? 1) - Number(b.Level ?? 1));
   const first = ordered[0];
@@ -81,6 +105,16 @@ function buildSkillVariant(
   if (!category) return undefined;
   const combatLevels: NeutralSkillCombatLevel[] = ordered.map((row) => ({
     level: Number(row.Level ?? 1),
+    ...readCharacterSkillTag(
+      row.SkillTag,
+      source === 'memosprite'
+        ? 'AvatarServantSkillConfig'
+        : ldSkills.has(row)
+          ? 'AvatarSkillConfigLD'
+          : 'AvatarSkillConfig',
+      skillId,
+      Number(row.Level ?? 1)
+    ),
     ...(typeof row.SkillEffect === 'string' && row.SkillEffect
       ? { effectCode: row.SkillEffect }
       : {}),
@@ -132,7 +166,8 @@ function buildProfile(
   servantSkills: Map<string, Raw[]>,
   specialLinks: ReturnType<typeof normalizeSpecialEffectLinks>,
   properties: Map<string, Raw>,
-  onUnsupportedHidden: (diagnostic: string) => void
+  onUnsupportedHidden: (diagnostic: string) => void,
+  ldSkills: ReadonlySet<Raw>
 ): NeutralCharacterProfile {
   const progressionBySkill = new Map<string, string>();
   for (const row of traceRows)
@@ -155,7 +190,8 @@ function buildProfile(
       'avatar',
       progressionBySkill.get(skillId),
       visible,
-      onUnsupportedHidden
+      onUnsupportedHidden,
+      ldSkills
     );
     if (variant) skills.push(variant);
     for (const [index, buff] of rows(tables, 'AvatarGlobalBuffConfig')
@@ -179,7 +215,7 @@ function buildProfile(
           kind: 'direct',
           ref: { kind: 'symbolic', key: `global-buff:${skillId}:name` }
         },
-        typeSource: textSource(buff.SkillTag),
+        typeSource: textSource(skillRows[0]?.SkillTypeDesc),
         levels: [
           {
             level: 1,
@@ -190,6 +226,12 @@ function buildProfile(
         combatLevels: [
           {
             level: 1,
+            ...readCharacterSkillTag(
+              buff.SkillTag,
+              'AvatarGlobalBuffConfig',
+              `${skillId}:global-buff:${index + 1}`,
+              1
+            ),
             ...(effectCode ? { effectCode } : {})
           }
         ],
@@ -222,7 +264,8 @@ function buildProfile(
       'avatar',
       progressionBySkill.get(skillId),
       'visible',
-      onUnsupportedHidden
+      onUnsupportedHidden,
+      ldSkills
     );
     if (variant) skills.push(variant);
   }
@@ -251,7 +294,8 @@ function buildProfile(
         'memosprite',
         progressionBySkill.get(skillId),
         visible,
-        onUnsupportedHidden
+        onUnsupportedHidden,
+        ldSkills
       );
       if (variant) skills.push(variant);
     }
@@ -440,6 +484,7 @@ export function buildCharacterDomain(source: CharacterSource): CharacterDomainBu
   const paths = byId(rows(tables, 'AvatarBaseType'), 'ID');
   const elements = byId(rows(tables, 'DamageType'), 'ID');
   const properties = byId(rows(tables, 'AvatarPropertyConfig'), 'PropertyType');
+  const avatarStatuses = byId(rows(tables, 'AvatarStatusConfig'), 'StatusID');
   const specialIds = getSpecialEnergyAvatarIds(rows(tables, 'AvatarUltraSkillConfig'));
   const equipment = byId(rows(tables, 'AvatarEquipRecommend'), 'AvatarID');
   const relic = byId(rows(tables, 'AvatarRelicRecommend'), 'AvatarID');
@@ -464,6 +509,7 @@ export function buildCharacterDomain(source: CharacterSource): CharacterDomainBu
     rows(tables, 'AvatarSkillLink'),
     rows(tables, 'AvatarServantSkillLink')
   );
+  const ldSkills = new Set(rows(tables, 'AvatarSkillConfigLD'));
   const extraEffects: NeutralExtraEffect[] = rows(tables, 'ExtraEffectConfig').map((row) => ({
     id: String(row.ExtraEffectID),
     nameSource: textSource(row.ExtraEffectName),
@@ -476,8 +522,17 @@ export function buildCharacterDomain(source: CharacterSource): CharacterDomainBu
     const cap = readCharacterEnergy(avatar, specialIds);
     const iconCode = cap.kind === 'special' ? 'SpecialMaxSP' : 'MaxSP';
     const iconPath = properties.get(iconCode)?.IconPath;
-    const energy = {
+    const statusId = cap.kind === 'special' ? specialEnergyStatusIds[id] : undefined;
+    const energy: NeutralEnergy = {
       ...cap,
+      ...(statusId
+        ? {
+            resourceStatus: {
+              id: statusId,
+              nameSource: textSource(avatarStatuses.get(statusId)?.StatusName)
+            }
+          }
+        : {}),
       iconCode,
       iconPath: typeof iconPath === 'string' ? iconPath : undefined
     };
@@ -501,7 +556,8 @@ export function buildCharacterDomain(source: CharacterSource): CharacterDomainBu
       servantSkills,
       specialLinks,
       properties,
-      (diagnostic) => unsupportedHiddenSkillDiscriminants.add(diagnostic)
+      (diagnostic) => unsupportedHiddenSkillDiscriminants.add(diagnostic),
+      ldSkills
     );
     const enhancedProfile = enhancedConfig
       ? buildProfile(
@@ -514,7 +570,8 @@ export function buildCharacterDomain(source: CharacterSource): CharacterDomainBu
           servantSkills,
           specialLinks,
           properties,
-          (diagnostic) => unsupportedHiddenSkillDiscriminants.add(diagnostic)
+          (diagnostic) => unsupportedHiddenSkillDiscriminants.add(diagnostic),
+          ldSkills
         )
       : undefined;
     const promotionRows = rows(tables, 'AvatarPromotionConfig').filter(

@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import { Separator } from '$lib/components/ui/separator';
   import type { EquipmentRecommendationView } from '$lib/domain/equipment-recommendation-view';
   import { localizedHref } from '$lib/i18n/routing';
-  import { relicCategoryLabel, relicSlotLabel } from '$lib/i18n/product';
+  import { relicCategoryLabel } from '$lib/i18n/product';
   import { m } from '$lib/paraglide/messages.js';
   import { getLightConePreviewUrl, getRelicSetIconUrl } from '$lib/data/visual-assets';
   import CompactEntityCard from '../shared/CompactEntityCard.svelte';
@@ -15,6 +16,8 @@
   import TeamRecommendation from './TeamRecommendation.svelte';
   import type { TeamRecommendationPageData } from '$lib/domain/team-recommendation';
   import type { TrailblazerGender } from '$lib/domain/trailblazer';
+
+  const gameLabels = useGameLabels();
 
   export let recommendation: EquipmentRecommendationView | undefined = undefined;
   export let teamRecommendations: TeamRecommendationPageData | undefined = undefined;
@@ -108,7 +111,7 @@
               data-relic-slot={stat.slot}
             >
               <h4 class="text-muted-foreground m-0 text-sm font-semibold">
-                {relicSlotLabel(stat.slot)}
+                {$gameLabels?.relicSlots[stat.slot] ?? m.relic_piece_type_unavailable()}
               </h4>
               <div class="grid gap-2">
                 {#each stat.properties as property (property.propertyType)}

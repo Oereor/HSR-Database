@@ -3,9 +3,9 @@ import path from 'node:path';
 import { siteRoot } from './prepare.js';
 import type { DataManifest } from '../../src/lib/domain/types.js';
 import { assertEnemyOccurrenceShard } from '../../src/lib/domain/enemy-occurrences.js';
+import { GENERATED_ASSET_PREFIX } from '../../src/lib/domain/visual-assets.js';
 import type { FileSummary } from './telemetry.js';
 
-const GENERATED_NAMESPACES = ['/generated-assets/', '/generated-enemy-assets/'] as const;
 const TEXT_EXTENSIONS = new Set(['.html', '.js', '.css', '.json']);
 
 interface BuildPathIndex {
@@ -24,9 +24,9 @@ async function walk(
   for (const entry of entries) {
     const file = path.join(directory, entry.name);
     const relative = path.relative(root, file).replaceAll('\\', '/');
-    index.paths.add(relative);
     if (entry.isDirectory()) await walk(file, root, index);
     else if (entry.isFile()) {
+      index.paths.add(relative);
       index.files += 1;
       index.bytes += (await stat(file)).size;
       if (
@@ -40,12 +40,8 @@ async function walk(
 }
 
 function referencedAssetUrls(text: string): string[] {
-  const urls = new Set<string>();
-  for (const namespace of GENERATED_NAMESPACES) {
-    const pattern = new RegExp(`${namespace.replaceAll('/', '\\/')}[^\\s"'<>\\)\\]}]+`, 'g');
-    for (const match of text.matchAll(pattern)) urls.add(match[0]);
-  }
-  return [...urls];
+  const pattern = new RegExp(`${GENERATED_ASSET_PREFIX}[^\\s"'<>\\)\\]}]+`, 'g');
+  return [...new Set(text.match(pattern) ?? [])];
 }
 
 export async function verifyBuildAssetClosure(
@@ -70,8 +66,7 @@ export async function verifyBuildAssetClosure(
         missing.push(`${path.relative(buildRoot, file)} -> ${rawUrl} (URL 编码非法)`);
         continue;
       }
-      if (!url.startsWith('/generated-assets/') && !url.startsWith('/generated-enemy-assets/'))
-        continue;
+      if (!url.startsWith(GENERATED_ASSET_PREFIX)) continue;
       const relative = url.slice(1);
       if (relative.split('/').includes('..')) {
         missing.push(`${path.relative(buildRoot, file)} -> ${rawUrl} (路径越界)`);

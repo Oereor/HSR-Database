@@ -25,7 +25,8 @@
           class="player-hero__avatar bg-muted border-border grid size-16 place-items-center self-center overflow-hidden rounded-full border sm:size-20"
         >
           <AssetImage
-            class="size-full object-cover"
+            avatar
+            class="size-full"
             src={avatarUrl}
             alt={m.player_avatar_alt({ nickname: profile.nickname })}
             fallbackClass="player-hero__avatar-fallback size-full text-2xl"

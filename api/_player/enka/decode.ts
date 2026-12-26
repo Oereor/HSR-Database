@@ -27,6 +27,7 @@ export interface EnkaRawAvatar {
   pos?: number;
   assist: boolean;
   rank: number;
+  exRankList?: number[];
   level: number;
   promotion: number;
   enhancedId?: number;
@@ -126,6 +127,12 @@ function parseAvatar(value: unknown, index: number): EnkaRawAvatar {
   const path = `detailInfo.avatarDetailList[${index}]`;
   const source = record(value, path);
   const rank = optionalInteger(source.rank, `${path}.rank`) ?? 0;
+  const exRankPath = `${path}.exRankList`;
+  const exRankList = optionalArray(source.exRankList, exRankPath)?.map((id, exRankIndex) => {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
+      invalid(`${exRankPath}[${exRankIndex}]`, 'positive safe integer', id);
+    return id;
+  });
   const promotion = optionalInteger(source.promotion, `${path}.promotion`) ?? 0;
   const equipmentSource = source.equipment;
   const equipment =
@@ -192,6 +199,7 @@ function parseAvatar(value: unknown, index: number): EnkaRawAvatar {
     assist:
       source._assist === undefined ? false : optionalBoolean(source._assist, `${path}._assist`)!,
     rank,
+    ...(exRankList === undefined ? {} : { exRankList }),
     level: integer(source.level, `${path}.level`),
     promotion,
     ...(optionalInteger(source.enhancedId, `${path}.enhancedId`) === undefined

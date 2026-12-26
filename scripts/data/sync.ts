@@ -1,4 +1,6 @@
 import { readSignatures, validateSignatures } from './signatures.js';
+import { playerAliasesPath, syncPlayerAliasSkeleton } from './player-aliases.js';
+import { serializeCharacterNames } from './search-names.js';
 import { enhancementComparisonArtifact } from '../../src/lib/domain/enhancement-comparison.js';
 import { buildEnhancementComparisons } from './domain/enhancement-comparison.js';
 import {
@@ -6,7 +8,7 @@ import {
   projectEnhancementComparison
 } from './projection/enhancement-comparison.js';
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -40,6 +42,7 @@ import {
   assertInsideSite,
   auditRoot,
   generatedRoot,
+  siteRoot,
   staticGeneratedRoot
 } from './paths.js';
 import { mergeConfigSources, readTable } from './raw.js';
@@ -88,8 +91,11 @@ import {
 import { buildLightConeDomain } from './domain/light-cone.js';
 import { buildRelicDomain } from './domain/relic.js';
 import { buildPlayerRuntimeData } from './player-runtime.js';
+import { isKnownSkillEffect } from './skill-combat.js';
+import type { CharacterSkillTagDiagnostic } from './projection/character-skill-tag.js';
 import { projectCharacter } from './projection/character.js';
 import { projectLightCone, projectPlayerLightConeDetails } from './projection/light-cone.js';
+import { assertGameLabels, projectGameLabels } from './projection/game-labels.js';
 import { projectRelic } from './projection/relic.js';
 import { buildEnemyDomain } from './domain/enemy.js';
 import { textSource } from './domain/shared.js';
@@ -188,7 +194,7 @@ export async function publishGeneratedDirectories(
     await rm(publication.previous, { recursive: true, force: true });
 }
 
-async function publishGeneratedTrees(
+export async function publishGeneratedTrees(
   nextGeneratedRoot: string,
   nextStaticGeneratedRoot: string
 ): Promise<void> {
@@ -231,12 +237,12 @@ function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
 
-export async function syncData(): Promise<DataManifest> {
-  const root = assertDataRoot();
+export async function syncData(candidate?: string, dataRoot?: string): Promise<DataManifest> {
+  const root = assertDataRoot(dataRoot);
   const locale = getPublicLocale();
   const generatedLocales = getGeneratedLocales();
-  const sourceMetadata = await readPreparedSourceMetadata(root);
-  const homepageBaseline = await loadHomepageBaseline(sourceMetadata.sourceCommit);
+  const sourceMetadata = await readPreparedSourceMetadata(root, candidate);
+  const homepageBaseline = await loadHomepageBaseline(sourceMetadata.sourceCommit, candidate);
   const commit = sourceMetadata.sourceCommit;
   const sourceVersion = sourceMetadata.sourceVersion;
   const gameVersion = {
@@ -611,7 +617,9 @@ export async function syncData(): Promise<DataManifest> {
   const allTables = tables as Record<string, Raw[]>;
   const tableSubset = (names: readonly string[]): Record<string, Raw[]> =>
     Object.fromEntries(names.map((name) => [name, allTables[name] ?? []]));
-  const signatures = await readSignatures();
+  const signatures = await readSignatures(
+    candidate ? path.join(candidate, 'signatures.json') : undefined
+  );
   const lightConeDomains = buildLightConeDomain({
     signatures: signatures.index,
     tables: tableSubset([
@@ -644,6 +652,7 @@ export async function syncData(): Promise<DataManifest> {
     'AvatarEnhancedHintConfig',
     'AvatarEnhancedSeason',
     'AvatarUltraSkillConfig',
+    'AvatarStatusConfig',
     'MultiplePathAvatarConfig',
     'FateRinOwner',
     'ItemConfigAvatar',
@@ -669,6 +678,7 @@ export async function syncData(): Promise<DataManifest> {
     'RelicDataInfo',
     'ExtraEffectConfig'
   ]);
+  characterDomainSource.AvatarSkillConfigLD = ldTables.AvatarSkillConfigLD;
   const characterBuild = buildCharacterDomain({ tables: characterDomainSource });
   const characterDomains = characterBuild.characters;
   validateSignatures(signatures.index, characterDomains, lightConeDomains);
@@ -742,15 +752,34 @@ export async function syncData(): Promise<DataManifest> {
   console.log('构建 Endgame 敌方实例与精确 HP…');
   // Normalize and validate every required relation before replacing the last known-good output.
   const endgameDomain = await buildEndgameDomain(root);
-  const maintainedPlayerAliases = await loadPlayerAliases();
+  const namesByLocale = new Map(
+    await Promise.all(
+      localeRuntimes.map(
+        async (runtime) =>
+          [runtime.config.locale, await deriveCharacterNames(root, commit, runtime.text)] as const
+      )
+    )
+  );
+  const aliases = candidate ? path.join(candidate, 'player-aliases.json') : undefined;
+  if (candidate && aliases) {
+    const official = path.join(candidate, 'official-names.json');
+    const baseNames = namesByLocale.get(locale.locale)!;
+    await writeFile(official, serializeCharacterNames(baseNames.snapshot), 'utf8');
+    await copyFile(playerAliasesPath, aliases);
+    await syncPlayerAliasSkeleton({ official, aliases });
+  }
+  const maintainedPlayerAliases = await loadPlayerAliases(aliases);
 
   const projectLocale = async (runtime: (typeof localeRuntimes)[number]) => {
+    const skillTagDiagnostics = new Map<string, CharacterSkillTagDiagnostic>();
     const config: LocaleConfig = runtime.config;
     const variantResolver = await createTextResolver(config, runtime.textMap);
     const withVariants = <T extends object>(project: (resolver: typeof runtime.text) => T) =>
       projectWithTrailblazerText(runtime.text, variantResolver, project);
     const siteMessages = siteMessageCatalogs[config.siteMessageLocale];
     const projectionPolicy = getLocaleProjectionPolicy(config.locale);
+    const gameLabels = projectGameLabels(tables, runtime.text);
+    assertGameLabels(gameLabels, config.locale);
     const relicProperties: RelicProperty[] = relicPropertyDefinitions.map(
       ({ nameSource, ...definition }) => ({
         ...definition,
@@ -765,6 +794,7 @@ export async function syncData(): Promise<DataManifest> {
     const relics = relicDomains.map((domain) =>
       withVariants((resolver) =>
         projectRelic(domain, {
+          slotLabels: gameLabels.relicSlots,
           locale: config.locale,
           resolver,
           categoryLabels: {
@@ -800,7 +830,11 @@ export async function syncData(): Promise<DataManifest> {
           resolver,
           extraEffectsById,
           skillCategoryLabels: projectionPolicy.skillCategoryLabels,
-          skillEffectLabels: projectionPolicy.skillEffectLabels
+          onSkillTagDiagnostic: (diagnostic) => {
+            skillTagDiagnostics.set(JSON.stringify(diagnostic), diagnostic);
+            if (diagnostic.effectCode && !isKnownSkillEffect(diagnostic.effectCode))
+              unknownSkillEffects.add(diagnostic.effectCode);
+          }
         })
       )
     );
@@ -832,7 +866,7 @@ export async function syncData(): Promise<DataManifest> {
         enhancementSkillRows
       )
     );
-    const characterNames = await deriveCharacterNames(root, commit, runtime.text);
+    const characterNames = namesByLocale.get(config.locale)!;
     const characterCatalog: CatalogEntry[] = characters.map(
       ({
         id,
@@ -967,6 +1001,8 @@ export async function syncData(): Promise<DataManifest> {
     const enemyOccurrences = buildEnemyOccurrenceShards(occurrenceInput);
     return {
       config,
+      skillTagDiagnostics: [...skillTagDiagnostics.values()],
+      gameLabels,
       runtime,
       materials: projectMaterials(training.materials, config.locale, runtime.text),
       materialDetails: projectMaterialDetails(
@@ -1008,8 +1044,10 @@ export async function syncData(): Promise<DataManifest> {
       ])
   );
   assertEnemyOccurrenceParity(projections[0].enemyOccurrences, projections[1].enemyOccurrences);
-  const nextGeneratedRoot = `${generatedRoot}.next`;
-  const nextStaticGeneratedRoot = `${staticGeneratedRoot}.next`;
+  const nextGeneratedRoot = candidate ? path.join(candidate, 'generated') : `${generatedRoot}.next`;
+  const nextStaticGeneratedRoot = candidate
+    ? path.join(candidate, 'static-generated')
+    : `${staticGeneratedRoot}.next`;
   await resetDirectory(nextGeneratedRoot);
   await resetDirectory(nextStaticGeneratedRoot);
   await mkdir(auditRoot, { recursive: true });
@@ -1068,6 +1106,12 @@ export async function syncData(): Promise<DataManifest> {
       nextGeneratedRoot,
       `views/${projectedLocale}/catalogs/relic-properties.json`,
       projection.relicProperties,
+      { locale: projectedLocale }
+    );
+    await writeArtifact(
+      nextGeneratedRoot,
+      `views/${projectedLocale}/catalogs/game-labels.json`,
+      projection.gameLabels,
       { locale: projectedLocale }
     );
     for (const [mode, dataset] of Object.entries(projection.endgame.datasets))
@@ -1312,6 +1356,7 @@ export async function syncData(): Promise<DataManifest> {
   });
   assertEnglishCjkReport(englishCjk);
   await writeJson(path.join(nextGeneratedRoot, 'manifest.json'), manifest);
+  if (candidate) return manifest;
   await publishGeneratedTrees(nextGeneratedRoot, nextStaticGeneratedRoot);
   await writeJson(path.join(auditRoot, 'latest.json'), {
     ...manifest,
@@ -1347,6 +1392,7 @@ export async function syncData(): Promise<DataManifest> {
         projection.config.locale,
         {
           textDiagnostics: projection.runtime.text.getDiagnostics(),
+          skillTags: projection.skillTagDiagnostics,
           descriptionDiagnostics: projection.runtime.descriptionDiagnostics,
           enhancementComparison: projection.enhancementComparisons.flatMap(
             ({ diagnostics }) => diagnostics
@@ -1380,5 +1426,16 @@ export async function syncData(): Promise<DataManifest> {
 }
 
 if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1])) {
-  await syncData();
+  const [mode, directory, extra] = process.argv.slice(2);
+  const candidate = directory && path.resolve(directory);
+  if (
+    mode &&
+    (mode !== '--candidate' ||
+      !candidate ||
+      extra ||
+      path.dirname(candidate) !== path.join(siteRoot, '.upstream') ||
+      !path.basename(candidate).startsWith('.upstream-candidate-'))
+  )
+    throw new Error('Invalid data sync candidate workspace');
+  await syncData(candidate || undefined);
 }

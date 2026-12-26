@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+const fallbackPath = '/generated-assets/utility/missing-image.png';
+const fallbackUrl = new RegExp(`url\\(.*${fallbackPath.replace('.', '\\.')}.*\\)`);
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/*.svg', (route) =>
     route.fulfill({
@@ -11,6 +14,12 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({
       contentType: 'image/png',
       body: 'not a decodable image'
+    })
+  );
+  await page.route(`**${fallbackPath}`, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="gray"/></svg>'
     })
   );
 });
@@ -27,7 +36,7 @@ test('decoding failure preserves the slot and recovers on every source change', 
     .toBe(120);
   const before = await stage.boundingBox();
   await source.selectOption('/broken.png');
-  await expect(stage.locator('[data-image-fallback]')).toHaveText('?');
+  await expect(stage.locator('[data-image-fallback]')).toHaveCSS('background-image', fallbackUrl);
   await expect(stage).toHaveAttribute('data-missing', 'true');
   await expect(stage.getByRole('img', { name: 'Synthetic entity' })).toBeVisible();
   expect(await stage.boundingBox()).toEqual(before);
@@ -55,7 +64,7 @@ test('empty sources do not create requests; decorative failures stay silent', as
   const stage = page.locator('.stage');
   await page.getByLabel('Source').selectOption({ label: 'Whitespace' });
   await expect(stage.locator('img')).toHaveCount(0);
-  await expect(stage.locator('[data-image-fallback]')).toHaveText('?');
+  await expect(stage.locator('[data-image-fallback]')).toHaveCSS('background-image', fallbackUrl);
   await page.getByLabel('Decorative').check();
   await expect(stage.locator('*')).toHaveCount(0);
   await page.getByLabel('Source').selectOption('/broken.png');
@@ -63,6 +72,28 @@ test('empty sources do not create requests; decorative failures stay silent', as
   await expect(stage.locator('*')).toHaveCount(0);
   await page.getByLabel('Source').selectOption('/valid-a.svg');
   await expect(stage.locator('img')).toHaveAttribute('alt', '');
+});
+
+test('a failed fallback request preserves the slot and accessible name without retrying', async ({
+  page
+}) => {
+  let fallbackRequests = 0;
+  await page.route(`**${fallbackPath}`, (route) => {
+    fallbackRequests++;
+    return route.abort();
+  });
+  await page.goto('/');
+  const stage = page.locator('.stage');
+  const before = await stage.boundingBox();
+  await page.getByLabel('Source').selectOption({ label: 'Missing' });
+  const fallback = stage.getByRole('img', { name: 'Synthetic entity' });
+  await expect(fallback).toHaveCSS('background-image', fallbackUrl);
+  await expect.poll(() => fallbackRequests).toBe(1);
+  expect(await stage.boundingBox()).toEqual(before);
+  await page.getByLabel('Source').selectOption('/valid-b.svg');
+  await expect(stage.locator('img')).toHaveAttribute('src', '/valid-b.svg');
+  await expect(stage.locator('[data-image-fallback]')).toHaveCount(0);
+  expect(fallbackRequests).toBe(1);
 });
 
 test('late errors from a replaced image cannot fail the new source', async ({ page }) => {
@@ -89,7 +120,10 @@ test('hydrates an image whose error event fired before listeners were attached',
     )
     .toBe(true);
   await page.getByRole('button', { name: 'Hydrate' }).click();
-  await expect(page.locator('#app [data-image-fallback]')).toHaveText('?');
+  await expect(page.locator('#app [data-image-fallback]')).toHaveCSS(
+    'background-image',
+    fallbackUrl
+  );
   expect(errors).toEqual([]);
 });
 
@@ -108,7 +142,10 @@ test('a mask inherits its local tone and unmounts on image failure', async ({ pa
   await source.selectOption('/broken.png');
   await expect(stage).toHaveAttribute('data-missing', 'true');
   await expect(icon).toHaveCount(0);
-  await expect(stage.getByRole('img', { name: 'Synthetic icon' })).toHaveText('?');
+  await expect(stage.getByRole('img', { name: 'Synthetic icon' })).toHaveCSS(
+    'background-image',
+    fallbackUrl
+  );
   await source.selectOption('/valid-b.svg');
   await expect(icon).toHaveCSS('mask-image', /valid-b\.svg/);
   await expect(stage).toHaveAttribute('data-missing', 'false');

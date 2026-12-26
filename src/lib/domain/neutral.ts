@@ -41,6 +41,7 @@ export type NeutralEnergy = (
 ) & {
   iconCode?: string;
   iconPath?: string;
+  resourceStatus?: { id: string; nameSource?: NeutralTextSource };
 };
 
 export interface NeutralSkillLevel {
@@ -71,6 +72,9 @@ export interface NeutralSkillVariant {
 export interface NeutralSkillCombatLevel {
   level: number;
   effectCode?: string;
+  tagSource?: NeutralTextSource;
+  tagSourceEmpty?: true;
+  tagTable?: string;
   specialResourceSource?: NeutralTextSource;
   bpNeed?: number;
   bpAdd?: number;
@@ -227,7 +231,6 @@ export interface LightConeDomain {
 export interface NeutralRelicPiece {
   id: string;
   slot: string;
-  slotNameSource?: NeutralTextSource;
   nameSource?: NeutralTextSource;
   descriptionSource?: NeutralTextSource;
   loreSource?: NeutralTextSource;

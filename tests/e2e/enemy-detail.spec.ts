@@ -60,7 +60,7 @@ test('Enemy Detail Hero 复用统一分栏并仅展示 Template 基础数据', a
   const portrait = hero.locator('.detail-profile-hero__identity [data-enemy-portrait] img');
   await expect(portrait).toHaveAttribute(
     'src',
-    '/generated-enemy-assets/figures/Monster_1004010.webp'
+    '/generated-assets/enemies/figures/Monster_1004010.webp'
   );
   await expect(portrait).toHaveCSS('object-fit', 'contain');
 });
@@ -394,7 +394,7 @@ test('召唤单位严格随 selected Monster 切换，并使用解析后的 Temp
   const summon = page.locator('[data-summon-template="1002050"]');
   await expect(summon.locator('.compact-entity-card__artwork img')).toHaveAttribute(
     'src',
-    '/generated-enemy-assets/icons/Monster_1002050.webp'
+    '/generated-assets/enemies/icons/Monster_1002050.webp'
   );
   await expect(summon.locator('.compact-entity-card__tertiary')).toHaveCount(1);
   await expect(summon.locator('.enemy-weakness-group')).toHaveCount(1);

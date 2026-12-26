@@ -1,5 +1,6 @@
 import type { RelicSetDomain } from '../../../src/lib/domain/neutral.js';
 import type { RelicView } from '../../../src/lib/domain/views.js';
+import type { GameLabels } from '../../../src/lib/domain/game-labels.js';
 import type { RelicSlot } from '../../../src/lib/domain/types.js';
 import type { TextResolver } from '../localization.js';
 import type { Locale } from '../locale-registry.js';
@@ -7,6 +8,7 @@ import { optionalText, requiredText } from './shared.js';
 
 export interface RelicProjectionContext {
   locale: Locale;
+  slotLabels: GameLabels['relicSlots'];
   resolver: TextResolver;
   categoryLabels: Record<'cavern' | 'planar', string>;
   unavailableEffectDescription: string;
@@ -82,9 +84,7 @@ export function projectRelic(domain: RelicSetDomain, context: RelicProjectionCon
       return {
         id: piece.id,
         slot,
-        name:
-          pieceName ||
-          `${name}·${requiredText(context.resolver, piece.slotNameSource, field(`piece.${piece.id}.slotName`))}`,
+        name: pieceName || `${name}·${context.slotLabels[slot]}`,
         description: optionalText(
           context.resolver,
           piece.descriptionSource,

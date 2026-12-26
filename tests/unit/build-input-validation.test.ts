@@ -1,3 +1,8 @@
+import {
+  gameLabelElements,
+  gameLabelProperties,
+  gameLabelRelicSlots
+} from '../../src/lib/domain/game-labels';
 import { readSignatures } from '../../scripts/data/signatures.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../src/lib/domain/endgame.js';
 import { CHARACTER_NAMING_POLICY_VERSION } from '../../src/lib/search/name-metadata';
@@ -316,6 +321,15 @@ async function createFixture(): Promise<Fixture> {
           }
         ],
         skillDefinitions: []
+      },
+      locale
+    );
+    await writeArtifact(
+      `views/${locale}/catalogs/game-labels.json`,
+      {
+        relicSlots: Object.fromEntries(gameLabelRelicSlots.map((key) => [key, key])),
+        elements: Object.fromEntries(gameLabelElements.map((key) => [key, key])),
+        properties: Object.fromEntries(gameLabelProperties.map((key) => [key, key]))
       },
       locale
     );

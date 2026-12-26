@@ -28,6 +28,7 @@ export interface PlayerCharacter {
   };
   progression: {
     rank: number;
+    exRankIds?: string[];
     level: number;
     promotion: number;
     enhanced: boolean;

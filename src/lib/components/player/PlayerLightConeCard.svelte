@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
   import DescriptionText from '$lib/components/shared/DescriptionText.svelte';
@@ -22,6 +23,8 @@
     type PlayerLightConeView
   } from '$lib/player/equipment';
 
+  const gameLabels = useGameLabels();
+
   export let view: PlayerLightConeView;
   export let locale: SearchLocale;
   export let characterPath: string | undefined = undefined;
@@ -41,9 +44,9 @@
       : undefined;
 
   const stats = [
-    ['hp', m.common_hp],
-    ['attack', m.common_attack],
-    ['defence', m.common_defence]
+    ['hp', 'MaxHP', m.common_hp],
+    ['attack', 'Attack', m.common_attack],
+    ['defence', 'Defence', m.common_defence]
   ] as const;
 </script>
 
@@ -113,10 +116,10 @@
           class="col-span-full grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-x-3 gap-y-2 @min-[35rem]:col-auto @min-[52rem]:grid-cols-[repeat(3,minmax(0,8.5rem))] [&_.inspection-stat-label]:gap-1 [&_dd]:text-left [&_dt_[data-slot=separator]]:hidden [&>div]:min-h-0 [&>div]:grid-cols-1 [&>div]:gap-1 [&>div]:py-0"
           data-player-light-cone-stats
         >
-          {#each stats as [key, statLabel] (key)}
+          {#each stats as [key, property, statLabel] (key)}
             <StatRow
               data-base-stat={key}
-              label={statLabel({}, { locale })}
+              label={$gameLabels?.properties[property] ?? statLabel({}, { locale })}
               value={formatBaseStat(values[key])}
               iconUrl={getCharacterDetailIconUrl(data?.baseStats.iconKeys?.[key])}
               tone="scaling"

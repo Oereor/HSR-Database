@@ -937,7 +937,9 @@
                 : undefined}
             />{/each}
           {#each activeProfile.exEidolons ?? [] as rank (rank.entityId)}
-            {@const activation = activePlayerCharacter ? resolvePlayerExEidolonState() : undefined}
+            {@const activation = activePlayerCharacter
+              ? resolvePlayerExEidolonState(rank.id, activePlayerCharacter.progression.exRankIds)
+              : undefined}
             <EidolonCard
               eidolon={rank}
               characterAccent={getElementColor(detail.element)}
