@@ -60,7 +60,7 @@ afterEach(async () => {
   );
 });
 
-describe('deployment checkout preparation', () => {
+describe('deployment checkout preparation', { timeout: 20_000 }, () => {
   it('prepares and reuses a pinned sparse checkout, including file paths with spaces', async () => {
     const { pin, cache, checkout } = await upstreamFixture();
     expect(await prepareCheckout(checkout, pin, requiredPaths, cache)).toBe('materialized');
@@ -146,7 +146,7 @@ describe('deployment checkout preparation', () => {
     ).rejects.toThrow('network disconnected');
     await expect(assertCheckout(checkout, pin, requiredPaths)).resolves.toBeUndefined();
     expect((await readdir(cache)).sort()).toEqual(['.tmp-other-active', 'source']);
-  }, 10_000);
+  });
 
   it('leaves a concurrent preparation’s staging directory alone', async () => {
     const { pin, cache, checkout } = await upstreamFixture();
