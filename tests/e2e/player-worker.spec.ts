@@ -6,8 +6,13 @@ const enka = JSON.parse(
     new URL('../fixtures/enka/compatibility-control-b.sanitized.json', import.meta.url),
     'utf8'
   )
-) as { uid: string | number };
+) as { uid: string; detailInfo: { uid: number } };
 const secondUid = '100000002';
+const secondPlayer = {
+  ...enka,
+  uid: secondUid,
+  detailInfo: { ...enka.detailInfo, uid: Number(secondUid) }
+};
 
 for (const prefix of ['', '/en']) {
   test(`eight Enka builds use the browser Worker (${prefix || 'zh-CN'})`, async ({
@@ -28,7 +33,7 @@ for (const prefix of ['', '/en']) {
       calls++;
       const uid = new URL(route.request().url()).searchParams.get('uid');
       await route.fulfill({
-        json: { ...enka, uid },
+        json: uid === secondUid ? secondPlayer : enka,
         headers: { 'X-HSR-Player-Format': 'enka-v1' }
       });
     });
