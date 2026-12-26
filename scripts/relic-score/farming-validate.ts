@@ -3,11 +3,11 @@ import path from 'node:path';
 import { generatedRoot } from '../data/paths.js';
 import { assertRatingV2PublicationReady } from '../data/relic-rating-v2.js';
 import type { RatingV2Profiles } from '../../src/lib/relic-score/v2/profile.js';
-import { loadFarmingInputs, probabilityModelDigest } from './farming-inputs.js';
+import { loadFarmingInputs } from './farming-inputs.js';
 
 const { model } = await loadFarmingInputs();
 console.log(
-  `[relic-score/farming] validated ${model.config.modelVersion}; ${model.substats.length} substats; ${Object.keys(model.mainBySlot).length} slots; digest=${probabilityModelDigest(model.config)}`
+  `[relic-score/farming] validated ${model.config.modelVersion}; ${model.substats.length} substats; ${Object.keys(model.mainBySlot).length} slots`
 );
 
 const pin = process.env.HSR_EXPECTED_DATA_COMMIT;

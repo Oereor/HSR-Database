@@ -5,7 +5,6 @@ import type {
   RuntimePropertyValue
 } from '../../src/lib/player/runtime-data.js';
 import type { BaseStatProgression } from '../../src/lib/domain/types.js';
-import { assertPlayerRuntimeData } from '../../src/lib/player/runtime-data.js';
 import {
   PLAYER_PROPERTY_SEMANTICS,
   isPlayerPropertyType,
@@ -390,5 +389,3 @@ export function buildPlayerRuntimeData(tables: Record<string, unknown>): PlayerR
     eidolonSkillLevels
   };
 }
-
-export { assertPlayerRuntimeData };

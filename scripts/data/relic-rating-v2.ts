@@ -19,17 +19,13 @@ import {
 } from '../../src/lib/relic-score/v2/profile.js';
 import { isRelicStatKey } from '../../src/lib/relic-score/stat-registry.js';
 import { mergeConfigSources, readTable } from './raw.js';
-import {
-  assertRatingV2Overrides,
-  exceptionsFor,
-  type RatingV2Overrides
-} from '../../src/lib/relic-score/v2/overrides.js';
+import { assertRatingV2Overrides, exceptionsFor } from '../../src/lib/relic-score/v2/overrides.js';
 import {
   RATING_V2_SOURCE_NAMES,
   type RatingV2SourceDigests
 } from '../../src/lib/relic-score/v2/source-identity.js';
 
-export const ratingV2PolicyFile = path.resolve(
+const ratingV2PolicyFile = path.resolve(
   import.meta.dirname,
   '../../data/relic-score/v2/profile-overrides.json'
 );
@@ -245,7 +241,7 @@ export function assertRatingV2Profiles(
   value: unknown,
   expectedIds: readonly string[],
   sourceCommit: string,
-  policy: RatingV2Overrides
+  policy: unknown
 ): asserts value is RatingV2Profiles {
   const artifact = record(value);
   if (

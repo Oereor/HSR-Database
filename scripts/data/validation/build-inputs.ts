@@ -53,7 +53,7 @@ import {
   validateGeneratedArtifacts,
   type GeneratedArtifactValidationSummary
 } from '../generated-artifacts.js';
-import { assertPlayerRuntimeData } from '../player-runtime.js';
+import { assertPlayerRuntimeData } from '../../../src/lib/player/runtime-data.js';
 import { parsePlayerLightConeDetails } from '../../../src/lib/player/equipment-client.js';
 import { assertRelicScoreRecommendations } from '../../../src/lib/relic-score/recommendations.js';
 import {
@@ -61,7 +61,6 @@ import {
   ratingV2SourceDigests,
   readRatingV2PolicyInput
 } from '../relic-rating-v2.js';
-import { assertRatingV2Overrides } from '../../../src/lib/relic-score/v2/overrides.js';
 import { stableJson } from '../stable-json.js';
 import {
   getGeneratedLocales,
@@ -448,7 +447,6 @@ export async function validateBuildInputs(
           const policyInput = await readRatingV2PolicyInput(options.ratingV2PolicyFile);
           const policy = policyInput.value;
           const sourceDigests = await ratingV2SourceDigests(rawRoot);
-          assertRatingV2Overrides(policy, manifest.routes.characters, sourceDigests);
           if (stableJson(policyInput.metadata) !== stableJson(manifest.ratingV2PolicyInput))
             throw new Error('Rating V2 policy input mismatch');
           assertRatingV2Profiles(value, manifest.routes.characters, manifest.sourceCommit, policy);

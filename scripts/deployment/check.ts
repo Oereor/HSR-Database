@@ -11,7 +11,7 @@ export async function checkRepository(env: NodeJS.ProcessEnv, messagesPrepared =
   await checkScripts(env, messagesPrepared);
   await runPnpm(['exec', 'svelte-kit', 'sync'], env);
   await runPnpm(['exec', 'svelte-check', '--tsconfig', './tsconfig.json'], env);
-  await runPnpm(['check:api'], env);
+  await runPnpm(['check:workers'], env);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {

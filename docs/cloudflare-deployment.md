@@ -14,14 +14,13 @@ Cache API 按 UID、API 格式和 Worker 版本隔离，每个数据中心缓存
 
 ## 本地和 Actions 验证
 
-使用 Node 24 和 pnpm 11.9.0。正式构建从锁定输入生成玩家属性和评分配置，复核角色权重与自然遗器概率模型。Worker 构建输入清单、静态文件闭包、文件额度、workerd 缓存及启动均有独立检查。
+使用 Node 24 和 pnpm 11.9.0。正式构建从锁定输入生成玩家属性和评分配置，复核角色权重与自然遗器概率模型。Worker 构建输入清单、静态文件闭包、文件额度、workerd 缓存及启动均有独立检查。`pnpm check:workers` 单独检查 Worker TypeScript，`pnpm check` 也包含该检查。
 
 ```powershell
 $env:HSR_CLOUDFLARE_TARGET = 'preview'
 $env:CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV = 'false'
 $env:WRANGLER_SEND_METRICS = 'false'
 pnpm ci:develop
-pnpm ci:validate
 $env:PLAYWRIGHT_REUSE_BUILD = '1'
 pnpm test:e2e:smoke
 pnpm exec playwright test tests/e2e/player-worker.spec.ts --project=desktop-chromium --project=mobile-chromium
@@ -33,7 +32,9 @@ pnpm exec tsx scripts/deployment/cloudflare-player-smoke.ts
 pnpm exec wrangler check startup --config wrangler.player.jsonc --env preview --worker .wrangler/player.bundle --outfile .wrangler/player-startup.cpuprofile
 ```
 
-Playwright 由 `pnpm exec playwright install chromium` 准备。静态 smoke 接收显式 URL，省略 URL 时使用本地 Miniflare。代理 smoke 用脱敏 Enka 样本走本地 workerd 回源和 Cache API。数学与客户端查询基准见 [确定性概率算法](relic-score-feature/deterministic-probability.md)。
+Production 验证使用 `HSR_CLOUDFLARE_TARGET=production` 和 `pnpm ci:validate` 替换上述目标和构建命令。静态 smoke 省略 `--preview`，Wrangler 命令使用 `--env production`。两个目标共用本地 `build/`，完成一个目标的验证后再构建另一个。
+
+Playwright 由 `pnpm exec playwright install chromium` 准备。静态 smoke 省略显式 URL 时使用本地 Miniflare，并核对静态站和 Player Worker 的路由隔离。代理 smoke 用脱敏 Enka 样本走本地 workerd 回源和 Cache API。数学与客户端查询基准见 [确定性概率算法](relic-score-feature/deterministic-probability.md)。
 
 ## 维护者远端验收
 

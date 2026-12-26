@@ -31,7 +31,7 @@
     "build": "tsx scripts/deployment/vite-build.ts",
     "preview": "vite preview",
     "check": "tsx scripts/deployment/check.ts",
-    "check:api": "tsc -p tsconfig.api.json --noEmit",
+    "check:workers": "tsc -p tsconfig.workers.json --noEmit",
     "check:scripts": "tsx scripts/deployment/check.ts --scripts",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",

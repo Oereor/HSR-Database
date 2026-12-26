@@ -110,8 +110,21 @@ if (url) {
     config: 'wrangler.jsonc',
     env: preview ? 'preview' : 'production'
   });
+  const player = unstable_readConfig({
+    config: 'wrangler.player.jsonc',
+    env: preview ? 'preview' : 'production'
+  });
   const assets = config.assets;
   assert.ok(config.name && config.compatibility_date && assets?.directory && !config.main);
+  assert.ok(!assets.run_worker_first, 'Static assets must bypass application Workers');
+  assert.ok(player.main, 'Expected a separate Player API Worker');
+  assert.deepEqual(
+    player.routes ?? [],
+    preview
+      ? [{ pattern: 'cf-preview.hsrarchive.cc/api/player/*', zone_name: 'hsrarchive.cc' }]
+      : [],
+    'The Preview Player route must be API-only and Production is staged without a domain'
+  );
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       name: config.name,
@@ -131,7 +144,12 @@ if (url) {
     })
   );
   try {
-    await smoke(await mf.ready, preview);
+    const origin = await mf.ready;
+    await smoke(origin, preview);
+    const noProxy = await fetch(new URL('/api/player/', origin), {
+      signal: AbortSignal.timeout(15_000)
+    });
+    assert.equal(noProxy.status, 404, 'The static app must not serve the canonical Player API');
   } finally {
     await mf.dispose();
   }
