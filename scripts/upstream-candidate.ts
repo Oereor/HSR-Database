@@ -12,6 +12,7 @@ import { syncData } from './data/sync.js';
 import { buildEnvironment } from './deployment/asset-env.js';
 import { resolveFormalAssetSource } from './deployment/formal-assets.js';
 import { resolveFormalDataSource } from './deployment/formal-source.js';
+import { cleanCheckoutTree } from './deployment/git.js';
 import { LOCK_FILE, type UpstreamLock, type UpstreamPin } from './deployment/lock.js';
 import { resolveUpstreamRoot, siteRoot } from './deployment/prepare.js';
 
@@ -49,6 +50,7 @@ async function stageCandidateData(
   signatures: 'refresh' | 'offline' | 'preserve'
 ) {
   const data = await resolveFormalDataSource(candidate, buildEnvironment(env));
+  const dataTree = await cleanCheckoutTree(data.root).catch(() => undefined);
   const baseline = await refreshHomepageBaseline(
     siteRoot,
     candidate.turnBasedGameData,
@@ -81,6 +83,7 @@ async function stageCandidateData(
   return {
     scratch,
     data,
+    dataTree,
     manifest,
     roots,
     demands,

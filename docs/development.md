@@ -159,7 +159,7 @@ node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/ve
 
 ## 专属光锥关联
 
-版本更新工作流在刷新锁文件后运行 `pnpm data:signature-light-cones:update --prepare`，单独检出新 pin 的六张维护表。审核更新 PR 中新增的 AvatarID / EquipmentID 和异常提示，并检查 `data/signature-light-cones/profile.json` 的差异。若来源不可用，工作流保留已有关系并报告原因。普通构建仅读取已提交的 Profile。
+更新入口在隔离目录准备候选，同一次执行刷新专属光锥、官方名称和别名骨架。审核 PR 中的新增 AvatarID / EquipmentID、候选缺图与警告。评分策略及 Benchmark 的人工审核继续按既有流程进行。详见[游戏版本更新](vercel-deployment-foundation.md#游戏版本更新)。
 
 本地使用与锁文件一致的完整 `HSR_DATA_ROOT`，默认指向相邻 TurnBasedGameData。运行 `pnpm data:signature-light-cones:audit` 只读核对，再用 `pnpm data:signature-light-cones:update` 追加有效限定关系。输出中的 pools 为角色池 ID，对应光锥池 ID 加 1000。复刻、推荐变化和历史池缺失不会覆盖旧值。若出现冲突，先核对原始卡池类型和预制体路径，再修正解析规则并重新运行。常驻组仅由维护者确认修改。更新后执行 `pnpm data:ensure` 和 `pnpm data:validate:full`。
 

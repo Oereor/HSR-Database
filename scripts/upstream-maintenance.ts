@@ -12,23 +12,16 @@ import {
 import { publishGeneratedTrees } from './data/sync.js';
 import { buildEnvironment } from './deployment/asset-env.js';
 import { prepareFormalBuild, readBuildManifest } from './deployment/formal-preparation.js';
-import { runGit } from './deployment/git.js';
+import { cleanCheckoutTree } from './deployment/git.js';
 import { LOCK_FILE, readUpstreamLock } from './deployment/lock.js';
 import { siteRoot } from './deployment/prepare.js';
 import { runPnpm } from './deployment/run-pnpm.js';
 import { writeFileAtomically } from './deployment/write-file.js';
 import { validateCandidateAssets, withCandidateData } from './upstream-candidate.js';
 import { matchingReceipt, receiptInput, type ValidationReceipt } from './upstream-receipt.js';
-import { compareAndUpdateLock, queryUpstreamHeads } from './update-upstream-lock.js';
+import { candidateLock, queryUpstreamHeads } from './update-upstream-lock.js';
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
-
-async function cleanTree(root: string): Promise<string | undefined> {
-  const safe = ['-c', 'safe.directory=' + root.replaceAll('\\', '/')];
-  const status = await runGit([...safe, 'status', '--porcelain=v1', '--untracked-files=all'], root);
-  if (status.trim()) return undefined;
-  return (await runGit([...safe, 'rev-parse', 'HEAD^{tree}'], root)).trim();
-}
 
 async function readOptional(file: string): Promise<string | undefined> {
   return readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
@@ -71,8 +64,8 @@ async function maintain({ locked, force, prior }: MaintenanceOptions, env = proc
   const heads = locked
     ? { turnBasedGameData: lock.turnBasedGameData.commit, hsrAssets: lock.hsrAssets.commit }
     : await queryUpstreamHeads(siteRoot, lock, undefined, env);
-  const candidate = compareAndUpdateLock(lock, heads).lock;
-  const tree = await cleanTree(siteRoot);
+  const candidate = candidateLock(lock, heads);
+  const tree = await cleanCheckoutTree(siteRoot);
   if (!tree && !locked) throw new Error('Upstream maintenance needs a clean website checkout');
   const input = tree && receiptInput(tree, lock, heads, env);
   const summaryFile = path.join(auditRoot, 'upstream-validation.json');
@@ -146,14 +139,12 @@ async function maintain({ locked, force, prior }: MaintenanceOptions, env = proc
       );
 
       // Reuse is confined to this invocation and the exact clean source trees.
-      const dataTree = !force
-        ? await cleanTree(staged.data.root).catch(() => undefined)
-        : undefined;
+      const dataTree = staged.dataTree;
       const canReuse =
         !force &&
         tree &&
         dataTree &&
-        tree === (await cleanTree(siteRoot)) &&
+        tree === (await cleanCheckoutTree(siteRoot)) &&
         (!locked || changes.length === 0);
       const written: typeof changes = [];
       try {
@@ -168,7 +159,7 @@ async function maintain({ locked, force, prior }: MaintenanceOptions, env = proc
           }
         }
         let reused = false;
-        if (canReuse && dataTree === (await cleanTree(staged.data.root))) {
+        if (canReuse && dataTree === (await cleanCheckoutTree(staged.data.root))) {
           try {
             const manifest: unknown = JSON.parse(
               await readFile(path.join(staged.roots.generated, 'manifest.json'), 'utf8')
@@ -213,7 +204,7 @@ async function maintain({ locked, force, prior }: MaintenanceOptions, env = proc
           !changes.length &&
           signature?.complete &&
           input &&
-          tree === (await cleanTree(siteRoot))
+          tree === (await cleanCheckoutTree(siteRoot))
         ) {
           const manifest = await readBuildManifest();
           const receipt: ValidationReceipt = {

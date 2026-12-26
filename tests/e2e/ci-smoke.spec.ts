@@ -53,12 +53,25 @@ test('asset request failures expose the accessible local fallback', async ({ pag
     intercepted += 1;
     return route.abort();
   });
+  const fallbackImage = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/generated-assets/utility/missing-image.png' &&
+      response.ok()
+  );
   await page.goto('/characters/?q=%E7%A0%82%E9%87%91');
   const card = page.locator('a[href="/characters/1304/"]');
   await card.scrollIntoViewIfNeeded();
   await expect.poll(() => intercepted).toBeGreaterThan(0);
-  await expect(card.locator('[role="img"][data-icon-missing="true"]')).toHaveCount(2);
-  await expect(card.locator('[role="img"][data-icon-missing="true"]').first()).toContainText('?');
+  const missingIcons = card.locator('[role="img"][data-icon-missing="true"]');
+  await expect(missingIcons).toHaveCount(2);
+  for (const icon of await missingIcons.all()) {
+    await expect(icon).toHaveAccessibleName(/\S/);
+    await expect(icon.locator('[data-image-fallback]')).toHaveCSS(
+      'background-image',
+      /\/generated-assets\/utility\/missing-image\.png/
+    );
+  }
+  expect((await fallbackImage).headers()['content-type']).toContain('image/png');
 });
 
 test('mobile navigation reaches a representative route', async ({ page }) => {

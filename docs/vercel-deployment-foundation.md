@@ -35,7 +35,7 @@ TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表�
 显式 `--profile` 优先于环境。脚本直接调用 Vite，避免递归触发普通 `build` 的 prebuild。
 
 `data:validate:build-inputs` 独立重读落盘来源、TextMaps、manifest 与产物，检查身份、bytes/hash、schema、inventory 和消费者闭包。
-`data:validate:full` 在此基础上验证业务语义、跨语言结构与英文 CJK；`data:validate` 是完整 validator 的 alias。
+`data:validate:full` 在此基础上验证业务语义、跨语言结构与英文 CJK。
 Production 信任受保护发布流程已通过完整 correctness，完整语义验证由 main PR 的 CI 承担；Preview/Development 保留生产者检查与严格资产门禁。
 
 ## 分支与 GitHub CI
@@ -72,17 +72,18 @@ Vercel 项目应设置 Node 24.x、冻结锁文件安装、build command `pnpm d
 - CI 的私有检出步骤、自动维护的资产检查及 Vercel 远端构建使用各自的环境。Preview 上传命令只使用 Vercel 的部署凭据，资产令牌由 Vercel 项目单独提供。资产令牌不进入客户端、静态文件或 Function 打包内容。
 - 本地匹配 pin 的 checkout 无需令牌。需要联网准备时设置 `HTTPS_PROXY` 等进程代理变量。Git 凭据只交给校验过的 HSR-Assets HTTPS 请求，临时 helper 用完清理。认证失败时核对仓库地址、PAT 有效期、仓库访问权限、对应环境配置和代理。请勿粘贴令牌或把令牌写入 `.env.example`。
 
-## 上游候选兼容性维护
+## 游戏版本更新
 
-`pnpm upstreams:update` 查询两库 HEAD，使用隔离的候选目录准备首页基线和真实数据投影。优先用最新资产候选校验新数据。若有意外必需缺图，再检查当前资产 pin。回退组合通过时推进游戏数据 pin，并保留最新候选的缺图报告。两个组合均失败时保留原锁。认证、下载或文件完整性错误会直接失败。
+1. 核对正式游戏数据完整 SHA、发行证据和敌方索引。在干净的网站提交上运行 `pnpm assets:requirements --data-pin <发行数据SHA> --out data/audit/asset-requirements.json`。本地完整检出可设置匹配 pin 的 `HSR_DATA_ROOT`，用其 Git 历史准备首页证据。导出可在资产补齐前完成。
+2. 在 HSR-Assets 更新正式发行锁和证据，运行 `pnpm assets missing --requirements <网站需求文件>`，审阅缺失与待确认。按资产仓库指南准备原图、预演、批准并正式导入。正式导入核验发布结果并自动刷新报告，提交前核对归档、需求和报告差异。
+3. 正常发布迁移后，由定时 Update upstreams 或经批准的手动任务运行维护。自动化分支 `automation/update-upstreams-v2` 从当时的 `develop` 建立。审核所选 pin、候选覆盖、首页、官方名称、别名、专属光锥和评分结果，再审核进入 `develop` 的 PR。
+4. 正式发布通过指向 `main` 的 PR。确认该合并候选的 Correctness 和 E2E smoke，同意发布后通过既有 Git Integration 触发 Vercel Production 构建。需要平台行为验收时使用手动 Preview，并核对分支及实际部署 SHA。
 
-覆盖报告位于 `data/audit/asset-coverage-candidate.json` 和需要回退时的 `data/audit/asset-coverage-locked.json`。核对类别、ID、用途、所属实体及原因，在 HSR-Assets 补件后重跑。日常构建按锁准备上游，更新 pin 由显式维护入口完成。
+维护命令 `pnpm upstreams:update` 优先检查最新资产。必需缺图时才尝试现有资产 pin，认证、读取、摘要异常会失败。覆盖与回退诊断见 workflow artifact 和 `data/audit/asset-coverage-{candidate,locked}.json`。图片不足时先完成资产补件。评分来源变化时按[评分政策维护](relic-score-feature/profile-maintenance.md)审核。
 
-通过兼容性门禁后，维护 workflow 刷新专属光锥、官方名称与 alias skeleton，保留评分 Benchmark 和正式 prebuild 门禁。工作流将覆盖报告附在运行记录中。只有维护产物实际变化且门禁通过，才提交到 `automation/update-upstreams` 并创建或更新指向 `develop` 的 PR。保留人工审核与既有发布流程。
+定时作业只在已查询 HEAD、选定锁、干净的网站树和工具链匹配同一可信作业最近七天内的完整成功摘要时快退。摘要不可用时执行完整路径。手动输入 `force` 或本地 `pnpm upstreams:update --force` 可执行全量验证。仅检查当前 pin 时运行 `pnpm upstreams:update --locked --force`，查看诊断并保留受跟踪文件。锁定本地验证可指定两个匹配的上游目录。
 
-V2 审批按审核过的来源内容校验。评分或来源变化触发的失败按现行规则复核，不自动生成审批。参见 [Profile 维护](relic-score-feature/profile-maintenance.md) 和[首页版本快照](development.md#首页版本快照)。
-
-定时任务使用默认分支上的 workflow。从迁移版 `develop` 推送到正常合并前，默认分支的旧任务可能调用已删除的旧入口。正常发布后核对首次定时运行及产物报告。
+定时任务读取默认分支的工作流。完成现有 `develop → main` 发布迁移并检查私有资产权限后，再验收首次定时运行。新工作流会核对自己的定义和所用 `develop` 代码版本。旧任务和旧 PR 的维护结果分别按其历史处理。
 
 ## 本地验证与清理
 

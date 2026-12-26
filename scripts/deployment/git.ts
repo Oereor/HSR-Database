@@ -404,3 +404,10 @@ export async function publishCheckout(
     throw error;
   }
 }
+
+export async function cleanCheckoutTree(root: string): Promise<string | undefined> {
+  const safe = ['-c', 'safe.directory=' + root.replaceAll('\\', '/')];
+  const status = await runGit([...safe, 'status', '--porcelain=v1', '--untracked-files=all'], root);
+  if (status.trim()) return undefined;
+  return (await runGit([...safe, 'rev-parse', 'HEAD^{tree}'], root)).trim();
+}

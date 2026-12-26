@@ -34,5 +34,8 @@ it('requires fresh, complete product evidence', () => {
   expect(matchingReceipt(receipt, undefined, lock, now)).toBe(false);
   expect(matchingReceipt(receipt, input, lock, now + 7 * 86_400_000)).toBe(false);
   expect(matchingReceipt({ ...receipt, dataRevision: '' }, input, lock, now)).toBe(false);
+  expect(matchingReceipt({ ...receipt, verifiedAt: { toString: null } }, input, lock, now)).toBe(
+    false
+  );
   expect(matchingReceipt({ ...receipt, covered: 0 }, input, lock, now)).toBe(false);
 });

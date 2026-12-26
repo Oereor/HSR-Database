@@ -40,7 +40,8 @@ export function matchingReceipt(
 ): value is ValidationReceipt {
   if (!expected || !value || typeof value !== 'object') return false;
   const receipt = value as Partial<ValidationReceipt>;
-  const age = now - Date.parse(receipt.verifiedAt ?? '');
+  if (typeof receipt.verifiedAt !== 'string') return false;
+  const age = now - Date.parse(receipt.verifiedAt);
   return (
     receipt.schemaVersion === 1 &&
     receipt.input === expected &&
