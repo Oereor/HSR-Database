@@ -369,6 +369,7 @@ export function presentCanonicalPlayerProfile(
       display: build.display,
       progression: {
         rank: build.eidolon,
+        ...(build.exRankIds === undefined ? {} : { exRankIds: build.exRankIds }),
         level: build.level,
         promotion: build.promotion,
         enhanced: build.enhancedId !== undefined

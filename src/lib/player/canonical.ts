@@ -37,6 +37,7 @@ export interface CanonicalPlayerCharacterBuild {
   level: number;
   promotion: number;
   eidolon: number;
+  exRankIds?: string[];
   enhancedId?: number;
   skinId?: string;
   traces: CanonicalPlayerTrace[];

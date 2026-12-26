@@ -80,6 +80,57 @@ describe('Enka decoder and canonical adapter', () => {
   });
 
   it.each([
+    ['activated', { exRankList: [130801] }, { exRankIds: ['130801'] }],
+    ['missing', {}, {}],
+    ['null', { exRankList: null }, {}],
+    ['empty', { exRankList: [] }, { exRankIds: [] }],
+    ['unrecognized', { exRankList: [130802] }, { exRankIds: ['130802'] }]
+  ] as const)(
+    'preserves %s ExRank evidence independently of ordinary rank',
+    (_, input, expected) => {
+      const result = buildEnkaPlayerProfile({
+        uid: '100000001',
+        detailInfo: {
+          uid: 100000001,
+          level: 1,
+          avatarDetailList: [{ avatarId: 1308, level: 1, rank: 0, ...input }]
+        }
+      });
+
+      expect(result.presentation.characters[0].progression).toStrictEqual({
+        rank: 0,
+        level: 1,
+        promotion: 0,
+        enhanced: false,
+        ...expected
+      });
+    }
+  );
+
+  it.each([
+    ['130801', '', 'array'],
+    [['130801'], '[0]', 'positive safe integer'],
+    [[130801, null], '[1]', 'positive safe integer'],
+    [[0], '[0]', 'positive safe integer'],
+    [[-1], '[0]', 'positive safe integer'],
+    [[1.5], '[0]', 'positive safe integer'],
+    [[Number.MAX_SAFE_INTEGER + 1], '[0]', 'positive safe integer']
+  ] as const)(
+    'rejects malformed ExRank evidence %j with a field diagnostic',
+    (value, suffix, expected) => {
+      const source = structuredClone(fullFixture);
+      source.detailInfo.avatarDetailList[0].exRankList = value;
+      expect(() => decodeEnkaResponse(source)).toThrowError(
+        expect.objectContaining({
+          code: 'UPSTREAM_INVALID_RESPONSE',
+          diagnostic: `detailInfo.avatarDetailList[0].exRankList${suffix}`,
+          expected
+        })
+      );
+    }
+  );
+
+  it.each([
     [null, 0],
     [0, 0],
     [6, 6]

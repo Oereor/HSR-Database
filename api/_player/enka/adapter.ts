@@ -25,6 +25,7 @@ export function adaptEnkaProfile(raw: EnkaRawResponse): CanonicalPlayerProfile {
         level: avatar.level,
         promotion: avatar.promotion,
         eidolon: avatar.rank,
+        ...(avatar.exRankList === undefined ? {} : { exRankIds: avatar.exRankList.map(String) }),
         ...(avatar.enhancedId === undefined ? {} : { enhancedId: avatar.enhancedId }),
         ...(avatar.dressedSkinId === undefined ? {} : { skinId: String(avatar.dressedSkinId) }),
         traces: (avatar.skillTreeList ?? []).map((trace) => ({

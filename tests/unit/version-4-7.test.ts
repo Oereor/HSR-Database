@@ -157,9 +157,16 @@ it('keeps three ExRanks independent from ordinary E1 and retains missing activat
       expect(ex.name && ex.description && ex.badgeLabel).toBeTruthy();
     }
   }
-  expect(resolvePlayerExEidolonState()).toEqual({ displayState: 'inactive', source: 'missing' });
-  expect(resolvePlayerExEidolonState('active')).toEqual({
+  expect(resolvePlayerExEidolonState('130801')).toEqual({
+    displayState: 'inactive',
+    source: 'missing'
+  });
+  expect(resolvePlayerExEidolonState('130801', ['130801'])).toEqual({
     displayState: 'active',
+    source: 'player'
+  });
+  expect(resolvePlayerExEidolonState('130801', ['130802'])).toEqual({
+    displayState: 'inactive',
     source: 'player'
   });
 });

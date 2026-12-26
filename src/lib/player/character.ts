@@ -115,11 +115,18 @@ export function resolvePlayerEidolonState(
   return eidolon.rank <= playerRank ? 'active' : 'inactive';
 }
 
-export function resolvePlayerExEidolonState(knownState?: PlayerEidolonState): {
+export function resolvePlayerExEidolonState(
+  exRankId: string,
+  activeExRankIds?: readonly string[]
+): {
   displayState: PlayerEidolonState;
   source: 'player' | 'missing';
 } {
-  return { displayState: knownState ?? 'inactive', source: knownState ? 'player' : 'missing' };
+  if (activeExRankIds === undefined) return { displayState: 'inactive', source: 'missing' };
+  return {
+    displayState: activeExRankIds.includes(exRankId) ? 'active' : 'inactive',
+    source: 'player'
+  };
 }
 
 export function groupPlayerStats(
