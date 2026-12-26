@@ -48,9 +48,42 @@ pnpm exec tsx scripts/deployment/cloudflare-player-edge-smoke.ts 'https://hsr-da
 
 使用 Workers Logs 按部署版本与请求时间关联验收，记录新实例首次评分、多角色未命中与重复请求的 CPU、wall time、启动及资源错误。确认真实 Enka 响应包括数值整套评分及六件数值评分。重复运行覆盖多组实际配装，并确认未观察到超过 10 ms 的 CPU 样本或 CPU、内存、启动超限。预览就绪后复查同源评分和 Cache API 命中，核对静态及非 API 404 请求没有进入 API 执行日志。Free 额度按账户核对，Cloudflare 日志配置会隐藏查询参数。[Workers 限制](https://developers.cloudflare.com/workers/platform/limits/) · [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
 
-API 响应保留浏览器缓存头。Cloudflare 在缓存键内隔离部署版本与规范 UID，缓存同一数据中心内的成功结果 300 秒。错误与评分异常绕过缓存。Enka 的请求超时、瞬时错误重试、429 和 `Retry-After` 行为沿用 Vercel handler。API 验收不通过时，保持线上 Vercel 和 Preview 发布暂停。后续可评估在 Vercel 保留 API 并另行验证同源转发成本，或在获得批准后评估 Workers Paid。[Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
+API 响应保留浏览器缓存头。Cloudflare 在缓存键内隔离部署版本与规范 UID，缓存同一数据中心内的成功结果 300 秒。错误与评分异常绕过缓存。Cloudflare 与现有 Node handler 共用 Enka 的超时、瞬时错误重试、429 和 `Retry-After` 处理。API 验收不通过时，保持线上 Vercel 和 Preview 发布暂停。后续可评估在 Vercel 保留 API 并另行验证同源转发成本，或在获得批准后评估 Workers Paid。[Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/)
 
-### 本地实测基线
+### Player API CPU 优化复测
+
+[基线报告](investigations/cloudflare-player-cpu-baseline.md)记录 `449e88e` 的构建、脱敏样本和可复跑采集命令。保留该次 dry-run 的 `player.js`、source map 和私有量化模块，使用相同 Wrangler、上游锁和测量机器组装候选 Bundle。
+
+```powershell
+pnpm exec tsx scripts/deployment/cloudflare-player-smoke.ts .wrangler/player-perf/final/player.js --baseline .wrangler/player-perf/baseline/player.js
+pnpm exec tsx scripts/deployment/cloudflare-player-profile.ts .wrangler/player-perf/final/player.js .wrangler/player-perf/retest profile
+pnpm exec tsx scripts/deployment/cloudflare-player-profile.ts .wrangler/player-perf/final/player.js .wrangler/player-perf/retest process
+```
+
+本地 profile 使用 9230 端口连接 workerd Inspector。每组记录 10 次新实例首次请求和预热后的 50 次未命中。进程 CPU 另以关闭 Inspector 的三个 50 次热请求批次复核，包含本地 workerd 调度与 Cache API 开销。
+
+| 脱敏 Enka 样本 | 首次 V8 基线 / 优化 / 复测中位（ms） | 热 V8 基线 / 优化 / 复测中位（ms） | 热 V8 基线 / 复测 p95（ms） | 热进程 CPU 基线 / 优化中位（ms） |
+| --- | ---: | ---: | ---: | ---: |
+| phase1-player，6 名 | 18.11 / 17.25 / 14.47 | 2.99 / 2.43 / 2.91 | 4.97 / 4.34 | 5.94 / 6.25 |
+| compatibility-control-a，6 名 | 15.89 / 13.82 / 14.54 | 3.11 / 2.41 / 2.54 | 4.07 / 4.89 | 6.56 / 6.25 |
+| compatibility-control-b，8 名 | 16.42 / 17.11 / 18.47 | 3.57 / 2.91 / 3.10 | 4.47 / 4.37 | 8.13 / 7.50 |
+
+- 热实例评分平均从 0.85 ms 降到复测的 0.60 ms。评分复用效用和有效次数的计算，保持原有累加顺序。通用评分入口检查任意输入，内部路径仅在标准化已经保证同一校验时复用结果。
+- 词条解析与标准化合计从 0.47 ms 降到 0.22 ms。评分、属性合成和展示共用请求内解析结果，各自处理缺失、非法词条和诊断。评分正文、诊断状态、显示数值及顺序均参与差分。
+- Worker 缓存未命中直接调用共享的 Enka 加载及重试流程，UID 解析一次。静态预构建生成星魂累计技能修正，极大星魂等级的处理时间仅取决于实际存在的静态等级。延迟生成解码诊断路径的实验在 8 角色样本中使热实例中位数从 3.14 升到 3.65 ms，已撤回。
+- 优化版最大已用 JS 堆从 6.11 降到 5.78 MiB，backing storage 从 2.85 到 2.86 MiB。本地 workerd 峰值工作集从 125.08 降到 123.85 MiB，包含模拟缓存。上传 Bundle 从 2,058.74 增至 2,070.38 KiB，gzip 从 992.39 增至 994.24 KiB。Wrangler 本地启动采样的活跃时间为 29.8 → 38.7 ms，分别采到 19 和 21 个样本。首次请求仍有明显波动，第二轮 8 角色样本的首次请求最高 44.29 ms。
+
+独立 workerd Bundle 的 26 个完整响应逐项一致，覆盖三组多角色完整配装、缺槽、兼容缺省、非法与未知词条、重试、错误、重定向和命中。另验证了安全整数最大星魂等级，以及缺失基准时重复请求仍然回源。126 项相关单测通过。完整 `pnpm ci:validate` 通过 112 个测试文件的 1,386 项单测，并验证锁定数据、类型、lint 和正式构建。5 项 Chromium smoke、Cloudflare 静态 smoke、静态及 Player Bundle dry-run 和 Wrangler 启动检查均通过。
+
+### 远端 Free 验收记录
+
+本轮验收使用隔离的 `acceptance` Worker。历史真实 CPU Time 为三个未命中请求 12、9、18 ms，命中 0–1 ms。新版本的真实 CPU Time 由使用获准 UID 的验收人提交。
+
+1. 选用至少三组真实完整配装，优先复用历史 UID。第一次请求可使用全新的验收版本分离缓存，复测时对同一数据中心的同一 UID 等待 300 秒后再测。任意额外查询参数都复用该版本与规范 UID 的缓存键。
+2. 逐次核对完整配装角色的整套评分和六件评分，记录样本编号、角色数、测量时间、Worker 版本、`CF-Ray`、CPU Time、wall time 和 outcome。重复请求单列为命中。能用日志确认实例状态时，区分新实例首次评分和热实例未命中，证据不足时记录实例状态未知。
+3. 常规完整资料的未命中 CPU 中位数目标为 6–8 ms，代表性未命中全部须 ≤10 ms 且无 CPU、内存或启动超限。关闭此门禁前，状态为远端待验。
+
+### 迁移阶段本地基线
 
 | 项目 | 本地结果 |
 | --- | --- |
