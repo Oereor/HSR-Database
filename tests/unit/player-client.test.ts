@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PlayerApiError,
   createPlayerProfileClient,
   normalizePlayerUid
 } from '../../src/lib/player/client';
 import type { PlayerProfile } from '../../src/lib/player/contract';
+import { createComputeClient } from '../../src/lib/player/compute-client';
+import type { PlayerComputeRequest } from '../../src/lib/player/compute-protocol';
 
 const profile: PlayerProfile = {
   uid: '100000001',
@@ -145,5 +147,62 @@ describe('browser Player client', () => {
       profile
     );
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Player compute Worker lifecycle', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubWorkers() {
+    const workers: TestWorker[] = [];
+    class TestWorker extends EventTarget {
+      readonly postMessage = vi.fn<(message: PlayerComputeRequest) => void>();
+      readonly terminate = vi.fn();
+
+      constructor() {
+        super();
+        workers.push(this);
+      }
+    }
+    vi.stubGlobal('Worker', TestWorker);
+    return workers;
+  }
+
+  it('settles aborts even when a failed Worker cannot receive the cancellation', async () => {
+    const workers = stubWorkers();
+    const compute = createComputeClient();
+    const controller = new AbortController();
+    const pending = compute(profile.uid, 'enka-v1', new ArrayBuffer(0), controller.signal);
+    const [worker] = workers;
+    worker.postMessage.mockImplementationOnce(() => {
+      throw new Error('Worker stopped');
+    });
+
+    const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    controller.abort();
+    await rejected;
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ type: 'cancel', id: 1 });
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it.each(['error', 'messageerror'])('restarts the Worker after %s', async (event) => {
+    const workers = stubWorkers();
+    const compute = createComputeClient();
+    const request = () =>
+      compute(profile.uid, 'enka-v1', new ArrayBuffer(0), new AbortController().signal);
+    const pending = [request(), request()];
+    const [worker] = workers;
+    worker.dispatchEvent(new Event(event));
+    for (const result of pending)
+      await expect(result).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+    expect(worker.terminate).toHaveBeenCalledOnce();
+
+    const retry = request();
+    expect(workers).toHaveLength(2);
+    const [message] = workers[1].postMessage.mock.calls[0];
+    workers[1].dispatchEvent(
+      new MessageEvent('message', { data: { type: 'profile', id: message.id, profile } })
+    );
+    await expect(retry).resolves.toEqual(profile);
   });
 });

@@ -56,7 +56,6 @@ function parseErrorResponse(value: unknown): PlayerErrorResponse['error'] | null
 
 export interface PlayerProfileClient {
   fetchPlayerProfile(uid: string, signal?: AbortSignal): Promise<PlayerProfile>;
-  clear(): void;
 }
 
 async function readPlayerBytes(response: Response): Promise<ArrayBuffer> {
@@ -136,8 +135,7 @@ export function createPlayerProfileClient(
       const uid = normalizePlayerUid(value);
       if (!uid) return Promise.reject(new PlayerApiError('INVALID_UID', false));
       return cache.getOrLoad(uid, (active) => request(uid, active), signal);
-    },
-    clear: () => cache.clear()
+    }
   };
 }
 

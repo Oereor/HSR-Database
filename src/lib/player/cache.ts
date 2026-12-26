@@ -76,11 +76,6 @@ export function createPlayerProfileCache(options: { now?: () => number; ttlMs?: 
           }
         );
       });
-    },
-    clear(): void {
-      for (const { controller } of inFlight.values()) controller.abort();
-      values.clear();
-      inFlight.clear();
     }
   };
 }

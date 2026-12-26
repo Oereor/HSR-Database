@@ -25,19 +25,21 @@ export function createComputeClient(): ComputePlayer {
     }
   >();
 
+  function stopWorker(active: Worker): void {
+    if (worker !== active) return;
+    worker = undefined;
+    active.terminate();
+    for (const task of tasks.values()) task.fail();
+  }
+
   function startWorker(): Worker {
     const active = new Worker(new URL('./player-compute.worker.ts', import.meta.url), {
       type: 'module'
     });
     active.addEventListener('message', ({ data }: MessageEvent<PlayerComputeReply>) => {
-      tasks.get(data.id)?.receive(data);
+      if (worker === active) tasks.get(data.id)?.receive(data);
     });
-    const fail = () => {
-      if (worker !== active) return;
-      worker = undefined;
-      active.terminate();
-      for (const task of tasks.values()) task.fail();
-    };
+    const fail = () => stopWorker(active);
     active.addEventListener('error', fail);
     active.addEventListener('messageerror', fail);
     return active;
@@ -52,12 +54,14 @@ export function createComputeClient(): ComputePlayer {
         tasks.delete(id);
         signal.removeEventListener('abort', cancel);
       };
-      const post = (message: PlayerComputeRequest, transfer?: Transferable[]) =>
-        active.postMessage(message, transfer ?? []);
       const cancel = () => {
         finish();
-        post({ type: 'cancel', id });
         reject(signal.reason);
+        try {
+          active.postMessage({ type: 'cancel', id } satisfies PlayerComputeRequest);
+        } catch {
+          stopWorker(active);
+        }
       };
       tasks.set(id, {
         receive(reply) {
@@ -72,7 +76,10 @@ export function createComputeClient(): ComputePlayer {
       });
       signal.addEventListener('abort', cancel, { once: true });
       try {
-        post({ type: 'compute', id, uid, format, payload }, [payload]);
+        active.postMessage(
+          { type: 'compute', id, uid, format, payload } satisfies PlayerComputeRequest,
+          [payload]
+        );
       } catch (error) {
         finish();
         reject(error);

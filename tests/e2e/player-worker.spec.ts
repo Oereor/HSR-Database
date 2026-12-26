@@ -7,6 +7,7 @@ const enka = JSON.parse(
     'utf8'
   )
 ) as { uid: string | number };
+const secondUid = '100000002';
 
 for (const prefix of ['', '/en']) {
   test(`eight Enka builds use the browser Worker (${prefix || 'zh-CN'})`, async ({
@@ -15,16 +16,21 @@ for (const prefix of ['', '/en']) {
   }, info) => {
     test.setTimeout(120_000);
     let calls = 0;
-    const references = new Set<string>();
+    const references = new Map<string, number>();
     const failures: string[] = [];
     page.on('pageerror', (error) => failures.push(error.message));
     context.on('request', (request) => {
       const path = new URL(request.url()).pathname;
-      if (path.startsWith('/generated/player/')) references.add(path);
+      if (path.startsWith('/generated/player/'))
+        references.set(path, (references.get(path) ?? 0) + 1);
     });
     await page.route('**/api/player/**', async (route) => {
       calls++;
-      await route.fulfill({ json: enka, headers: { 'X-HSR-Player-Format': 'enka-v1' } });
+      const uid = new URL(route.request().url()).searchParams.get('uid');
+      await route.fulfill({
+        json: { ...enka, uid },
+        headers: { 'X-HSR-Player-Format': 'enka-v1' }
+      });
     });
     const started = Date.now();
     const worker = page.waitForEvent('worker', {
@@ -33,7 +39,8 @@ for (const prefix of ['', '/en']) {
     await page.goto(`${prefix}/player/?uid=${enka.uid}`);
     const links = page.locator('.player-characters a.entity-overview-card');
     await worker;
-    await expect(page.locator('#player-uid-input')).toBeEditable();
+    const uidInput = page.locator('#player-uid-input');
+    await expect(uidInput).toBeEditable();
     await expect(links).toHaveCount(8, { timeout: 30_000 });
     info.annotations.push({
       type: 'navigation-to-eight-builds-ms',
@@ -51,8 +58,14 @@ for (const prefix of ['', '/en']) {
       await page.locator('a.back-link').click();
       await expect(links).toHaveCount(8);
     }
-    expect(references.size).toBe(2);
     expect(calls).toBe(1);
+    await uidInput.fill(secondUid);
+    await uidInput.press('Enter');
+    await expect(links.and(page.locator(`a[href*="uid=${secondUid}"]`))).toHaveCount(8, {
+      timeout: 30_000
+    });
+    expect(calls).toBe(2);
+    expect([...references.values()]).toEqual([1, 1]);
     expect(failures).toEqual([]);
   });
 }
