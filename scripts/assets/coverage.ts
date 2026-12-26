@@ -4,6 +4,7 @@ import { writeFileAtomically } from '../deployment/write-file.js';
 import { assetCoveragePath } from './paths.js';
 import type { AssetDemand } from './requirements.js';
 import { assetKey, type AssetArchive, type SourceImage } from './source.js';
+import { MISSING_IMAGE_UTILITY_KEY } from '../../src/lib/domain/visual-assets.js';
 
 // Independent icon and figure absences reviewed against the 4.8 archive.
 // A supplied mapping takes precedence even for these templates.
@@ -92,6 +93,14 @@ export function assessAssetCoverage(
         demand,
         reason: 'AvatarSideIconPath must resolve to a 128×128 image'
       });
+      continue;
+    }
+    if (
+      demand.type === 'utility' &&
+      demand.id === MISSING_IMAGE_UTILITY_KEY &&
+      (image.format !== 'png' || image.width !== 256 || image.height !== 256)
+    ) {
+      coverage.missing.push({ demand, reason: 'The missing-image utility must be a 256×256 PNG' });
       continue;
     }
     coverage.covered.push({ demand, image });

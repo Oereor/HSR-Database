@@ -7,8 +7,10 @@ import RelicIcon from '../../src/lib/components/relic/RelicIcon.svelte';
 import SemanticIconLabel from '../../src/lib/components/shared/SemanticIconLabel.svelte';
 import InlineGameTextToken from '../../src/lib/components/shared/InlineGameTextToken.svelte';
 import { getLocale, overwriteGetLocale } from '../../src/lib/paraglide/runtime.js';
+import { getUtilityIconUrl } from '../../src/lib/data/visual-assets';
 
 const originalLocale = getLocale;
+const fallbackUrl = getUtilityIconUrl('missing-image');
 afterEach(() => overwriteGetLocale(originalLocale));
 
 describe('shared image rendering', () => {
@@ -26,7 +28,9 @@ describe('shared image rendering', () => {
   it.each([undefined, null, '', ' \t\n'])('does not request an absent source: %s', (src) => {
     const { body } = render(AssetImage, { props: { src, alt: 'Synthetic entity' } });
     expect(body).not.toContain('<img');
-    expect(body).toMatch(/data-image-fallback[^>]*>\?<\/span>/);
+    expect(fallbackUrl).toBeDefined();
+    expect(body).toContain('data-image-fallback');
+    expect(body).toContain(`background-image: url(${fallbackUrl})`);
     expect(body).toContain('role="img"');
     expect(body).toContain('aria-label="Synthetic entity"');
   });
@@ -54,7 +58,7 @@ describe('shared image rendering', () => {
 
   it.each(['zh-CN', 'en'] as const)('uses the same placeholder in %s', (locale) => {
     overwriteGetLocale(() => locale);
-    expect(render(AssetImage).body).toMatch(/data-image-fallback[^>]*>\?<\/span>/);
+    expect(render(AssetImage).body).toContain(`background-image: url(${fallbackUrl})`);
   });
 });
 

@@ -46,6 +46,8 @@ pnpm dev
 
 从 sibling 开发数据切回正式构建时，可清除显式游戏数据路径并单独运行准备步骤。prebuild 先解析锁定的数据和资产，再编译消息、准备数据和资产并校验 V2。已有匹配 pin 的本地 HSR-Assets checkout 可离线使用。CI 和 Vercel 将资产检出到 `.upstream/HSR-Assets`。
 
+内容图片缺失或加载失败时，共享组件使用资产 manifest 中的 `utility:missing-image`。256×256 的 PNG 原样投影，并按图片框尺寸显示。装饰性图片仍可静默省略。正式构建必须具备完整可校验的占位图，原图覆盖仍按各自需求和已审核的逐项豁免判定。
+
 ```powershell
 Remove-Item Env:HSR_DATA_ROOT -ErrorAction SilentlyContinue
 pnpm run prebuild

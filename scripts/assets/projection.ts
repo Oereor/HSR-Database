@@ -3,6 +3,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import {
   GENERATED_ASSET_PREFIX,
+  MISSING_IMAGE_UTILITY_KEY,
   VISUAL_ASSET_SCHEMA_VERSION,
   isGeneratedAssetUrl,
   type VisualAssetManifest,
@@ -48,6 +49,8 @@ const rules = {
 } as const satisfies Record<VisualAssetUse, readonly [string, Recipe]>;
 const sizes = { small: 64, medium: 128, large: 512, navigation: 64, endgame: 128 };
 const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+const isMissingImage = ({ use, key }: CoveredAsset['demand']) =>
+  use === 'utility' && key === MISSING_IMAGE_UTILITY_KEY;
 
 interface OutputImage {
   relativePath: string;
@@ -70,7 +73,7 @@ export interface AssetProjection {
 
 function outputImage({ demand, image }: CoveredAsset): OutputImage {
   const [directory, required] = rules[demand.use];
-  let recipe: Recipe = required;
+  let recipe: Recipe = isMissingImage(demand) ? 'copy' : required;
   if (
     required === 'portrait' &&
     image.format === 'webp' &&
@@ -107,7 +110,7 @@ export function planAssetProjection(covered: readonly CoveredAsset[]): AssetProj
     const candidate = outputImage(entry);
     // The Player API exposes a stable, ID-addressed PNG for each player avatar.
     const scope =
-      entry.demand.use === 'player-avatar'
+      entry.demand.use === 'player-avatar' || isMissingImage(entry.demand)
         ? candidate.relativePath
         : entry.demand.use === 'enemy-icon' || entry.demand.use === 'enemy-figure'
           ? entry.demand.use

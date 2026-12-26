@@ -151,6 +151,54 @@ describe('HSR-Assets consumer', () => {
     ).rejects.toThrow(/SHA-256/);
   });
 
+  it('requires and verifies the 256 px missing-image utility without covering other demands', async () => {
+    const root = await workspace();
+    const source = path.join(root, 'source');
+    const output = path.join(root, 'output');
+    const fallback = demand('utility', 'missing-image', 'utility');
+    const unreviewedEnemy = demand('enemy-figure', '43', 'enemy-figure');
+    const reviewedEnemy = demand('enemy-figure', '2002020', 'enemy-figure');
+    const png = await sharp({
+      create: { width: 256, height: 256, channels: 4, background: '#12345678' }
+    })
+      .png()
+      .toBuffer();
+    const row = {
+      ...declaredImage('utility', 'missing-image', 'assets/utility/missing-image.png', png, 'png'),
+      width: 256,
+      height: 256
+    };
+    const absent = assessAssetCoverage([fallback], archive([]));
+    expect(() => assertAssetCoverage(absent)).toThrow(/utility:missing-image/);
+    const wrongCanvas = assessAssetCoverage([fallback], archive([{ ...row, height: 64 }]));
+    expect(() => assertAssetCoverage(wrongCanvas)).toThrow(/256×256/);
+    const coverage = assessAssetCoverage(
+      [fallback, unreviewedEnemy, reviewedEnemy],
+      archive([row])
+    );
+    expect(coverage.missing.map(({ demand }) => demand)).toEqual([unreviewedEnemy]);
+    expect(coverage.excluded.map(({ demand }) => demand)).toEqual([reviewedEnemy]);
+    expect(() => assertAssetCoverage(coverage)).toThrow(/enemy-figure:43/);
+    await mkdir(path.dirname(path.join(source, row.path)), { recursive: true });
+    await writeFile(path.join(source, row.path), png);
+    const projection = planAssetProjection(coverage.covered);
+    const inventory = await materializeAssetProjection(
+      output,
+      source,
+      coverage.covered,
+      projection
+    );
+    expect((await validateAssetInventory(output, inventory, projection)).files).toBe(1);
+    expect(resolveVisualAsset(projection.manifest, 'utility', 'missing-image')).toBe(
+      '/generated-assets/utility/missing-image.png'
+    );
+    expect(await readFile(path.join(output, 'utility/missing-image.png'))).toEqual(png);
+    await writeFile(path.join(source, row.path), Buffer.alloc(png.length));
+    await expect(
+      materializeAssetProjection(path.join(root, 'retry'), source, coverage.covered, projection)
+    ).rejects.toThrow(/SHA-256/);
+  });
+
   it('keeps enemy uses independent, permits reviewed absences and consumes newly supplied mappings', () => {
     const icon = declaredImage('enemy-icon', '12', 'assets/icon.webp', Buffer.from('icon'), 'webp');
     const figure = declaredImage(

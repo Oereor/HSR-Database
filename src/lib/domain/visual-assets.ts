@@ -1,7 +1,8 @@
 export const VISUAL_ASSET_SCHEMA_VERSION = 20 as const;
 export const GENERATED_ASSET_PREFIX = '/generated-assets/';
 
-export const UTILITY_ICON_KEYS = ['changelog', 'settings'] as const;
+export const MISSING_IMAGE_UTILITY_KEY = 'missing-image';
+export const UTILITY_ICON_KEYS = ['changelog', 'settings', MISSING_IMAGE_UTILITY_KEY] as const;
 export type UtilityIconKey = (typeof UTILITY_ICON_KEYS)[number];
 
 export const BRAND_ICON_KEYS = ['train-party'] as const;

@@ -1,5 +1,36 @@
 import { expect, test } from '@playwright/test';
 
+const missingImage = /\/generated-assets\/utility\/missing-image\.png/;
+
+for (const [locale, localePrefix] of [
+  ['zh-CN', ''],
+  ['en', '/en']
+] as const) {
+  test(`character pages render their archived ex-eidolon icons in ${locale}`, async ({ page }) => {
+    for (const [characterId, rankId] of [
+      ['1204', '120401'],
+      ['1213', '121301'],
+      ['1308', '130801']
+    ]) {
+      await page.goto(`${localePrefix}/characters/${characterId}/`);
+      const card = page.locator(`[data-eidolon-kind="ex-rank"][data-eidolon-id="${rankId}"]`);
+      const image = card.locator('img.rank-icon');
+      await image.scrollIntoViewIfNeeded();
+      await expect(image).toBeVisible();
+      await expect(image).toHaveAttribute(
+        'src',
+        `/generated-assets/character-details/icons/ex-rank--${rankId}.png`
+      );
+      await expect
+        .poll(() =>
+          image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])
+        )
+        .toEqual([64, 64]);
+      await expect(card.locator('[data-image-fallback]')).toHaveCount(0);
+    }
+  });
+}
+
 const detailSlots = [
   { route: '/characters/1304/', selector: '.detail-artwork-stage' },
   { route: '/light-cones/23023/', selector: '.detail-artwork-stage' },
@@ -22,7 +53,7 @@ for (const { route, selector } of detailSlots) {
     const before = await stage.boundingBox();
     await image.evaluate((node) => node.dispatchEvent(new Event('error')));
     const fallback = stage.locator('[data-image-fallback]');
-    await expect(fallback).toHaveText('?');
+    await expect(fallback).toHaveCSS('background-image', missingImage);
     await expect(fallback).toBeVisible();
     await expect(fallback).toHaveCSS('place-items', 'center');
     await expect(fallback).toHaveCSS('transform', 'none');
@@ -36,6 +67,7 @@ test('homepage collages disappear on request failure while content cards retain 
   page
 }, testInfo) => {
   await page.route('**/generated-assets/**', (route) => route.abort());
+  await page.route(missingImage, (route) => route.continue());
   await page.goto('/');
   await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
   await expect(page.locator('.home-hero__collage img')).toHaveCount(0);
@@ -45,7 +77,7 @@ test('homepage collages disappear on request failure while content cards retain 
     .first();
   await artwork.scrollIntoViewIfNeeded();
   const fallback = artwork.locator('[data-image-fallback]');
-  await expect(fallback).toHaveText('?');
+  await expect(fallback).toHaveCSS('background-image', missingImage);
   const frame = await artwork.boundingBox();
   const mark = await fallback.boundingBox();
   expect(Math.abs(mark!.x + mark!.width / 2 - frame!.x - frame!.width / 2)).toBeLessThan(2);
@@ -78,7 +110,7 @@ test('archive preview and reviewed enemy absence use the declared image format a
   await page.goto('/en/enemies/2002020/');
   const art = page.locator('[data-enemy-portrait]').first();
   await expect(art.locator('img')).toHaveCount(0);
-  await expect(art.locator('[data-image-fallback]')).toHaveText('?');
+  await expect(art.locator('[data-image-fallback]')).toHaveCSS('background-image', missingImage);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -117,7 +149,7 @@ test('missing ability icons retain identity while supporting stat icons disappea
   ]) {
     const slot = page.locator(selector).first();
     await slot.scrollIntoViewIfNeeded();
-    await expect(slot.locator('[data-image-fallback]')).toHaveText('?');
+    await expect(slot.locator('[data-image-fallback]')).toHaveCSS('background-image', missingImage);
     await expect(slot.getByRole('heading').first()).not.toBeEmpty();
   }
   await expect(page.locator('#stats .inspection-stat-label img')).toHaveCount(0);
