@@ -52,8 +52,9 @@ Production 信任受保护发布流程已通过完整 correctness，完整语义
 
 [vercel.json](../vercel.json)仅允许 main 的 Git 自动部署；develop push 不自动触发 Vercel Preview。
 需要远端页面/Function 验收时，在 GitHub **Actions → Vercel Preview Deployment → Run workflow** 选择分支。
-[Preview workflow](../.github/workflows/vercel-preview.yml) checkout 所选 commit，使用 Node 24 与固定 Vercel CLI 59.16.0，运行 `vercel deploy --yes --target=preview` 上传源码，由 Vercel 远端构建；它不是本地 prebuilt 上传。
-workflow summary 提供 ref、commit 与 Preview URL。
+[Preview workflow](../.github/workflows/vercel-preview.yml) 按 `github.sha` 检出精确提交，使用 Node 24 和固定的 Vercel CLI 59.16.0 上传源码，由 Vercel 远端构建。
+按 SHA 检出会产生 detached HEAD。部署命令传入 `--meta githubDeployment=1` 和 `--meta "githubCommitRef=$GITHUB_REF_NAME"`，让 Vercel 按手动触发时选择的分支匹配 Preview 环境变量。例如从 `develop` 触发时，Vercel 可应用限定给 `develop` 的 `HSR_ASSETS_TOKEN`。
+workflow summary 提供 ref、commit 与 Preview URL。验收时可用 summary 中的 ref 核对 Vercel 部署元数据中的 `githubCommitRef`。
 
 维护者在 Actions secrets 配置 `VERCEL_TOKEN`、`VERCEL_ORG_ID`、`VERCEL_PROJECT_ID`。
 两个 ID 可从现有项目设置或本地链接后的 `.vercel/project.json` 获取；token 与本机状态不提交。
