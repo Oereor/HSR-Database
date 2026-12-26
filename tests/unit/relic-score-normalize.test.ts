@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildEnkaPlayerProfile, playerRuntimeData } from '../../api/_player/enka/pipeline';
+import { buildEnkaPlayerProfile, playerRuntimeData } from '../fixtures/enka/player-pipeline';
 import { normalizeRatingV2Build } from '../../src/lib/relic-score/v2/normalize';
 import {
   assertPlayerRuntimeData,

@@ -29,7 +29,7 @@ import { syncData } from './sync.js';
 import { PLAYER_PROBABILITY_DIGEST } from './player-reference.js';
 import { withProcessTelemetry } from '../deployment/telemetry.js';
 import { readPreparedSourceMetadata, readTextMapWithDigest } from './source-metadata.js';
-import { readRatingV2PolicyInput, readRatingV2BenchmarkInput } from './relic-rating-v2.js';
+import { readRatingV2PolicyInput } from './relic-rating-v2.js';
 
 export interface DataEnsureSource {
   root: string;
@@ -55,11 +55,6 @@ async function cacheValid(candidate: DataManifest | undefined): Promise<boolean>
   try {
     if (candidate.signatureInput.sha256 !== (await readSignatures()).metadata.sha256) return false;
     if (candidate.ratingV2PolicyInput.sha256 !== (await readRatingV2PolicyInput()).metadata.sha256)
-      return false;
-    if (
-      JSON.stringify(candidate.ratingV2BenchmarkInput) !==
-      JSON.stringify(await readRatingV2BenchmarkInput())
-    )
       return false;
     const labels = occurrenceLabelCheck();
     await validateGeneratedArtifacts(candidate, undefined, labels);

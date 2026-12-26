@@ -47,14 +47,6 @@ export function assertDataManifest(value: unknown): asserts value is DataManifes
     Number(value.ratingV2PolicyInput.bytes) <= 0 ||
     typeof value.ratingV2PolicyInput.sha256 !== 'string' ||
     !/^[a-f0-9]{64}$/.test(value.ratingV2PolicyInput.sha256) ||
-    !isRecord(value.ratingV2BenchmarkInput) ||
-    value.ratingV2BenchmarkInput.schemaVersion !== 4 ||
-    !Number.isSafeInteger(value.ratingV2BenchmarkInput.bytes) ||
-    Number(value.ratingV2BenchmarkInput.bytes) <= 0 ||
-    typeof value.ratingV2BenchmarkInput.sha256 !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(value.ratingV2BenchmarkInput.sha256) ||
-    typeof value.ratingV2BenchmarkInput.auditSha256 !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(value.ratingV2BenchmarkInput.auditSha256) ||
     typeof value.playerProbabilityDigest !== 'string' ||
     !/^[a-f0-9]{64}$/.test(value.playerProbabilityDigest) ||
     value.publicLocale !== 'zh-CN' ||

@@ -23,8 +23,7 @@ import {
   buildRatingV2Profiles,
   loadRatingV2Tables,
   ratingV2SourceDigests,
-  readRatingV2PolicyInput,
-  readRatingV2BenchmarkInput
+  readRatingV2PolicyInput
 } from '../../scripts/data/relic-rating-v2';
 import { STAT_CATEGORY, WEIGHT_CATEGORIES } from '../../src/lib/relic-score/v2/profile';
 import { relicStatSemantics, type RelicStatKey } from '../../src/lib/relic-score/stat-registry';
@@ -562,7 +561,6 @@ async function createFixture(): Promise<Fixture> {
     schemaVersion: DATA_MANIFEST_SCHEMA_VERSION,
     signatureInput: (await readSignatures(signatureFile)).metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput(ratingV2PolicyFile)).metadata,
-    ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
     playerProbabilityDigest: PLAYER_PROBABILITY_DIGEST,
     sourceCommit: commit,
     sourceVersion,

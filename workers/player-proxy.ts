@@ -3,7 +3,7 @@ import {
   parseRetryAfter,
   PlayerApiError,
   playerErrorResponse
-} from '../api/_player/errors.js';
+} from '../src/lib/player/enka/errors.js';
 import {
   PLAYER_BODY_LIMIT,
   PLAYER_FORMAT_HEADER,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playerRuntimeData } from '../../api/_player/enka/pipeline';
+import { playerRuntimeData } from '../fixtures/enka/player-pipeline';
 import { buildRelicScoreReferenceData } from '../../src/lib/relic-score/reference';
 import type { PlayerRuntimeData } from '../../src/lib/player/runtime-data';
 

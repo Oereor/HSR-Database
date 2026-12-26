@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
-import { adaptEnkaProfile } from '../../api/_player/enka/adapter.js';
-import { decodeEnkaResponse } from '../../api/_player/enka/decode.js';
+import { adaptEnkaProfile } from '../../src/lib/player/enka/adapter.js';
+import { decodeEnkaResponse } from '../../src/lib/player/enka/decode.js';
 import type { CanonicalPlayerCharacterBuild } from '../../src/lib/player/canonical.js';
 import { resolvePlayerRelics } from '../../src/lib/player/relic-affixes.js';
 import { createRelicProbabilityEngine } from '../../src/lib/relic-score/farming/distribution.js';

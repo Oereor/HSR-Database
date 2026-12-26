@@ -1,4 +1,4 @@
-import type { CanonicalPlayerProfile } from '../../../src/lib/player/canonical.js';
+import type { CanonicalPlayerProfile } from '../canonical.js';
 import type { EnkaRawResponse } from './decode.js';
 
 export function adaptEnkaProfile(raw: EnkaRawResponse): CanonicalPlayerProfile {

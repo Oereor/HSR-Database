@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { playerRuntimeData } from '../../api/_player/enka/pipeline';
+import { playerRuntimeData } from '../fixtures/enka/player-pipeline';
 import type { PlayerRuntimeData } from '../../src/lib/player/runtime-data';
 import {
   farmingBudget,

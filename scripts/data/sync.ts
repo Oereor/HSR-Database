@@ -60,11 +60,7 @@ import {
 } from './avatar-special-skills.js';
 import { characterLdSourceNames, characterLdSourceSpecs } from './character-sources.js';
 import { DATA_GENERATION_TABLE_NAMES } from './source-requirements.js';
-import {
-  buildRatingV2Profiles,
-  readRatingV2PolicyInput,
-  readRatingV2BenchmarkInput
-} from './relic-rating-v2.js';
+import { buildRatingV2Profiles, readRatingV2PolicyInput } from './relic-rating-v2.js';
 import { gameTextToPlain, normalizeGameText } from '../../src/lib/domain/game-text.js';
 import { buildPlayerEquipmentCatalog } from '../../src/lib/player/equipment.js';
 import { collectEndgameSearchTargets } from '../../src/lib/domain/search-index.js';
@@ -1313,7 +1309,6 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
     schemaVersion: DATA_MANIFEST_SCHEMA_VERSION,
     signatureInput: signatures.metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput()).metadata,
-    ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
     playerProbabilityDigest: PLAYER_PROBABILITY_DIGEST,
     sourceCommit: commit,
     sourceVersion,

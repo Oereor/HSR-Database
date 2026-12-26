@@ -1,4 +1,4 @@
-import type { PlayerDisplayArea, PlayerProfile, PlayerStat } from './contract.js';
+import type { PlayerDisplayArea, PlayerStat } from './contract.js';
 
 export interface CanonicalPlayerTrace {
   pointId: string;
@@ -85,25 +85,4 @@ export interface SynthesizedPlayerCharacterBuild {
 export interface ResolvedCanonicalPlayerProfile {
   profile: CanonicalPlayerProfile;
   characters: SynthesizedPlayerCharacterBuild[];
-}
-
-export interface PlayerFetchMetadata {
-  region?: string;
-  ttl?: number;
-  fetchedAt: number;
-  cacheHit: boolean;
-}
-
-export interface PlayerFetchResult<T = CanonicalPlayerProfile> {
-  profile: T;
-  metadata: PlayerFetchMetadata;
-}
-
-/** Internal Enka pipeline result. Only presentation is returned by /api/player. */
-export interface EnkaPlayerPipelineResult {
-  canonical: ResolvedCanonicalPlayerProfile;
-  normalizedBuilds: import('../relic-score/v2/normalize.js').RatingV2Normalization[];
-  presentation: PlayerProfile;
-  scoringFailures: Array<{ buildId: string; diagnostic: string }>;
-  metadata?: PlayerFetchMetadata;
 }

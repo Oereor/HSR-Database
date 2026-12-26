@@ -51,10 +51,10 @@ pnpm dev
 ```powershell
 Remove-Item Env:HSR_DATA_ROOT -ErrorAction SilentlyContinue
 pnpm run prebuild
-pnpm relic-score:v2:benchmarks:validate
+pnpm relic-score:farming:validate
 ```
 
-V2 校验不会自动修复旧 manifest 或 Profile；若开发命令已将产物切回其他提交，重新执行正式 prebuild。来源提交不一致与评分输入内容变化分别诊断，不能通过改写审批 SHA 或重新标记 Benchmark 来放行。
+正式构建校验锁定来源、权重审查状态和自然遗器概率模型。浏览器按实际配装计算副词条分布，更新角色权重只需重新生成站点数据。
 
 联网操作先确认代理端口，再配置进程代理变量；本地通常使用 7890，以 [AGENTS.md](../AGENTS.md#internet-connectivity) 为准。
 不要把代理、私有路径、token 或本地 `.vercel/` 状态提交到仓库。

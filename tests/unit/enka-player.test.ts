@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { adaptEnkaProfile } from '../../api/_player/enka/adapter';
-import { decodeEnkaResponse } from '../../api/_player/enka/decode';
-import { buildEnkaPlayerProfile, playerRuntimeData } from '../../api/_player/enka/pipeline';
+import { adaptEnkaProfile } from '../../src/lib/player/enka/adapter';
+import { decodeEnkaResponse } from '../../src/lib/player/enka/decode';
+import { buildEnkaPlayerProfile, playerRuntimeData } from '../fixtures/enka/player-pipeline';
 import {
   collectPropertyContributions,
   presentCanonicalPlayerProfile
@@ -236,7 +236,6 @@ describe('Enka decoder and canonical adapter', () => {
     ]);
     const result = buildEnkaPlayerProfile(source);
     expect(result.canonical.characters[0].status).toBe('complete');
-    expect(result.scoringFailures).toEqual([]);
     expect(result.presentation.characters[0].relics.slice(4).map((relic) => relic.level)).toEqual([
       0, 0
     ]);

@@ -16,7 +16,7 @@ afterEach(() => overwriteGetLocale(originalGetLocale));
 const hits = { status: 'exact' as const, known: 2, total: 2, unknownRecommendedSubstats: 0 };
 const build: PlayerRelicBuildScoreV2 = {
   status: 'available',
-  algorithmVersion: 2,
+  algorithmVersion: 3,
   score: 84,
   statCompletion: 0.82,
   mainContribution: 0.28,
@@ -35,14 +35,14 @@ const view: PlayerRelicSlotView = {
 };
 const piece: Extract<PlayerRelicPieceScoreV2, { status: 'available' }> = {
   status: 'available',
-  algorithmVersion: 2,
+  algorithmVersion: 3,
   score: 80,
   mainMode: 'fixed',
   mainCompletion: null,
   mainSuitability: null,
   mainContribution: 0,
   subContribution: 0.8,
-  benchmarkPercentile: 0.8,
+  substatPercentile: 0.8,
   rawSubUtility: 2,
   effectiveHits: hits,
   substats: [{ key: 'AttackDelta', weight: 4 / 9, rollEq: 1, utility: 4 / 9, effectiveHit: 0 }]

@@ -5,8 +5,7 @@ import type { scoreRatingV2Build } from './score.js';
 
 export function presentRatingV2(
   normalized: RatingV2Normalization,
-  result: ReturnType<typeof scoreRatingV2Build>,
-  algorithmVersion: 2 | 3 = 2
+  result: ReturnType<typeof scoreRatingV2Build>
 ): PlayerRelicScorePresentationV2 {
   const input = normalized.status === 'valid' ? normalized.input : normalized.partialInput;
   const pieces: PlayerRelicScorePresentationV2['pieces'] = {};
@@ -14,7 +13,7 @@ export function presentRatingV2(
     const scored = result.pieces[index];
     if (scored?.status === 'available') {
       const { slot, ...value } = scored.value;
-      pieces[slot] = { status: 'available', algorithmVersion, ...value };
+      pieces[slot] = { status: 'available', algorithmVersion: 3, ...value };
     } else
       pieces[piece.slot] = { status: 'unavailable', reason: scored?.reason ?? 'piece-unavailable' };
   }
@@ -30,10 +29,10 @@ export function presentRatingV2(
       : result.build.status === 'available'
         ? {
             status: 'available',
-            algorithmVersion,
+            algorithmVersion: 3,
             ...result.build.value,
             setIntegrity: result.build.value.setIntegrity.total
           }
         : result.build;
-  return { version: 3, algorithmVersion, build, pieces };
+  return { version: 3, algorithmVersion: 3, build, pieces };
 }

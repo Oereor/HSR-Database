@@ -20,8 +20,10 @@ function namedArtifact(name: string, value: unknown) {
   return { file: `player/${name}-${digest}.json`, value };
 }
 
-export function buildPlayerReferences(runtime: PlayerRuntimeData, ratings: RatingV2Profiles) {
-  const model = compileProbabilityModel(probability, runtime).config;
+export function buildPlayerRatingData(
+  model: PlayerRatingsData['model'],
+  ratings: RatingV2Profiles
+): PlayerRatingsData {
   const profiles = Object.fromEntries(
     ratings.profiles.map((profile) => [
       profile.characterId,
@@ -41,7 +43,12 @@ export function buildPlayerReferences(runtime: PlayerRuntimeData, ratings: Ratin
       }
     ])
   );
-  const data: PlayerRatingsData = { schemaVersion: 1, model, profiles };
+  return { schemaVersion: 1, model, profiles };
+}
+
+export function buildPlayerReferences(runtime: PlayerRuntimeData, ratings: RatingV2Profiles) {
+  const model = compileProbabilityModel(probability, runtime).config;
+  const data = buildPlayerRatingData(model, ratings);
   const runtimeAsset = namedArtifact('runtime', runtime);
   const ratingsAsset = namedArtifact('ratings', data);
   const urls: PlayerReferenceUrls = {

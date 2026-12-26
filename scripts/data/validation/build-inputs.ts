@@ -59,11 +59,10 @@ import { assertRelicScoreRecommendations } from '../../../src/lib/relic-score/re
 import {
   assertRatingV2Profiles,
   ratingV2SourceDigests,
-  readRatingV2PolicyInput,
-  readRatingV2BenchmarkInput
+  readRatingV2PolicyInput
 } from '../relic-rating-v2.js';
 import { assertRatingV2Overrides } from '../../../src/lib/relic-score/v2/overrides.js';
-import { stableBenchmarkSerialize } from '../../../src/lib/relic-score/benchmark/identity.js';
+import { stableJson } from '../stable-json.js';
 import {
   getGeneratedLocales,
   getPublicLocale,
@@ -294,10 +293,7 @@ export async function validateBuildInputs(
     throw new Error('Generated data revision is stale');
 
   const signatures = await readSignatures(options.signatureFile);
-  if (
-    stableBenchmarkSerialize(signatures.metadata) !==
-    stableBenchmarkSerialize(manifest.signatureInput)
-  )
+  if (stableJson(signatures.metadata) !== stableJson(manifest.signatureInput))
     throw new Error('Stale signature profile');
   const signatureEntity = ({ id, rarity, path, name }: Character | LightCone) => ({
     id,
@@ -453,21 +449,10 @@ export async function validateBuildInputs(
           const policy = policyInput.value;
           const sourceDigests = await ratingV2SourceDigests(rawRoot);
           assertRatingV2Overrides(policy, manifest.routes.characters, sourceDigests);
-          if (
-            stableBenchmarkSerialize(policyInput.metadata) !==
-            stableBenchmarkSerialize(manifest.ratingV2PolicyInput)
-          )
+          if (stableJson(policyInput.metadata) !== stableJson(manifest.ratingV2PolicyInput))
             throw new Error('Rating V2 policy input mismatch');
-          if (
-            stableBenchmarkSerialize(await readRatingV2BenchmarkInput()) !==
-            stableBenchmarkSerialize(manifest.ratingV2BenchmarkInput)
-          )
-            throw new Error('Rating V2 benchmark input mismatch');
           assertRatingV2Profiles(value, manifest.routes.characters, manifest.sourceCommit, policy);
-          if (
-            stableBenchmarkSerialize(value.sourceDigests) !==
-            stableBenchmarkSerialize(sourceDigests)
-          )
+          if (stableJson(value.sourceDigests) !== stableJson(sourceDigests))
             throw new Error('Rating V2 source digest mismatch');
           return;
         }

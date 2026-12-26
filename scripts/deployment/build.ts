@@ -28,7 +28,7 @@ const TIMING_ORDER = [
   'prepare-turnbased',
   'prepare-hsr-assets',
   'data-ensure',
-  'relic-score-benchmarks-validate',
+  'relic-score-model-validate',
   'data-validate-full',
   'data-validate-build-inputs',
   'assets-ensure',

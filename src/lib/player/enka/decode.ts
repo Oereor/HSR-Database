@@ -1,4 +1,4 @@
-import { PlayerApiError } from '../errors.js';
+import { PlayerApiError } from './errors.js';
 
 type UnknownRecord = Record<string, unknown>;
 

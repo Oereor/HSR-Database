@@ -10,7 +10,7 @@ import {
   presentCanonicalPlayerProfile,
   synthesizePlayerCharacter
 } from '../../src/lib/player/stat-synthesis';
-import { playerRuntimeData } from '../../api/_player/enka/pipeline';
+import { playerRuntimeData } from '../fixtures/enka/player-pipeline';
 import type { PlayerRuntimeData } from '../../src/lib/player/runtime-data';
 
 describe('Player property semantics and stat finalization', () => {

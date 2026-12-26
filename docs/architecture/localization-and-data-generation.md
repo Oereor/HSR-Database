@@ -14,15 +14,9 @@ Deployment preparation derives its TurnBased sparse checkout from the same sourc
 
 ## Artifact contract
 
-Manifest schema 56 invalidates caches for static phase HP (Endgame schema 26 and occurrence shard schema 4). Schema 55 introduced optional Pure Fiction cacophony BuffSimpleDesc projection. The manifest binds the locale-neutral schema 6 runtime/relic-rating-v2.json Profile, schema 2 local override policy bytes/hash, and formal V2 Benchmark bytes/hash/audit hash. Policy approval binds all eight losslessly parsed, stably serialized source tables independently before regular/LD merging; its sourceCommit retains approval history. Profile sourceCommit still records the actual prepared pin and must match the manifest. Identical reviewed content can cross commits and checkout line endings without renewed approval; changed content fails closed for manual review. Production consumes V2 exclusively; build-input checks reject stale bindings and prebuild independently validates all formal distributions. Schema 51 introduced localized material detail artifacts.
+The generated manifest binds the locale-neutral Rating V2 Profile and reviewed override input. Policy approval binds the eight losslessly parsed source tables before regular/LD merging. A matching reviewed input can cross commits and checkout line endings. Changed scoring inputs require review.
 
-Benchmark compatibility uses sampling, sub-profile and condition identities plus exact coverage, representation audit and byte bindings. Its generation commit must match its own audit, not the current Profile commit. Historical full Profile/policy digests in the audit remain generation provenance. Unrelated upstream changes do not require regenerating or relabeling the Benchmark.
-
-The active V2 benchmark uses N=1: each experiment generates one natural five-star +15 relic conditioned on character, slot and actual main stat. K=65,536, seed=123456789, 257 quantile points and the 0.005 representation gate remain fixed. The sampling digest distinguishes the historical N=3 selection policy; runtime validation rejects that artifact without remapping or fallback. Regeneration must complete and pass its gates before publication, followed by `data:ensure` to refresh the manifest binding.
-
-Validation has two explicit layers. `data:validate:build-inputs` reopens the manifest, prepared pinned source, TextMaps and every generated artifact from disk to validate identity, bytes, digests, schemas, inventories and route/search consumer closure. `data:validate:full` composes that gate with the complete raw-to-generated semantic audits, cross-locale structural parity and English CJK audit.
-
-The protected `Correctness` check owns full semantic validation. Production runs the build-input validator before Vite, while Preview and Development retain the lighter Phase 0 path. Producer-side prepublication checks remain in generation, and validators remain separate child processes so they independently reopen published bytes.
+Data generation validates the natural relic probability model against the five-star affixes and publishes content-addressed Player runtime and rating resources. It emits no role-specific probability distributions. The browser Worker queries the right-continuous CDF against actual relic main-stat conditions. The static and proxy Workers deploy separately.
 
 ## Signature Light Cones
 

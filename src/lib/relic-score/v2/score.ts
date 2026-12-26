@@ -17,7 +17,6 @@ export type RatingV2Reason =
   | 'profile-unavailable'
   | 'profile-review-required'
   | 'main-weight-unavailable'
-  | 'benchmark-unavailable'
   | 'distribution-unavailable'
   | 'piece-unavailable'
   | 'incomplete-build';
@@ -31,7 +30,7 @@ export interface RatingV2Piece {
   mainCompletion: number | null;
   mainContribution: number;
   subContribution: number;
-  benchmarkPercentile: number;
+  substatPercentile: number;
   rawSubUtility: number;
   effectiveHits: EffectiveHits;
   substats: Array<{
@@ -67,9 +66,8 @@ interface RatingV2SourceProfile {
   reference: RelicScoreReferenceData;
 }
 
-export interface ProbabilityRatingV2Sources extends RatingV2SourceProfile {
-  percentile(piece: NormalizedRelicPiece, utility: number): number | undefined;
-  unavailableDistributionReason?: 'benchmark-unavailable';
+export interface RatingV2Sources extends RatingV2SourceProfile {
+  percentile(piece: NormalizedRelicPiece): number;
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -131,7 +129,7 @@ function validPieceShape(piece: NormalizedRelicPiece): boolean {
 function scorePiece(
   piece: NormalizedRelicPiece,
   characterId: string,
-  sources: ProbabilityRatingV2Sources,
+  sources: RatingV2Sources,
   alpha: number,
   normalizedByPlayer: boolean
 ): RatingV2Result<RatingV2Piece> {
@@ -188,12 +186,10 @@ function scorePiece(
     }
     let percentile;
     try {
-      percentile = sources.percentile(piece, rawSubUtility);
+      percentile = sources.percentile(piece);
     } catch {
-      return unavailable(sources.unavailableDistributionReason ?? 'distribution-unavailable');
+      return unavailable('distribution-unavailable');
     }
-    if (percentile === undefined)
-      return unavailable(sources.unavailableDistributionReason ?? 'distribution-unavailable');
     const mainSuitability =
       slot.mode === 'continuous' ? clamp(state!.weight / slot.maximum!) : null;
     const mainCompletion =
@@ -206,7 +202,7 @@ function scorePiece(
         mainSuitability,
         mainCompletion,
         ...ratingV2Contributions(slot.mode, mainSuitability, mainCompletion, percentile, alpha),
-        benchmarkPercentile: percentile,
+        substatPercentile: percentile,
         rawSubUtility,
         effectiveHits: summarizeEffectiveHits(known, unknown),
         substats
@@ -219,7 +215,7 @@ function scorePiece(
 export function scoreRatingV2Piece(
   piece: NormalizedRelicPiece,
   characterId: string,
-  sources: ProbabilityRatingV2Sources,
+  sources: RatingV2Sources,
   alpha = RATING_V2_ALPHA
 ): RatingV2Result<RatingV2Piece> {
   return scorePiece(piece, characterId, sources, alpha, false);
@@ -227,7 +223,7 @@ export function scoreRatingV2Piece(
 
 function scoreBuild(
   input: RatingV2BuildInput,
-  sources: ProbabilityRatingV2Sources,
+  sources: RatingV2Sources,
   alpha: number,
   normalizedByPlayer: boolean
 ) {
@@ -278,7 +274,7 @@ function scoreBuild(
 
 export function scoreRatingV2Build(
   input: RatingV2BuildInput,
-  sources: ProbabilityRatingV2Sources,
+  sources: RatingV2Sources,
   alpha = RATING_V2_ALPHA
 ) {
   return scoreBuild(input, sources, alpha, false);
@@ -287,7 +283,7 @@ export function scoreRatingV2Build(
 /** Fresh pieces from the Player normalizer already satisfy the per-affix shape checks. */
 export function scoreNormalizedPlayerBuild(
   input: NormalizedPlayerBuildInput,
-  sources: ProbabilityRatingV2Sources
+  sources: RatingV2Sources
 ) {
   return scoreBuild(input, sources, RATING_V2_ALPHA, true);
 }

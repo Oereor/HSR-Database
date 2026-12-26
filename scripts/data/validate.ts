@@ -117,7 +117,7 @@ import {
 import { validateBuildInputs } from './validation/build-inputs.js';
 import { buildPlayerRuntimeData, PLAYER_RUNTIME_TABLE_NAMES } from './player-runtime.js';
 import { buildRatingV2Profiles, loadRatingV2Tables } from './relic-rating-v2.js';
-import { stableBenchmarkSerialize } from '../../src/lib/relic-score/benchmark/identity.js';
+import { stableJson } from './stable-json.js';
 
 const { manifest, rawRoot, textMaps: currentTextMaps } = await validateBuildInputs();
 const publishedTeams = JSON.parse(
@@ -137,9 +137,7 @@ const expectedRatingV2Profiles = await buildRatingV2Profiles(
   await loadRatingV2Tables(rawRoot),
   manifest.sourceCommit
 );
-if (
-  stableBenchmarkSerialize(ratingV2Profiles) !== stableBenchmarkSerialize(expectedRatingV2Profiles)
-)
+if (stableJson(ratingV2Profiles) !== stableJson(expectedRatingV2Profiles))
   throw new Error('Rating V2 profiles differ from pinned raw semantics');
 await validateTrainingSemantics(rawRoot, staticGeneratedRoot, currentTextMaps);
 await validateCharacterExtensionSemantics(rawRoot, generatedRoot, currentTextMaps);
