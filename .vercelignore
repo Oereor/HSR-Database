@@ -1,6 +1,7 @@
 .git/
 .upstream/
 .vercel/
+.pnpm-store/
 .vite/
 .svelte-kit/
 build/
@@ -10,9 +11,9 @@ data/private-player-acceptance/
 src/lib/generated/
 src/lib/generated-assets/
 src/lib/paraglide/
+project.inlang/cache/
 static/generated/
 static/generated-assets/
-static/generated-enemy-assets/
 playwright-report/
 test-results/
 coverage/

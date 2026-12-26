@@ -79,13 +79,11 @@ describe('重构 invariants', () => {
     );
   });
 
-  it('视觉资源只按 ID 解析且浏览器不读取 sibling 仓库', async () => {
+  it('浏览器源码不读取视觉资产上游仓库', async () => {
     const files = await sourceFiles(path.join(root, 'src'));
     const sources = await Promise.all(files.map((file) => readFile(file, 'utf8')));
     const combined = sources.join('\n');
-    expect(combined).not.toMatch(/\.\.\/StarRailRes|icon\/avatar/);
-    expect(combined).toContain("'characters/preview'");
-    expect(combined).toContain("'characters/portrait'");
+    expect(combined).not.toMatch(/\.\.\/HSR-Assets|\.upstream[\\/]HSR-Assets/);
   });
 
   it('游戏文本始终通过安全 token 渲染而不使用 raw HTML', async () => {

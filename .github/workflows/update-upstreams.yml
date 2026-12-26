@@ -61,21 +61,13 @@ jobs:
       - name: Compile site messages
         run: pnpm messages:compile
 
-      - name: Update upstream locks
+      - name: Validate candidates and select compatible upstream locks
         env:
           HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
         run: pnpm upstreams:update
 
-      - name: Prepare locked HSR-Assets
-        env:
-          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
-        run: pnpm upstreams:prepare-assets
-
       - name: Append new signature light cones
         run: pnpm data:signature-light-cones:update --prepare
-
-      - name: Validate pinned inputs, asset coverage and Rating V2 artifacts
-        run: pnpm run prebuild
 
       - name: Refresh official character names
         run: pnpm data:search-names:update
@@ -85,6 +77,19 @@ jobs:
 
       - name: Validate refreshed metadata
         run: pnpm data:search-names:check
+
+      - name: Validate pinned inputs, asset coverage and Rating V2 artifacts
+        run: pnpm run prebuild
+        env:
+          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
+
+      - name: Save asset compatibility reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asset-compatibility
+          path: data/audit/asset-coverage*.json
+          if-no-files-found: ignore
 
       - name: Check maintained outputs
         id: changes
@@ -130,7 +135,7 @@ jobs:
             echo 'Automated upstream lock update from the latest `develop`.'
             echo 'Official character names were refreshed; new searchable IDs receive empty player alias entries. Existing player aliases are preserved.'
             echo
-            echo '| Upstream | Previous | Latest | Status |'
+            echo '| Upstream | Previous pin | Selected pin | Status |'
             echo '| --- | --- | --- | --- |'
             for key in turnBasedGameData hsrAssets; do
               if [[ "$key" == 'turnBasedGameData' ]]; then label='TurnBasedGameData'; else label='HSR-Assets'; fi
@@ -140,6 +145,11 @@ jobs:
               printf '| %s | `%s` | `%s` | %s |\n' "$label" "${old_sha:0:7}" "${new_sha:0:7}" "$status"
             done
             echo
+            if [[ -f data/audit/asset-coverage-candidate.json ]]; then
+              jq -r '"### Asset candidate", "", "- Evaluated: `" + .sourceCommit + "`", "- Resolved: " + (.covered | length | tostring), "- Reviewed absences: " + (.excluded | length | tostring), "- Missing required uses: " + (.missing | length | tostring), (.missing[:25][] | "- `" + .demand.type + ":" + .demand.id + "` (" + .demand.use + "): " + .reason)' data/audit/asset-coverage-candidate.json
+              echo 'Full coverage and any pinned fallback results are in the workflow artifact.'
+              echo
+            fi
             echo '### Signature light cones'
             jq -r '"- Added AvatarID/EquipmentID: " + (if .added == [] then "none" else (.added | join(", ")) end), (.warnings[] | "- Review: " + (. | @json))' data/audit/signature-update.json
             echo

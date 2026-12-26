@@ -1,17 +1,17 @@
-import { refreshHomepageBaseline } from './data/homepage-history.js';
+import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   LOCK_FILE,
   parseUpstreamLock,
   readUpstreamLock,
-  type UpstreamLock,
-  type UpstreamPin
+  type UpstreamLock
 } from './deployment/lock.js';
 import { runGit, type GitCommandRunner } from './deployment/git.js';
 import { withAssetGit } from './deployment/asset-auth.js';
 import { resolveUpstreamRoot } from './deployment/prepare.js';
 import { writeFileAtomically } from './deployment/write-file.js';
+import { evaluateUpstreamCandidate } from './upstream-candidate.js';
 
 export type UpstreamName = 'turnBasedGameData' | 'hsrAssets';
 
@@ -20,6 +20,7 @@ export interface UpstreamUpdate {
   repository: string;
   pinnedSha: string;
   latestSha: string;
+  selectedSha: string;
   changed: boolean;
 }
 
@@ -59,6 +60,7 @@ export function compareAndUpdateLock(
       repository: lock[name].repository,
       pinnedSha: lock[name].commit,
       latestSha: normalizedLatest,
+      selectedSha: normalizedLatest,
       changed: lock[name].commit !== normalizedLatest
     };
   });
@@ -78,9 +80,15 @@ export function compareAndUpdateLock(
 
 export async function updateUpstreamLockFile(
   siteRoot: string,
-  runner: GitCommandRunner = runGit,
-  writer: LockWriter = writeFileAtomically,
-  refreshHomepage: (root: string, pin: UpstreamPin) => Promise<unknown> = refreshHomepageBaseline
+  {
+    runner = runGit,
+    writer = writeFileAtomically,
+    evaluate = evaluateUpstreamCandidate
+  }: {
+    runner?: GitCommandRunner;
+    writer?: LockWriter;
+    evaluate?: typeof evaluateUpstreamCandidate;
+  } = {}
 ): Promise<UpstreamUpdateResult> {
   const lock = await readUpstreamLock(siteRoot);
   const latestEntries = await Promise.all(
@@ -100,16 +108,26 @@ export async function updateUpstreamLockFile(
   );
   const latest = Object.fromEntries(latestEntries) as Record<UpstreamName, string>;
   const result = compareAndUpdateLock(lock, latest);
+  if (result.changed) {
+    const validated = await evaluate(siteRoot, lock, result.lock);
+    result.lock.hsrAssets = validated.hsrAssets;
+    for (const entry of result.updates) {
+      entry.selectedSha = result.lock[entry.name].commit;
+      entry.changed = entry.pinnedSha !== entry.selectedSha;
+    }
+    result.changed = result.updates.some(({ changed }) => changed);
+    if (result.changed) {
+      await mkdir(path.join(siteRoot, 'data/homepage'), { recursive: true });
+      await writer(path.join(siteRoot, validated.homepage), validated.baselineContents);
+      const file = path.join(siteRoot, LOCK_FILE);
+      await writer(file, `${JSON.stringify(result.lock, null, 2)}\n`);
+    }
+  }
   for (const entry of result.updates) {
     console.log(`[upstream] ${entry.name}`);
     console.log(`  pinned: ${entry.pinnedSha}`);
     console.log(`  latest: ${entry.latestSha}`);
-    console.log(`  update: ${entry.changed ? 'yes' : 'no'}`);
-  }
-  await refreshHomepage(siteRoot, result.lock.turnBasedGameData);
-  if (result.changed) {
-    const file = path.join(siteRoot, LOCK_FILE);
-    await writer(file, `${JSON.stringify(result.lock, null, 2)}\n`);
+    console.log(`  selected: ${entry.selectedSha}`);
   }
   return result;
 }

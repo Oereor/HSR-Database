@@ -1,18 +1,18 @@
 # 部署与 CI 维护
 
 本指南描述仓库当前构建与发布流程。架构契约见[权威架构](architecture/localization-and-data-generation.md)，环境与普通本地开发见[开发指南](development.md)。
-以下远端设置是维护者需要核对的条件；本轮文档整理没有重新查询云端项目、运行 workflow 或部署。
+远端项目与分支设置由维护者配置。
 早期测量与 Maintenance-06 记录保留在[部署基础历史](investigations/vercel-deployment-foundation-history.md)。
 
 ## 构建输入与运行边界
 
-[upstream.lock.json](../upstream.lock.json)记录两个公开上游的完整 commit SHA。
+[upstream.lock.json](../upstream.lock.json)记录 TurnBasedGameData 和私有 HSR-Assets 的仓库地址与完整 commit SHA。
 [scripts/deployment/build.ts](../scripts/deployment/build.ts)在网站内部 `.upstream/` 准备 shallow pinned sparse checkout，不切换或写入相邻仓库。
-TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表、CHS/EN TextMap 及动态 Config 目录；StarRailRes 的 index 与资源目录一次准备。
+TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表、CHS/EN TextMap 及动态 Config 目录；HSR-Assets 只检出 `manifest.json` 和 `assets/`。正式构建可用 `HSR_DATA_ROOT` 和 `HSR_ASSET_ROOT` 指定匹配 pin 的本地 checkout。
 具体表和文件数量随源码/pin 变化，不采用旧测量中的固定数量。
 
-所有 profile 准备消息、游戏数据、正式 V2 Benchmark 校验、普通资源与离线 enemy snapshot，随后调用 Vite 构建并检查基础输出。
-普通资源经过 staging 验证和原子发布；完整 profile 额外独立验证资源、引用与路由闭包。
+所有 profile 准备消息、游戏数据、正式 V2 Benchmark 校验、普通与敌方视觉资产，随后调用 Vite 构建并检查基础输出。
+统一资产管线验证源文件的哈希、格式、尺寸与需求覆盖，使用 staging 发布图像和 URL manifest。所有部署 profile 检查最终资源引用，完整 profile 还验证路由闭包。
 
 资料站由 adapter-static 输出到 `build/`，运行时不需要 sibling checkout、Git 或完整 TextMap。
 玩家信息另外使用 [api/player.ts](../api/player.ts)提供 Vercel 原生 `/api/player/` Function，运行时请求 Enka.Network，并使用服务端 runtime 数据与评分分布。
@@ -26,8 +26,8 @@ TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表�
 
 | 命令                           | 额外验证职责                                                                        |
 | ------------------------------ | ----------------------------------------------------------------------------------- |
-| `pnpm deploy:build:preview`    | 轻量 Preview：准备输入、producer 检查、评分分布与离线 enemy 校验、Vite 和输出 smoke |
-| `pnpm deploy:build:production` | Preview 基础加 build-input integrity、普通资源 integrity、最终引用与 route closure  |
+| `pnpm deploy:build:preview`    | 轻量 Preview：准备输入、producer 检查、评分分布、资产覆盖与完整性、Vite 和输出检查 |
+| `pnpm deploy:build:production` | Preview 基础加 build-input integrity、数据完整性和双语路由闭包  |
 | `pnpm ci:develop`              | Preview 基础加官方名称、type、lint 与 unit checks，提供轻量开发反馈                 |
 | `pnpm ci:validate`             | 完整输入与业务语义审计、repository checks、Production 等价资源与输出验证            |
 
@@ -36,7 +36,7 @@ TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表�
 
 `data:validate:build-inputs` 独立重读落盘来源、TextMaps、manifest 与产物，检查身份、bytes/hash、schema、inventory 和消费者闭包。
 `data:validate:full` 在此基础上验证业务语义、跨语言结构与英文 CJK；`data:validate` 是完整 validator 的 alias。
-Production 信任受保护发布流程已通过完整 correctness，完整语义验证由 main PR 的 CI 承担；Preview/Development 不运行这两层数据 validator，保留 producer 检查。
+Production 信任受保护发布流程已通过完整 correctness，完整语义验证由 main PR 的 CI 承担；Preview/Development 保留生产者检查与严格资产门禁。
 
 ## 分支与 GitHub CI
 
@@ -46,7 +46,7 @@ Production 信任受保护发布流程已通过完整 correctness，完整语义
 - 目标为 main 的 PR：运行 `pnpm ci:validate`，check 名为 `Correctness`；安装 Chromium 后复用 build 运行 `test:e2e:smoke`。
 
 项目策略允许 develop 直接 push；Development 是非 required 反馈，`develop → main` 应以 Correctness 验证新 merge candidate 后由人工审核。
-分支保护的 required-check 设置属于 GitHub 远端状态，workflow 只能证明 check 名称与运行条件，维护者应在仓库设置核对。
+在 GitHub 分支保护中核对 `Correctness` 必须通过。Fork PR 的完整门禁报错并说明需维护者审核。审核后由维护者把候选放到受信任的同仓库分支，凭该分支的完整检查进入合并审批。
 
 ## 手动 Preview 与 Production
 
@@ -57,7 +57,7 @@ workflow summary 提供 ref、commit 与 Preview URL。
 
 维护者在 Actions secrets 配置 `VERCEL_TOKEN`、`VERCEL_ORG_ID`、`VERCEL_PROJECT_ID`。
 两个 ID 可从现有项目设置或本地链接后的 `.vercel/project.json` 获取；token 与本机状态不提交。
-手动 workflow 需要存在于默认分支，Actions 才提供入口。
+手动 workflow 需要存在于默认分支，Actions 才提供入口。`.vercelignore` 排除本地上游、生成产物与临时认证文件。
 
 Vercel 项目应设置 Node 24.x、冻结锁文件安装、build command `pnpm deploy:build`、output `build`，并为 Production / Preview 配置匹配的 `PUBLIC_SITE_URL`。
 同时核对 Git Integration 的 Production branch 为 main、Player Function 产物和所需运行设置；仓库文件不证明这些远端配置当前已生效。
@@ -65,33 +65,23 @@ Vercel 项目应设置 Node 24.x、冻结锁文件安装、build command `pnpm d
 合并或 push 到 main 按项目发布流程触发 Git Integration Production；Production 操作需要明确批准。
 不要为自动验收修改 Deployment Protection；环境或认证阻断时记录未验证项，交由维护者完成受阻检查。
 
-## 上游与 enemy snapshot 维护
+## 私有资产认证
 
-维护产物包括 lock、首页版本快照、tracked enemy snapshot、官方名称快照及人工 alias skeleton。更新操作遵守[代理约束](../AGENTS.md#internet-connectivity)。
-手工流程只修改网站仓库：
+- 在 GitHub Actions 的 HSR-Database 仓库 Secrets 和 Vercel 项目的 Preview / Production 环境变量中配置 `HSR_ASSETS_TOKEN`。使用仅对 HSR-Assets 开放 Contents 读取权限的 fine-grained PAT。设置过期时间，轮换时更新两边配置，验证 Preview 后撤销旧令牌。
+- CI 的私有检出步骤、自动维护的资产检查及 Vercel 远端构建使用各自的环境。Preview 上传命令只使用 Vercel 的部署凭据，资产令牌由 Vercel 项目单独提供。资产令牌不进入客户端、静态文件或 Function 打包内容。
+- 本地匹配 pin 的 checkout 无需令牌。需要联网准备时设置 `HTTPS_PROXY` 等进程代理变量。Git 凭据只交给校验过的 HSR-Assets HTTPS 请求，临时 helper 用完清理。认证失败时核对仓库地址、PAT 有效期、仓库访问权限、对应环境配置和代理。请勿粘贴令牌或把令牌写入 `.env.example`。
 
-```bash
-pnpm upstreams:update
-pnpm update:enemy-assets
-pnpm relic-score:v2:benchmarks:validate
-pnpm data:search-names:update
-pnpm data:player-aliases:sync
-pnpm data:search-names:check
-```
+## 上游候选兼容性维护
 
-`upstreams:update` 查询远端 HEAD，以实际 SHA 写入 lock。版本和首页基线通过连续的第一父链确定，仓库元信息提交须通过完整根树对比才可继承生产版本。验证成功后先写 `data/homepage/<pin SHA>.json`，再原子替换 lock。证据缺失、数据变更无法识别或历史校验失败时保留原 lock。CI 和 Vercel 使用已提交的快照离线验证，数据 checkout 继续使用原有浅克隆和缓存流程。手工指定 pin 时填写经过核对的完整 SHA，并运行 `pnpm homepage:refresh` 准备该 SHA 的快照。参见[首页版本快照](development.md#首页版本快照)。
-enemy 与名称更新使用该 pin；alias sync 只为新合法 ID 补空数组，保留已有人工内容，不替维护者填写别名。
-审阅实际 diff 后运行完整 correctness；评分政策或来源变动还需遵守[Profile 维护](relic-score-feature/profile-maintenance.md)，不能自动审批覆盖。
+`pnpm upstreams:update` 查询两库 HEAD，使用隔离的候选目录准备首页基线和真实数据投影。优先用最新资产候选校验新数据。若有意外必需缺图，再检查当前资产 pin。回退组合通过时推进游戏数据 pin，并保留最新候选的缺图报告。两个组合均失败时保留原锁。认证、下载或文件完整性错误会直接失败。
 
-[update-upstreams.yml](../.github/workflows/update-upstreams.yml)每天及手动从 develop 准备维护更新：消息编译 → lock → enemy（包含完整 data:ensure）→ V2 正式 Benchmark/audit 验证 → 官方名称 → alias skeleton → 名称 check。
-V2 审批按经过审核的八份来源内容校验，无关 commit 变化不会要求再次审批；内容变化时明确失败，不更新审批 digest。Benchmark 的副权重、概率/reference、采样或覆盖身份变化也会阻断自动提交；必须按现行维护规则完成复核及必要生成。保留完整数据准备，使敌方目录与目标 pin 一致，不通过绕开评分门禁解除跨子系统依赖。
-只有维护产物出现实际 diff 时提交到 `automation/update-upstreams`，并创建/更新目标为 develop 的 PR；不自动审核、合并或部署。
-权限为 `contents: write`、`pull-requests: write`。其 PR 获得 Development 检查，完整 correctness 在后续 main PR 承担。
+覆盖报告位于 `data/audit/asset-coverage-candidate.json` 和需要回退时的 `data/audit/asset-coverage-locked.json`。核对类别、ID、用途、所属实体及原因，在 HSR-Assets 补件后重跑。日常构建按锁准备上游，更新 pin 由显式维护入口完成。
 
-Enemy 图片目录 [static/generated-enemy-assets/](../static/generated-enemy-assets/README.md)在维护时更新并提交，Production、Preview、CI 只离线验证与消费，不请求 Nanoka。
-使用 `pnpm update:enemy-assets` 更新快照，使用 `pnpm validate:enemy-assets` 离线校验。
-更新阶段按资源类型记录图片 404，另一类图片仍可使用。网络、解析、内容类型或图片校验失败会中止更新。无效或过期快照会阻断构建，须显式更新并审阅。
-不手改 manifest 或图片，不因为仓库 MIT License 就宣称 Nanoka 再分发许可已确认。
+通过兼容性门禁后，维护 workflow 刷新专属光锥、官方名称与 alias skeleton，保留评分 Benchmark 和正式 prebuild 门禁。工作流将覆盖报告附在运行记录中。只有维护产物实际变化且门禁通过，才提交到 `automation/update-upstreams` 并创建或更新指向 `develop` 的 PR。保留人工审核与既有发布流程。
+
+V2 审批按审核过的来源内容校验。评分或来源变化触发的失败按现行规则复核，不自动生成审批。参见 [Profile 维护](relic-score-feature/profile-maintenance.md) 和[首页版本快照](development.md#首页版本快照)。
+
+定时任务使用默认分支上的 workflow。从迁移版 `develop` 推送到正常合并前，默认分支的旧任务可能调用已删除的旧入口。正常发布后核对首次定时运行及产物报告。
 
 ## 本地验证与清理
 
@@ -108,7 +98,7 @@ Remove-Item Env:PLAYWRIGHT_REUSE_BUILD
 
 `pnpm deploy:build:clean` 清理固定白名单后执行 deployment build，会重新准备上游与生成产物，不是日常检查。
 执行前停止同仓库 dev/preview，确认代理与所选 profile；它使用与 `deploy:build` 相同的环境选择。
-清理脚本保护 tracked 文件和 `.gitkeep`、拒绝 symlink/junction，不接受自定义删除路径，不清理依赖或相邻仓库；tracked enemy snapshot 和维护 metadata 保留。
+清理脚本保护 tracked 文件和 `.gitkeep`、拒绝 symlink/junction，不接受自定义删除路径，不清理依赖或相邻仓库；维护 metadata 保留。
 
 旧冷暖耗时、资源体积、联网复现及初次待办见[部署基础历史](investigations/vercel-deployment-foundation-history.md)与[构建管线阶段记录](investigations/)。
 这些报告提供当时证据，不能替代当前 pin 的验证结果。

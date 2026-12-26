@@ -6,11 +6,8 @@
   "scripts": {
     "ci:develop": "tsx scripts/deployment/build.ts --profile=development",
     "ci:validate": "tsx scripts/deployment/build.ts --profile=ci",
-    "update:enemy-assets": "tsx scripts/assets/enemies/sync.ts",
-    "validate:enemy-assets": "tsx scripts/assets/enemies/validate.ts",
     "assets:sync": "tsx scripts/assets/sync.ts",
     "assets:ensure": "tsx scripts/assets/ensure.ts",
-    "assets:validate": "tsx scripts/assets/validate.ts",
     "assets:verify": "tsx scripts/assets/verify.ts",
     "assets:clean": "tsx scripts/assets/clean.ts",
     "deploy:verify": "tsx scripts/deployment/verify-build.ts",

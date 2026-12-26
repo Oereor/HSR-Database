@@ -46,17 +46,20 @@ export const demandFingerprint = (demands: readonly AssetDemand[]) =>
   digest(JSON.stringify(demands));
 const readJson = async <T>(file: string): Promise<T> =>
   JSON.parse(await readFile(file, 'utf8')) as T;
-const localizedRoot = (locale: string) => path.join(generatedRoot, 'views', locale);
-const catalog = <T>(locale: string, name: string) =>
-  readJson<T[]>(path.join(localizedRoot(locale), 'catalogs', `${name}.json`));
-const details = <T>(locale: string, name: string, rows: { id: string }[]) =>
-  Promise.all(
-    rows.map(({ id }) =>
-      readJson<T>(path.join(localizedRoot(locale), 'details', name, `${id}.json`))
-    )
-  );
-
-export async function readAssetRequirements(dataRoot = assertDataRoot()): Promise<AssetDemand[]> {
+export async function readAssetRequirements(
+  dataRoot = assertDataRoot(),
+  views = generatedRoot,
+  staticData = staticGeneratedRoot
+): Promise<AssetDemand[]> {
+  const localizedRoot = (locale: string) => path.join(views, 'views', locale);
+  const catalog = <T>(locale: string, name: string) =>
+    readJson<T[]>(path.join(localizedRoot(locale), 'catalogs', `${name}.json`));
+  const details = <T>(locale: string, name: string, rows: { id: string }[]) =>
+    Promise.all(
+      rows.map(({ id }) =>
+        readJson<T>(path.join(localizedRoot(locale), 'details', name, `${id}.json`))
+      )
+    );
   const demands = new Map<string, AssetDemand>();
   function add(
     use: VisualAssetUse,
@@ -90,7 +93,7 @@ export async function readAssetRequirements(dataRoot = assertDataRoot()): Promis
     readTable<{ AvatarID: number; AvatarSideIconPath?: string }>(dataRoot, 'AvatarConfig'),
     readTable<{ AvatarID: number; AvatarSideIconPath?: string }>(dataRoot, 'AvatarConfigLD'),
     readTable<{ ID: number }>(dataRoot, 'AvatarPlayerIcon'),
-    readJson<unknown>(path.join(staticGeneratedRoot, 'training', 'shared.json'))
+    readJson<unknown>(path.join(staticData, 'training', 'shared.json'))
   ]);
   const sideIcons = new Map(
     [...regular, ...extra].map((row) => [String(row.AvatarID), row.AvatarSideIconPath])
@@ -131,7 +134,7 @@ export async function readAssetRequirements(dataRoot = assertDataRoot()): Promis
       if (entry.element) add('element', entry.element, owner);
       if (trained.has(entry.id)) continue;
       const shard = await readJson<unknown>(
-        path.join(staticGeneratedRoot, 'training', 'characters', `${trainingId(entry.id)}.json`)
+        path.join(staticData, 'training', 'characters', `${trainingId(entry.id)}.json`)
       );
       assertCharacterTrainingData(shard);
       for (const profile of shard.profiles)

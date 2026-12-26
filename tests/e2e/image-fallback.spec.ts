@@ -74,6 +74,7 @@ test('archive preview and reviewed enemy absence use the declared image format a
     .poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth))
     .toBeGreaterThan(0);
 
+  await page.route('**/generated-assets/enemies/figures/**', (route) => route.abort());
   await page.goto('/en/enemies/2002020/');
   const art = page.locator('[data-enemy-portrait]').first();
   await expect(art.locator('img')).toHaveCount(0);

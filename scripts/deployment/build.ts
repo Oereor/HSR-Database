@@ -92,7 +92,7 @@ function deploymentBuildVersion(env: NodeJS.ProcessEnv): string {
   return execFileSync(
     'git',
     ['-c', `safe.directory=${siteRoot.replaceAll('\\', '/')}`, 'rev-parse', 'HEAD'],
-    { cwd: siteRoot, encoding: 'utf8', windowsHide: true }
+    { cwd: siteRoot, encoding: 'utf8', windowsHide: true, env: buildEnvironment(env) }
   ).trim();
 }
 

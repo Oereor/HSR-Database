@@ -40,6 +40,7 @@ import {
   assertInsideSite,
   auditRoot,
   generatedRoot,
+  siteRoot,
   staticGeneratedRoot
 } from './paths.js';
 import { mergeConfigSources, readTable } from './raw.js';
@@ -234,12 +235,12 @@ function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
 
-export async function syncData(): Promise<DataManifest> {
+export async function syncData(candidate?: string): Promise<DataManifest> {
   const root = assertDataRoot();
   const locale = getPublicLocale();
   const generatedLocales = getGeneratedLocales();
-  const sourceMetadata = await readPreparedSourceMetadata(root);
-  const homepageBaseline = await loadHomepageBaseline(sourceMetadata.sourceCommit);
+  const sourceMetadata = await readPreparedSourceMetadata(root, candidate);
+  const homepageBaseline = await loadHomepageBaseline(sourceMetadata.sourceCommit, candidate);
   const commit = sourceMetadata.sourceCommit;
   const sourceVersion = sourceMetadata.sourceVersion;
   const gameVersion = {
@@ -747,7 +748,9 @@ export async function syncData(): Promise<DataManifest> {
   console.log('构建 Endgame 敌方实例与精确 HP…');
   // Normalize and validate every required relation before replacing the last known-good output.
   const endgameDomain = await buildEndgameDomain(root);
-  const maintainedPlayerAliases = await loadPlayerAliases();
+  const maintainedPlayerAliases = await loadPlayerAliases(
+    candidate ? path.join(candidate, 'player-aliases.json') : undefined
+  );
 
   const projectLocale = async (runtime: (typeof localeRuntimes)[number]) => {
     const skillTagDiagnostics = new Map<string, CharacterSkillTagDiagnostic>();
@@ -1023,8 +1026,10 @@ export async function syncData(): Promise<DataManifest> {
       ])
   );
   assertEnemyOccurrenceParity(projections[0].enemyOccurrences, projections[1].enemyOccurrences);
-  const nextGeneratedRoot = `${generatedRoot}.next`;
-  const nextStaticGeneratedRoot = `${staticGeneratedRoot}.next`;
+  const nextGeneratedRoot = candidate ? path.join(candidate, 'generated') : `${generatedRoot}.next`;
+  const nextStaticGeneratedRoot = candidate
+    ? path.join(candidate, 'static-generated')
+    : `${staticGeneratedRoot}.next`;
   await resetDirectory(nextGeneratedRoot);
   await resetDirectory(nextStaticGeneratedRoot);
   await mkdir(auditRoot, { recursive: true });
@@ -1333,6 +1338,7 @@ export async function syncData(): Promise<DataManifest> {
   });
   assertEnglishCjkReport(englishCjk);
   await writeJson(path.join(nextGeneratedRoot, 'manifest.json'), manifest);
+  if (candidate) return manifest;
   await publishGeneratedTrees(nextGeneratedRoot, nextStaticGeneratedRoot);
   await writeJson(path.join(auditRoot, 'latest.json'), {
     ...manifest,
@@ -1402,5 +1408,16 @@ export async function syncData(): Promise<DataManifest> {
 }
 
 if (path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1])) {
-  await syncData();
+  const [mode, directory, extra] = process.argv.slice(2);
+  const candidate = directory && path.resolve(directory);
+  if (
+    mode &&
+    (mode !== '--candidate' ||
+      !candidate ||
+      extra ||
+      path.dirname(candidate) !== path.join(siteRoot, '.upstream') ||
+      !path.basename(candidate).startsWith('.upstream-candidate-'))
+  )
+    throw new Error('Invalid data sync candidate workspace');
+  await syncData(candidate || undefined);
 }

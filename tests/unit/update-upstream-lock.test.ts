@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { refreshHomepageBaseline } from '../../scripts/data/homepage-history';
+import { selectAssetPin } from '../../scripts/upstream-candidate';
+import type { UpstreamLock } from '../../scripts/deployment/lock';
 import type { GitCommandRunner } from '../../scripts/deployment/git';
 import {
   compareAndUpdateLock,
@@ -10,8 +12,17 @@ import {
   updateUpstreamLockFile as realUpdate
 } from '../../scripts/update-upstream-lock';
 
-const updateUpstreamLockFile: typeof realUpdate = (root, runner, writer) =>
-  realUpdate(root, runner, writer, async () => undefined);
+type Options = NonNullable<Parameters<typeof realUpdate>[1]>;
+const passing = async (_root: string, _current: UpstreamLock, candidate: UpstreamLock) => ({
+  hsrAssets: candidate.hsrAssets,
+  homepage: 'data/homepage/fixture.json',
+  baselineContents: '{}'
+});
+const updateUpstreamLockFile = (
+  root: string,
+  runner?: GitCommandRunner,
+  writer?: Options['writer']
+) => realUpdate(root, { runner, writer, evaluate: passing });
 
 const turnOld = '1'.repeat(40);
 const turnNew = '2'.repeat(40);
@@ -53,20 +64,81 @@ afterEach(async () => {
 });
 
 describe('upstream lock updater', () => {
+  it.each([
+    { latestPasses: true, pinnedPasses: false, selected: assetsNew, expectedCalls: [assetsNew] },
+    {
+      latestPasses: false,
+      pinnedPasses: true,
+      selected: assetsOld,
+      expectedCalls: [assetsNew, assetsOld]
+    },
+    {
+      latestPasses: false,
+      pinnedPasses: false,
+      selected: undefined,
+      expectedCalls: [assetsNew, assetsOld]
+    }
+  ])(
+    'publishes only a covered pair ($latestPasses, $pinnedPasses)',
+    async ({ latestPasses, pinnedPasses, selected, expectedCalls }) => {
+      const root = await fixture();
+      const file = path.join(root, 'upstream.lock.json');
+      const calls: string[] = [];
+      const update = realUpdate(root, {
+        runner: runner(turnNew, assetsNew),
+        evaluate: async (directory, current, candidate) => ({
+          ...(await passing(directory, current, candidate)),
+          hsrAssets: await selectAssetPin(
+            current.hsrAssets,
+            candidate.hsrAssets,
+            async (pin, kind) => {
+              calls.push(pin.commit);
+              return kind === 'candidate' ? latestPasses : pinnedPasses;
+            }
+          )
+        })
+      });
+      if (selected) {
+        const result = await update;
+        expect(result.lock.hsrAssets.commit).toBe(selected);
+        expect(result.updates[1]).toMatchObject({ latestSha: assetsNew, selectedSha: selected });
+        expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(result.lock);
+      } else {
+        await expect(update).rejects.toThrow(/No compatible asset snapshot/);
+        expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(valid);
+        await expect(stat(path.join(root, 'data/homepage'))).rejects.toMatchObject({
+          code: 'ENOENT'
+        });
+      }
+      expect(calls).toEqual(expectedCalls);
+    }
+  );
+
+  it('propagates an archive integrity error without reopening the older snapshot', async () => {
+    const current = valid.hsrAssets;
+    const attempted: string[] = [];
+    await expect(
+      selectAssetPin(current, { ...current, commit: assetsNew }, async (pin) => {
+        attempted.push(pin.commit);
+        throw new Error('archive hash mismatch');
+      })
+    ).rejects.toThrow('archive hash mismatch');
+    expect(attempted).toEqual([assetsNew]);
+  });
+
   it('keeps the lock unchanged if homepage history cannot be established', async () => {
     const root = await fixture();
     const writes: string[] = [];
     await expect(
-      realUpdate(
-        root,
-        runner(turnNew),
-        async (file) => {
+      realUpdate(root, {
+        runner: runner(turnNew),
+        writer: async (file) => {
           writes.push(file);
         },
-        async () => {
+        evaluate: async () => {
           throw new Error('baseline unavailable');
         }
-      )
+      })
     ).rejects.toThrow(/baseline unavailable/);
     expect(writes).toEqual([]);
     expect(JSON.parse(await readFile(path.join(root, 'upstream.lock.json'), 'utf8'))).toEqual(
@@ -78,18 +150,27 @@ describe('upstream lock updater', () => {
     const lockPath = path.join(root, 'upstream.lock.json');
     const before = await readFile(lockPath, 'utf8');
     await expect(
-      realUpdate(root, runner(turnNew), undefined, (directory, pin) =>
-        refreshHomepageBaseline(directory, pin, {
-          commit: async (sha) => ({
-            sha,
-            subject: sha === turnNew ? 'Update README' : 'OSPRODWin4.7.0',
-            parent: sha === turnNew ? turnOld : null
-          }),
-          table: async () => {
-            throw new Error('Must verify history before reading baseline tables');
-          }
-        })
-      )
+      realUpdate(root, {
+        runner: runner(turnNew),
+        evaluate: async (directory, current, candidate) => {
+          await refreshHomepageBaseline(
+            directory,
+            candidate.turnBasedGameData,
+            {
+              commit: async (sha) => ({
+                sha,
+                subject: sha === turnNew ? 'Update README' : 'OSPRODWin4.7.0',
+                parent: sha === turnNew ? turnOld : null
+              }),
+              table: async () => {
+                throw new Error('Must verify history before reading baseline tables');
+              }
+            },
+            false
+          );
+          return passing(directory, current, candidate);
+        }
+      })
     ).rejects.toThrow(/missing metadata-only version evidence/);
     expect(await readFile(lockPath, 'utf8')).toBe(before);
     await expect(stat(path.join(root, 'data/homepage'))).rejects.toMatchObject({ code: 'ENOENT' });

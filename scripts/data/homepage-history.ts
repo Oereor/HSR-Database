@@ -137,7 +137,8 @@ async function readHistoryCommit(
 export async function refreshHomepageBaseline(
   root: string,
   pin: UpstreamPin,
-  reader = githubHistoryReader(pin)
+  reader = githubHistoryReader(pin),
+  publish = true
 ): Promise<HomepageBaseline> {
   const directory = path.join(root, 'data/homepage');
   const cached: HomepageBaseline[] = [];
@@ -206,11 +207,13 @@ export async function refreshHomepageBaseline(
   };
   const result = { ...contents, digest: canonicalJsonDigest(contents) };
   assertBaseline(result);
-  await mkdir(directory, { recursive: true });
-  await writeFileAtomically(
-    path.join(directory, `${pin.commit}.json`),
-    `${JSON.stringify(result, null, 2)}\n`
-  );
+  if (publish) {
+    await mkdir(directory, { recursive: true });
+    await writeFileAtomically(
+      path.join(directory, `${pin.commit}.json`),
+      `${JSON.stringify(result, null, 2)}\n`
+    );
+  }
   return result;
 }
 

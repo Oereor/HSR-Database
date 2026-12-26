@@ -167,12 +167,18 @@ test('Enemy Overview includes faction in URL filters and the shared reset', asyn
 
 test('敌人缺图 Template 使用共享 fallback 且不发起远程请求', async ({ page }) => {
   const requestedUrls: string[] = [];
-  page.on('request', (request) => requestedUrls.push(request.url()));
+  page.on('request', (request) => {
+    if (request.resourceType() === 'image' && /^https?:/.test(request.url()))
+      requestedUrls.push(request.url());
+  });
+  await page.route('**/generated-assets/enemies/icons/**', (route) => route.abort());
   await page.goto('/enemies/?sort=id&page=2');
   const card = page.locator('a[href="/enemies/2002020/"]');
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-image-missing', 'true');
   await expect(card.locator('.entity-overview-card__artwork img')).toHaveCount(0);
   await expect(card.locator('[data-image-fallback]')).toBeVisible();
-  expect(requestedUrls.some((url) => url.includes('nanoka'))).toBe(false);
+  expect(requestedUrls.filter((url) => new URL(url).origin !== new URL(page.url()).origin)).toEqual(
+    []
+  );
 });

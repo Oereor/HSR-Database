@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { calculatePhaseHp, parseEnemyPhaseRatios } from '../../scripts/data/enemy-phase-hp';
 import { effectiveSkillParams, normalizedActionShift } from '../../scripts/data/enemy-skill-params';
 import { parseDecimal } from '../../scripts/data/decimal';
-import { buildEndgameDomain } from '../../scripts/data/endgame';
 import { readTable } from '../../scripts/data/raw';
 import { buildOccurrenceView } from '../../src/lib/domain/endgame-view';
+import { getEndgameDataset } from '../../src/lib/server/endgame';
 
 const dynamic = (op = 'AQAR') => ({
   IsDynamic: true,
@@ -138,22 +138,18 @@ describe('static phase HP', () => {
   });
   it('resolves both Iron Tomb encounters and preserves shared action shifts', async () => {
     const root = process.env.HSR_DATA_ROOT ?? '../TurnBasedGameData';
-    const { datasets } = await buildEndgameDomain(root);
+    const { groups } = await getEndgameDataset('aa', 'zh-CN');
     const all: import('../../src/lib/domain/endgame').EnemyOccurrence[] = [];
-    for (const dataset of Object.values(datasets))
-      for (const group of dataset.groups)
-        for (const encounter of group.encounters)
-          for (const battle of encounter.battles)
-            for (const stage of battle.stages)
-              for (const wave of stage.waveModel.waves)
-                all.push(
-                  ...('enemies' in wave
-                    ? wave.enemies
-                    : wave.monsterGroups.flatMap(
-                        (g: import('../../src/lib/domain/endgame').SpawnMonsterGroup) =>
-                          g.orderedEnemies
-                      ))
-                );
+    for (const group of groups)
+      for (const encounter of group.encounters)
+        for (const battle of encounter.battles)
+          for (const stage of battle.stages)
+            for (const wave of stage.waveModel.waves)
+              all.push(
+                ...('enemies' in wave
+                  ? wave.enemies
+                  : wave.monsterGroups.flatMap(({ orderedEnemies }) => orderedEnemies))
+              );
     const iron = all.filter((o) => o.monsterId === 403501001);
     expect(iron).toHaveLength(2);
     expect(
@@ -176,5 +172,5 @@ describe('static phase HP', () => {
       kind: 'advance',
       ratio: '1'
     });
-  }, 30000);
+  });
 });

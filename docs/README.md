@@ -22,7 +22,7 @@
 - [搜索维护](search-v2.md)：名称来源、人工别名、稳定目标与分片加载。
 - [遗器评分专题](relic-score-feature/README.md)：Profile、Benchmark 维护及模型演进证据。
 - [敌人技能专题](enemy-skill-details/README.md)：当前设计入口、解析边界与阶段实施记录。
-- [Enemy visual snapshot](../static/generated-enemy-assets/README.md)：受 Git 跟踪的图片快照与离线验证。
+- [视觉资产与缺图报告](architecture/localization-and-data-generation.md#visual-assets)：语义寻址、网站投影和正式构建门禁。
 
 ## 历史资料
 
