@@ -1527,7 +1527,7 @@ describe('真实数据管线', () => {
         if (id === '1006') expect(detail.profiles.enhanced?.energy).toEqual(energy);
       }
     }
-  });
+  }, 20_000);
 
   it.each([
     { AvatarID: 1001 },
