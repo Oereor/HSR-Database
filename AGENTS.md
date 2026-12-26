@@ -6,23 +6,9 @@ Due to special network environment, all Internet-related operations must go thro
 
 ## Repository boundaries
 
-- This repository contains the HSR database website.
-- The shared workspace normally contains three sibling Git repositories:
-
-  - `HSR-Database/`: the website repository and the only repository that may be modified.
-  - `../TurnBasedGameData/`: authoritative structured game data and TextMap source; read-only.
-  - `../HSR-Assets/`: private visual asset archive; read-only.
-
-- Only create or modify files inside `HSR-Database/`.
-- `main` branch of `HSR-Database/` is protected; all edits must be performed on `develop` branch. If the current branch is not `develop`, check out to `develop` before making any changes. Any operation that could change the state of `main` branch must get approved before performed.
-- Never edit, format, move, delete, stage, commit, reset, clean, or switch branches in `../TurnBasedGameData/` or `../HSR-Assets/`.
-- Never initialize a Git repository in the shared parent directory.
-- Do not convert either external repository into a submodule or subtree unless explicitly requested.
-- When commands are executed from the shared parent directory, use explicit repository paths, for example:
-
-  - `git -C HSR-Database ...`
-  - `git -C TurnBasedGameData ...`
-  - `git -C HSR-Assets ...`
+- This repository owns the HSR database website. Run website maintenance in this worktree, on `develop`. Changes to the website's `main` require explicit approval.
+- Website commands consume sibling inputs through the site configuration and must leave their checkouts intact. Maintenance of a separate repository takes place in that repository's own worktree under its own instructions.
+- Keep the game data, asset archive, and website as independent repositories. Use explicit repository paths when issuing Git commands from the shared parent directory.
 
 ## Data rules
 
@@ -99,7 +85,4 @@ Choose checks according to the surface changed; "applicable" does not mean "run 
 - Run the full unit/browser regression suites only at an explicit broad regression boundary or when targeted verification identifies cross-cutting risk.
 - Before finishing, inspect the final diff/status and ensure the checks actually exercised the changed behavior.
 
-Finally verify that the external repositories have the same Git status they had before the task began. If the legacy StarRailRes sibling is present, verify it too.
-
-- `../TurnBasedGameData/`
-- `../HSR-Assets/`
+Finally verify that website commands left the input checkouts intact.

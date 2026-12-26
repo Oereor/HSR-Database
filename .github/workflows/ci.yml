@@ -56,10 +56,14 @@ jobs:
 
       - name: Run Development validation
         if: github.event_name == 'push' || github.base_ref == 'develop'
+        env:
+          HSR_CI_ASSETS_PREPARED: '1'
         run: pnpm ci:develop
 
       - name: Run full correctness validation
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HSR_CI_ASSETS_PREPARED: '1'
         run: pnpm ci:validate
 
       - name: Install Chromium
