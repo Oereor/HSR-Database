@@ -94,6 +94,7 @@
     "typescript-eslint": "latest",
     "vite": "8.3.1",
     "vitest": "latest",
+    "wrangler": "4.177.0",
     "xxhash-wasm": "latest"
   },
   "packageManager": "pnpm@11.9.0",

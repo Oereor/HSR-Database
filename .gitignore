@@ -36,6 +36,7 @@ Desktop.ini
 
 # Local deployment-platform state
 .vercel/
+.wrangler/
 .netlify/
 .upstream/
 data/relic-score/v2/.staging/

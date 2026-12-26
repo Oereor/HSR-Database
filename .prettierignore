@@ -1,5 +1,6 @@
 node_modules
 .svelte-kit
+.wrangler
 build
 src/lib/generated
 data/relic-score/v2/farming-benchmarks.json

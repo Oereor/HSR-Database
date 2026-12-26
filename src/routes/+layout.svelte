@@ -22,7 +22,7 @@
   import { provideTrailblazerPreference } from '$lib/client/trailblazer-preference';
   import { staticTrailblazerText, trailblazerGender } from '$lib/domain/trailblazer';
 
-  if (!dev) injectAnalytics();
+  if (!dev && !import.meta.env.VITE_HSR_CLOUDFLARE) injectAnalytics();
 
   export let data;
   const faviconUrl = getBrandIconUrl('train-party');

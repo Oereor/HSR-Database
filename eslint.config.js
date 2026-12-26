@@ -10,6 +10,7 @@ export default ts.config(
       '.svelte-kit/**',
       '.upstream/**',
       '.vercel/**',
+      '.wrangler/**',
       'build/**',
       'node_modules/**',
       'playwright-report/**',
