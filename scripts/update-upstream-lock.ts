@@ -9,9 +9,11 @@ import {
   type UpstreamPin
 } from './deployment/lock.js';
 import { runGit, type GitCommandRunner } from './deployment/git.js';
+import { withAssetGit } from './deployment/asset-auth.js';
+import { resolveUpstreamRoot } from './deployment/prepare.js';
 import { writeFileAtomically } from './deployment/write-file.js';
 
-export type UpstreamName = 'turnBasedGameData' | 'starRailRes';
+export type UpstreamName = 'turnBasedGameData' | 'hsrAssets';
 
 export interface UpstreamUpdate {
   name: UpstreamName;
@@ -29,7 +31,7 @@ export interface UpstreamUpdateResult {
 
 export type LockWriter = (file: string, contents: string) => Promise<void>;
 
-const upstreamNames: UpstreamName[] = ['turnBasedGameData', 'starRailRes'];
+const upstreamNames: UpstreamName[] = ['turnBasedGameData', 'hsrAssets'];
 
 export function parseLsRemoteHead(output: string): string {
   const lines = output
@@ -66,8 +68,8 @@ export function compareAndUpdateLock(
       repository: lock.turnBasedGameData.repository,
       commit: updates[0].latestSha
     },
-    starRailRes: {
-      repository: lock.starRailRes.repository,
+    hsrAssets: {
+      repository: lock.hsrAssets.repository,
       commit: updates[1].latestSha
     }
   };
@@ -83,7 +85,16 @@ export async function updateUpstreamLockFile(
   const lock = await readUpstreamLock(siteRoot);
   const latestEntries = await Promise.all(
     upstreamNames.map(async (name) => {
-      const output = await runner(['ls-remote', lock[name].repository, 'HEAD']);
+      const query = (git: GitCommandRunner) => git(['ls-remote', lock[name].repository, 'HEAD']);
+      const output =
+        name === 'hsrAssets' && runner === runGit
+          ? await withAssetGit(
+              resolveUpstreamRoot(siteRoot),
+              lock.hsrAssets.repository,
+              process.env,
+              query
+            )
+          : await query(runner);
       return [name, parseLsRemoteHead(output)] as const;
     })
   );

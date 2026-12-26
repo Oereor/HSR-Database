@@ -18,13 +18,13 @@ const turnNew = '2'.repeat(40);
 const assetsOld = 'a'.repeat(40);
 const assetsNew = 'b'.repeat(40);
 const valid = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   turnBasedGameData: {
     repository: 'https://github.com/DimbreathBot/TurnBasedGameData.git',
     commit: turnOld
   },
-  starRailRes: {
-    repository: 'https://github.com/Mar-7th/StarRailRes.git',
+  hsrAssets: {
+    repository: 'https://github.com/Oereor/HSR-Assets.git',
     commit: assetsOld
   }
 };
@@ -41,7 +41,7 @@ function runner(turnSha = turnOld, assetsSha = assetsOld): GitCommandRunner {
   return async (args) => {
     const repository = args[1];
     if (repository === valid.turnBasedGameData.repository) return `${turnSha}\tHEAD`;
-    if (repository === valid.starRailRes.repository) return `${assetsSha}\tHEAD`;
+    if (repository === valid.hsrAssets.repository) return `${assetsSha}\tHEAD`;
     throw new Error(`unexpected repository: ${repository}`);
   };
 }
@@ -107,7 +107,7 @@ describe('upstream lock updater', () => {
 
   it.each([
     ['TurnBasedGameData only', turnNew, assetsOld, [true, false]],
-    ['StarRailRes only', turnOld, assetsNew, [false, true]],
+    ['HSR-Assets only', turnOld, assetsNew, [false, true]],
     ['both upstreams', turnNew, assetsNew, [true, true]]
   ] as const)('updates %s', async (_, turnSha, assetsSha, expectedChanges) => {
     const root = await fixture();
@@ -126,9 +126,9 @@ describe('upstream lock updater', () => {
     expect(text).toBe(
       `${JSON.stringify(
         {
-          schemaVersion: 1,
+          schemaVersion: 2,
           turnBasedGameData: { ...valid.turnBasedGameData, commit: turnNew },
-          starRailRes: valid.starRailRes
+          hsrAssets: valid.hsrAssets
         },
         null,
         2
@@ -137,12 +137,12 @@ describe('upstream lock updater', () => {
   });
 
   it.each([
-    ['malformed lock', { ...valid, schemaVersion: 2 }],
+    ['malformed lock', { ...valid, schemaVersion: 99 }],
     [
       'wrong repository',
       { ...valid, turnBasedGameData: { ...valid.turnBasedGameData, repository: 'wrong' } }
     ],
-    ['incomplete SHA', { ...valid, starRailRes: { ...valid.starRailRes, commit: 'abc' } }]
+    ['incomplete SHA', { ...valid, hsrAssets: { ...valid.hsrAssets, commit: 'abc' } }]
   ])('rejects %s before querying', async (_, lock) => {
     const root = await fixture(lock);
     let queried = false;
@@ -194,7 +194,7 @@ describe('upstream lock updater', () => {
 
   it('rejects invalid injected latest SHAs', () => {
     expect(() =>
-      compareAndUpdateLock(valid, { turnBasedGameData: 'HEAD', starRailRes: assetsOld })
+      compareAndUpdateLock(valid, { turnBasedGameData: 'HEAD', hsrAssets: assetsOld })
     ).toThrow(/最新 SHA 无效/);
   });
 });

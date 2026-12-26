@@ -21,14 +21,18 @@ jobs:
     name: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'Correctness' || 'Development' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      HSR_DATA_ROOT: .upstream/TurnBasedGameData
-      HSR_ASSET_ROOT: .upstream/StarRailRes
     steps:
+      - name: Require maintainer review for fork validation
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: |
+          echo '::error::Full validation requires private assets. A maintainer must review the fork changes and run validation from a trusted branch in this repository.'
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -44,6 +48,11 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Prepare locked HSR-Assets
+        env:
+          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
+        run: pnpm upstreams:prepare-assets
 
       - name: Run Development validation
         if: github.event_name == 'push' || github.base_ref == 'develop'

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { assertInsideSite, auditRoot, siteRoot } from '../data/paths.js';
+import { buildEnvironment } from '../deployment/asset-env.js';
 import { AssetSourceUnavailable } from './source.js';
 
 export const assetManifestRoot = path.join(siteRoot, 'src', 'lib', 'generated-assets');
@@ -34,7 +35,7 @@ export function assetSourceCommit(root: string): string {
       '--verify',
       'HEAD^{commit}'
     ],
-    { encoding: 'utf8', windowsHide: true }
+    { encoding: 'utf8', windowsHide: true, env: buildEnvironment() }
   ).trim();
   if (!/^[a-f\d]{40}$/.test(commit)) throw new Error('HSR-Assets checkout has an invalid HEAD');
   return commit;
@@ -45,7 +46,7 @@ export function assertPinnedAssetManifest(root: string): void {
     execFileSync(
       'git',
       ['-c', `safe.directory=${root.replaceAll('\\', '/')}`, '-C', root, ...args],
-      { encoding: 'utf8', windowsHide: true }
+      { encoding: 'utf8', windowsHide: true, env: buildEnvironment() }
     ).trim();
   if (
     git(['rev-parse', 'HEAD:manifest.json']) !==

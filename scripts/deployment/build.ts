@@ -4,9 +4,10 @@ import path from 'node:path';
 import type { DataManifest } from '../../src/lib/domain/types.js';
 import { loadDeploymentLock, siteRoot } from './prepare.js';
 import { resolveFormalDataSource } from './formal-source.js';
-import { resolveAssetRoot } from '../assets/paths.js';
+import { resolveFormalAssetSource } from './formal-assets.js';
+import { buildEnvironment } from './asset-env.js';
 import { runPnpm } from './run-pnpm.js';
-import { logFileSummary, summarizeDirectory, withProcessTelemetry } from './telemetry.js';
+import { logFileSummary, withProcessTelemetry } from './telemetry.js';
 import {
   verifyBuildAssetClosure,
   verifyBuildSmoke,
@@ -26,6 +27,7 @@ const TIMING_ORDER = [
   'lock',
   'messages-compile',
   'prepare-turnbased',
+  'prepare-hsr-assets',
   'data-ensure',
   'relic-score-benchmarks-validate',
   'data-validate-full',
@@ -124,10 +126,11 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
   try {
     const lock = await timed('lock', loadDeploymentLock);
     const initialEnv = {
-      ...process.env,
+      ...buildEnvironment(),
       HSR_DEPLOYMENT_BUILD: '1',
       HSR_BUILD_VERSION: deploymentBuildVersion(process.env),
-      HSR_EXPECTED_DATA_COMMIT: lock.turnBasedGameData.commit
+      HSR_EXPECTED_DATA_COMMIT: lock.turnBasedGameData.commit,
+      HSR_EXPECTED_ASSET_COMMIT: lock.hsrAssets.commit
     };
     const settle = <T>(label: string, promise: Promise<T>) =>
       promise.then(
@@ -142,19 +145,26 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
       'prepare-turnbased',
       timed('prepare-turnbased', () => resolveFormalDataSource(lock, initialEnv))
     );
+    const assetPreparation = settle(
+      'prepare-hsr-assets',
+      timed('prepare-hsr-assets', () => resolveFormalAssetSource(lock))
+    );
 
     const earlyErrors: Error[] = [];
     const messagesResult = await messages;
     if ('error' in messagesResult) earlyErrors.push(messagesResult.error);
     const turnBasedResult = await turnBasedPreparation;
     if ('error' in turnBasedResult) earlyErrors.push(turnBasedResult.error);
+    const assetResult = await assetPreparation;
+    if ('error' in assetResult) earlyErrors.push(assetResult.error);
     throwCollected(earlyErrors, 'Deployment prerequisites failed');
     if (!('value' in turnBasedResult)) throw turnBasedResult.error;
+    if (!('value' in assetResult)) throw assetResult.error;
 
     const env = {
       ...initialEnv,
       HSR_DATA_ROOT: turnBasedResult.value.root,
-      HSR_ASSET_ROOT: resolveAssetRoot()
+      HSR_ASSET_ROOT: assetResult.value.root
     };
     console.log(`[data] HSR_DATA_ROOT=${env.HSR_DATA_ROOT}`);
     await timed('data-ensure', () => runPnpm(['data:ensure'], env));
@@ -170,6 +180,9 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
       await timed('data-validate-build-inputs', () => runPnpm(['data:validate:build-inputs'], env));
 
     console.log(`[assets] HSR_ASSET_ROOT=${env.HSR_ASSET_ROOT}`);
+    console.log(
+      `[deploy:cache] hsr-assets-checkout result=${assetResult.value.result} reason=pinned-source`
+    );
     const { ensureAssets } = await import('../assets/ensure.js');
     const assets = await timed('assets-ensure', () =>
       withProcessTelemetry('assets', () => ensureAssets({ env }))
@@ -190,9 +203,9 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
       await verifyBuildSmoke(rootPagePaths);
       await verifyEnemyOccurrenceOutputs(manifest);
     });
+    const summary = await timed('deploy-verify', () => verifyBuildAssetClosure());
+    logFileSummary('build-output', summary);
     if (fullIntegrity) {
-      const summary = await timed('deploy-verify', () => verifyBuildAssetClosure());
-      logFileSummary('build-output', summary);
       await timed('route-verify', () =>
         verifyBuildPageRoutes(
           manifest.publicLocales.flatMap((locale) =>
@@ -200,8 +213,6 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
           )
         )
       );
-    } else {
-      logFileSummary('build-output', await summarizeDirectory(path.join(siteRoot, 'build')));
     }
   } finally {
     const byLabel = new Map(timings.map((timing) => [timing.label, timing]));

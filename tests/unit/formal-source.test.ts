@@ -20,11 +20,17 @@ vi.mock('../../scripts/data/paths', async (original) => ({
 
 const commit = 'a'.repeat(40);
 const lock: UpstreamLock = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   turnBasedGameData: { repository: 'https://example.test/data.git', commit },
-  starRailRes: { repository: 'https://example.test/assets.git', commit: 'c'.repeat(40) }
+  hsrAssets: { repository: 'https://example.test/assets.git', commit: 'c'.repeat(40) }
 };
 const preparedRoot = path.join(siteRoot, '.upstream/TurnBasedGameData');
+const assetRoot = path.join(siteRoot, '.upstream/HSR-Assets');
+const prepareAssets = async () => ({
+  root: assetRoot,
+  commit: lock.hsrAssets.commit,
+  result: 'reused' as const
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -96,10 +102,10 @@ describe('formal data source', () => {
 });
 
 describe('formal prebuild', () => {
-  it('uses the same verified data source for all steps and preserves the asset environment', async () => {
-    const env = { HSR_ASSET_ROOT: '../explicit-assets', TEST_VALUE: 'preserved' };
+  it('shares both verified roots and removes the private token from child environments', async () => {
+    const env = { HSR_ASSETS_TOKEN: 'test-token', TEST_VALUE: 'preserved' };
     const run = vi.fn<(args: string[], env: NodeJS.ProcessEnv) => Promise<void>>(async () => {});
-    await runPrebuild({ env, readLock: async () => lock, run });
+    await runPrebuild({ env, readLock: async () => lock, run, prepareAssets });
     expect(run.mock.calls.map(([args]) => args)).toEqual([
       ['messages:compile'],
       ['data:ensure'],
@@ -108,9 +114,12 @@ describe('formal prebuild', () => {
     ]);
     for (const [, childEnv] of run.mock.calls)
       expect(childEnv).toEqual({
-        ...env,
+        TEST_VALUE: 'preserved',
+        HSR_DEPLOYMENT_BUILD: '1',
         HSR_DATA_ROOT: preparedRoot,
-        HSR_EXPECTED_DATA_COMMIT: commit
+        HSR_EXPECTED_DATA_COMMIT: commit,
+        HSR_ASSET_ROOT: assetRoot,
+        HSR_EXPECTED_ASSET_COMMIT: lock.hsrAssets.commit
       });
     expect(env).not.toHaveProperty('HSR_DATA_ROOT');
   });
@@ -118,7 +127,9 @@ describe('formal prebuild', () => {
   it('does not continue after data preparation fails', async () => {
     const error = new Error('synthetic generation failure');
     const run = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(error);
-    await expect(runPrebuild({ env: {}, readLock: async () => lock, run })).rejects.toBe(error);
+    await expect(
+      runPrebuild({ env: {}, readLock: async () => lock, run, prepareAssets })
+    ).rejects.toBe(error);
     expect(run).toHaveBeenCalledTimes(2);
   });
 });

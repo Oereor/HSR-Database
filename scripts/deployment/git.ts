@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { buildEnvironment } from './asset-env.js';
 import type { UpstreamPin } from './lock.js';
 
 export type GitCommandRunner = (args: string[], cwd?: string) => Promise<string>;
@@ -20,7 +21,7 @@ function gitFailureReason(stderr: string): string {
   if (/failed to connect|could not connect|reset by peer/i.test(stderr))
     return 'connection to remote or proxy failed';
   if (
-    /authentication failed|terminal prompts disabled|could not read (username|password)|\b407\b/i.test(
+    /authentication failed|repository not found|terminal prompts disabled|could not read (username|password)|\b(?:401|403|407)\b/i.test(
       stderr
     )
   )
@@ -53,7 +54,13 @@ function operationName(args: string[]): string {
   }
 }
 
-export const runGit: GitCommandRunner = (args, cwd) =>
+export const runGit: GitCommandRunner = (args, cwd) => runGitCommand(args, cwd, buildEnvironment());
+
+export const runGitCommand = (
+  args: string[],
+  cwd: string | undefined,
+  environment: NodeJS.ProcessEnv
+): Promise<string> =>
   new Promise((resolve, reject) => {
     const operation = operationName(args);
     const needsProgress = ['checkout', 'fetch', 'ls-remote', 'sparse-checkout set'].includes(
@@ -63,13 +70,13 @@ export const runGit: GitCommandRunner = (args, cwd) =>
     const label = `[upstream:git] ${cwd ? `${path.basename(cwd)} ` : ''}${operation}`;
     const env = needsProgress
       ? {
-          ...process.env,
+          ...environment,
           GIT_TERMINAL_PROMPT: '0',
           GCM_INTERACTIVE: 'never',
-          GIT_HTTP_LOW_SPEED_LIMIT: process.env.GIT_HTTP_LOW_SPEED_LIMIT ?? '1',
-          GIT_HTTP_LOW_SPEED_TIME: process.env.GIT_HTTP_LOW_SPEED_TIME ?? '120'
+          GIT_HTTP_LOW_SPEED_LIMIT: environment.GIT_HTTP_LOW_SPEED_LIMIT ?? '1',
+          GIT_HTTP_LOW_SPEED_TIME: environment.GIT_HTTP_LOW_SPEED_TIME ?? '120'
         }
-      : process.env;
+      : environment;
     const child = spawn(gitExecutable, args, {
       cwd,
       env,
@@ -319,7 +326,13 @@ async function runWithRetry(operation: () => Promise<string>, label: string): Pr
     try {
       return await operation();
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (
+        attempt === 3 ||
+        /authentication|access denied|pinned ref|HSR_ASSETS_TOKEN|unexpected HSR-Assets/i.test(
+          errorMessage(error)
+        )
+      )
+        throw error;
       console.warn(`[upstream] ${label} failed (attempt ${attempt}/3): ${errorMessage(error)}`);
       await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
     }
