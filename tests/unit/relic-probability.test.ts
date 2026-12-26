@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import config from '../../data/relic-score/probability-model.json';
 import runtime from '../../src/lib/generated/runtime/player.json';
+import { createRelicProbabilityEngine } from '../../src/lib/relic-score/farming/distribution.js';
+import { generateNaturalRelic } from '../../src/lib/relic-score/farming/generate-natural-relic.js';
+import { createSeededRng } from '../../src/lib/relic-score/farming/prng.js';
 import {
   mainExclusion,
   substatCombinations
@@ -19,6 +22,37 @@ import type { RelicStatKey } from '../../src/lib/relic-score/stat-registry.js';
 const model = compileProbabilityModel(config, runtime as PlayerRuntimeData);
 
 describe('natural relic probability', () => {
+  it('matches the materialized CDF at exact observed atoms for several exclusions', () => {
+    const engine = createRelicProbabilityEngine(model);
+    const rng = createSeededRng(91);
+    const weights = { CriticalChanceBase: 0.7, SpeedDelta: 0.7, HPDelta: 1 };
+    const actual = engine.forWeights(weights);
+    const utility = compileUtility(model, weights);
+    let largestError = 0;
+    for (const main of ['HealRatioBase', 'CriticalChanceBase', 'HPAddedRatio'] as const) {
+      const expected = referenceDistribution(model, weights, 'BODY', main);
+      for (let sample = 0; sample < 18; sample++) {
+        const relic = generateNaturalRelic('BODY', model, rng, main);
+        const observed = relic.substats.map((sub) => ({
+          key: sub.key,
+          value: sub.value,
+          rolls: {
+            affix: model.subByKey[sub.key]!.affix,
+            count: sub.occurrenceCount,
+            step: sub.cumulativeStep
+          }
+        }));
+        const p = expected.cdf(fraction(utility.threshold(observed), utility.denominator));
+        largestError = Math.max(
+          largestError,
+          Math.abs(p - actual.percentile('BODY', main, observed))
+        );
+      }
+    }
+    expect(largestError).toBeLessThan(2e-12);
+    expect(engine.forWeights({}).percentile('BODY', 'HealRatioBase', [])).toBe(1);
+  });
+
   it('agrees with independent ordered selection for every legal exclusion', () => {
     for (const excluded of [-1, ...model.substats.keys()]) {
       const pool = model.substats
