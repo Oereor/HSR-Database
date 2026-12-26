@@ -1,3 +1,4 @@
+import { usePlayerPresentationFixtures } from './player-presentation-fixtures.js';
 import { readGameLabels } from '../helpers/game-labels';
 import { switchLanguage } from '../helpers/language';
 import { setSliderValue } from '../helpers/slider';
@@ -117,6 +118,8 @@ const heroStats = [
   { field: 'heal_rate', percent: true, total: '34.5%' },
   { field: 'unknown_stat', percent: false, total: '42' }
 ];
+
+test.beforeEach(async ({ page }) => usePlayerPresentationFixtures(page));
 
 test('player Trailblazer retains actual avatar, build and progression over the static preference', async ({
   page

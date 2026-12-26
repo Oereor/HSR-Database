@@ -33,7 +33,7 @@ import { execFileSync } from 'node:child_process';
 import { loadFarmingInputs } from './farming-inputs.js';
 import { compareRatingV2Alpha } from './v2-alpha-comparison.js';
 import { normalizeRatingV2Build } from '../../src/lib/relic-score/v2/normalize.js';
-import { scoreRatingV2Build } from '../../src/lib/relic-score/v2/score.js';
+import { scoreRatingV2Build } from '../../src/lib/relic-score/v2/legacy-score.js';
 import { presentRatingV2 } from '../../src/lib/relic-score/v2/presentation.js';
 import { buildRelicScoreReferenceData } from '../../src/lib/relic-score/reference.js';
 import type { CanonicalPlayerCharacterBuild } from '../../src/lib/player/canonical.js';

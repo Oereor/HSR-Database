@@ -477,6 +477,35 @@ export async function validateBuildInputs(
           assertPlayerRuntimeData(value);
           return;
         }
+        if (logicalPath === PLAYER_REFERENCE_URLS_ARTIFACT) {
+          const references = value as Record<string, unknown>;
+          if (
+            metadata.locale !== undefined ||
+            references?.schemaVersion !== 1 ||
+            manifest.playerProbabilityDigest !== PLAYER_PROBABILITY_DIGEST
+          )
+            throw new Error('Invalid player reference inventory');
+          for (const name of ['runtime', 'ratings']) {
+            const url = references[name];
+            if (typeof url !== 'string') throw new Error('Missing player reference URL');
+            const match = url.match(
+              /^\/generated\/player\/(runtime|ratings)-([a-f0-9]{64})\.json$/
+            );
+            if (match?.[1] !== name || manifest.artifacts[`static${url}`]?.sha256 !== match[2])
+              throw new Error(`Invalid player reference URL: ${url}`);
+          }
+          return;
+        }
+        if (logicalPath.startsWith('static/generated/player/')) {
+          if (
+            metadata.locale !== undefined ||
+            !['runtime', 'ratings'].some(
+              (name) => logicalPath === `static/generated/player/${name}-${metadata.sha256}.json`
+            )
+          )
+            throw new Error(`Invalid player reference artifact: ${logicalPath}`);
+          return;
+        }
         if (logicalPath === 'runtime/relic-score-recommendations.json') {
           if (metadata.locale !== undefined)
             throw new Error('Relic score recommendations must be locale-neutral');
@@ -866,3 +895,4 @@ export async function validateBuildInputs(
   );
   return { manifest, rawRoot, textMaps, artifacts };
 }
+import { PLAYER_PROBABILITY_DIGEST, PLAYER_REFERENCE_URLS_ARTIFACT } from '../player-reference.js';

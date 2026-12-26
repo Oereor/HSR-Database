@@ -1,3 +1,4 @@
+import { usePlayerPresentationFixtures } from './player-presentation-fixtures.js';
 import { expect, test, type Page } from '@playwright/test';
 
 function profile(uid: string, options: { empty?: boolean; nickname?: string } = {}) {
@@ -40,6 +41,8 @@ async function mockPlayerApi(page: Page, onRequest?: (uid: string) => void) {
     await route.fulfill({ json: profile(uid) });
   });
 }
+
+test.beforeEach(async ({ page }) => usePlayerPresentationFixtures(page));
 
 test('failed player images preserve profile metadata and character identity', async ({
   page

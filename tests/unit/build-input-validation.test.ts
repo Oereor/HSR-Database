@@ -437,6 +437,17 @@ async function createFixture(): Promise<Fixture> {
     traces: {},
     eidolonSkillLevels: {}
   });
+  const playerRuntime = { schemaVersion: 2 };
+  const playerRatings = { schemaVersion: 1 };
+  const playerRuntimeUrl = `/generated/player/runtime-${metadata(playerRuntime).sha256}.json`;
+  const playerRatingsUrl = `/generated/player/ratings-${metadata(playerRatings).sha256}.json`;
+  await writeArtifact(`static${playerRuntimeUrl}`, playerRuntime);
+  await writeArtifact(`static${playerRatingsUrl}`, playerRatings);
+  await writeArtifact('runtime/player-reference-urls.json', {
+    schemaVersion: 1,
+    runtime: playerRuntimeUrl,
+    ratings: playerRatingsUrl
+  });
   await writeArtifact('runtime/relic-score-recommendations.json', {
     '1': {
       avatarId: '1',
@@ -552,6 +563,7 @@ async function createFixture(): Promise<Fixture> {
     signatureInput: (await readSignatures(signatureFile)).metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput(ratingV2PolicyFile)).metadata,
     ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
+    playerProbabilityDigest: PLAYER_PROBABILITY_DIGEST,
     sourceCommit: commit,
     sourceVersion,
     gameVersionFull: '4.5.0',
@@ -844,3 +856,4 @@ describe('production build-input validation', () => {
     ).toThrow('Cross-locale structural mismatch');
   });
 });
+import { PLAYER_PROBABILITY_DIGEST } from '../../scripts/data/player-reference.js';

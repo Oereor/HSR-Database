@@ -114,6 +114,7 @@ export async function prepareCloudflareStatic(
 
   const headers = [
     '/_app/immutable/*\n  Cache-Control: public, max-age=31536000, immutable',
+    '/generated/player/*\n  Cache-Control: public, max-age=31536000, immutable',
     ...manifest.publicLocales.flatMap((locale) =>
       ['enemy-occurrences', 'endgame-occurrences'].map(
         (shards) =>

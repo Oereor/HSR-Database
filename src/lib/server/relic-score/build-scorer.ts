@@ -11,7 +11,7 @@ import {
   scoreNormalizedPlayerBuild,
   type PackedRatingV2Sources,
   type RatingV2Sources
-} from '../../relic-score/v2/score.js';
+} from '../../relic-score/v2/legacy-score.js';
 
 export interface PlayerScoringResult {
   normalized: RatingV2Normalization;

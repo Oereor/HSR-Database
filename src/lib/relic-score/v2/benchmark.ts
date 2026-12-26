@@ -30,7 +30,9 @@ export const RATING_V2_BENCHMARK_CONFIG = {
   maxRepresentationError: 0.005,
   seedContract: 'same-seed-reset-per-distribution-v1'
 } as const;
-export function ratingV2SubDigest(profile: RatingV2Profile): string {
+export function ratingV2SubDigest(
+  profile: Pick<RatingV2Profile, 'characterId' | 'effectiveSubWeights'>
+): string {
   return benchmarkSha256({
     characterId: profile.characterId,
     effectiveSubWeights: profile.effectiveSubWeights,

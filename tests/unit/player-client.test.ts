@@ -20,6 +20,8 @@ const profile: PlayerProfile = {
 };
 
 const playerResponse = () => Response.json(profile);
+const compute = async (_uid: string, _format: string | null, bytes: ArrayBuffer) =>
+  JSON.parse(new TextDecoder().decode(bytes)) as PlayerProfile;
 
 describe('browser Player client', () => {
   it('normalizes numeric UIDs without imposing a fixed length', () => {
@@ -30,7 +32,7 @@ describe('browser Player client', () => {
 
   it('requests the canonical same-origin endpoint and returns the shared DTO', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(playerResponse());
-    const client = createPlayerProfileClient({ fetchImpl });
+    const client = createPlayerProfileClient({ fetchImpl, compute });
 
     await expect(client.fetchPlayerProfile('100000001')).resolves.toEqual(profile);
     expect(fetchImpl).toHaveBeenCalledOnce();
@@ -47,7 +49,7 @@ describe('browser Player client', () => {
           { status: 429 }
         )
       );
-    const client = createPlayerProfileClient({ fetchImpl });
+    const client = createPlayerProfileClient({ fetchImpl, compute });
 
     const error = await client.fetchPlayerProfile('100000429').catch((value) => value);
     expect(error).toBeInstanceOf(PlayerApiError);
@@ -92,7 +94,7 @@ describe('browser Player client', () => {
           resolveResponse = resolve;
         })
     );
-    const client = createPlayerProfileClient({ fetchImpl });
+    const client = createPlayerProfileClient({ fetchImpl, compute });
 
     const first = client.fetchPlayerProfile('100000001');
     const second = client.fetchPlayerProfile('100000001');
@@ -106,7 +108,7 @@ describe('browser Player client', () => {
   it('expires cached profiles after five minutes', async () => {
     let now = 1_000;
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => playerResponse());
-    const client = createPlayerProfileClient({ fetchImpl, now: () => now });
+    const client = createPlayerProfileClient({ fetchImpl, compute, now: () => now });
 
     await client.fetchPlayerProfile('100000001');
     now += 5 * 60 * 1_000 - 1;
@@ -114,6 +116,34 @@ describe('browser Player client', () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
     now += 1;
     await client.fetchPlayerProfile('100000001');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels individual subscribers and abandons a flight when its final subscriber leaves', async () => {
+    const abandoned = new AbortController();
+    const remaining = new AbortController();
+    const first = new AbortController();
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async (_, init) => {
+        const signal = init!.signal!;
+        return new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+      })
+      .mockImplementation(async () => playerResponse());
+    const client = createPlayerProfileClient({ fetchImpl, compute });
+    const a = client.fetchPlayerProfile(profile.uid, first.signal);
+    const b = client.fetchPlayerProfile(profile.uid, abandoned.signal);
+    first.abort();
+    await expect(a).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl.mock.calls[0][1]!.signal!.aborted).toBe(false);
+    abandoned.abort();
+    await expect(b).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl.mock.calls[0][1]!.signal!.aborted).toBe(true);
+    await expect(client.fetchPlayerProfile(profile.uid, remaining.signal)).resolves.toEqual(
+      profile
+    );
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

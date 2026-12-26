@@ -1,9 +1,12 @@
+import { usePlayerPresentationFixtures } from './player-presentation-fixtures.js';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { Character, CatalogEntry } from '../../src/lib/domain/types';
 import type { PlayerProfile } from '../../src/lib/player/contract';
 import { staticTrailblazerText } from '../../src/lib/domain/trailblazer';
 import { gameTextToPlain } from '../../src/lib/domain/game-text';
+
+test.beforeEach(async ({ page }) => usePlayerPresentationFixtures(page));
 
 for (const locale of ['zh-CN', 'en'] as const) {
   const prefix = locale === 'en' ? '/en' : '';

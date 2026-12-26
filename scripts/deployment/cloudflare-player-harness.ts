@@ -60,7 +60,6 @@ export async function createPlayerHarness(
   const bundle = path.resolve(entry);
   const modulesRoot = path.dirname(bundle);
   const binaries = (await readdir(modulesRoot)).filter((file) => file.endsWith('.bin'));
-  assert.equal(binaries.length, 1, 'expected the private quantile module in the Wrangler bundle');
 
   return new Miniflare(
     convertV4MiniflareOptions({
@@ -69,10 +68,10 @@ export async function createPlayerHarness(
       modulesRoot,
       modules: [
         { type: 'ESModule', path: bundle },
-        { type: 'Data', path: path.join(modulesRoot, binaries[0]) }
+        ...binaries.map((file) => ({ type: 'Data', path: path.join(modulesRoot, file) }))
       ],
       compatibilityDate: config.compatibility_date,
-      compatibilityFlags: config.compatibility_flags,
+      compatibilityFlags: binaries.length ? ['nodejs_compat'] : config.compatibility_flags,
       ...(inspector ? { inspectorPort: 9230 } : {}),
       bindings: { VERSION: { id: 'local-player-version' } },
       outboundService: (request: Request) => {

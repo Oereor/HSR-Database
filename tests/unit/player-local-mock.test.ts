@@ -2,8 +2,6 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { handlePlayerRequest } from '../../api/player.js';
-import { createEnkaPlayerClient } from '../../api/_player/enka/client.js';
 import {
   handleLocalPlayerRequest,
   playerMockEnabled,
@@ -40,37 +38,28 @@ describe('localhost player mock', () => {
   it('uses the production handler, reads fresh bytes and hides invalid file diagnostics', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'hsr-player-mock-'));
     const file = path.join(directory, '100000001-Enka.json');
-    const deps = { handle: handlePlayerRequest, createClient: createEnkaPlayerClient };
     const request = (uid = '100000001', method = 'GET') =>
       new Request(`http://127.0.0.1/api/player/?uid=${uid}`, { method });
     try {
       const fixture = await readFile('tests/fixtures/enka/phase1-player.sanitized.json', 'utf8');
       await writeFile(file, fixture);
-      const response = await handleLocalPlayerRequest(request(), directory, deps);
+      const response = await handleLocalPlayerRequest(request(), directory);
       expect(response.status).toBe(200);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
       expect(response.headers.has('Vercel-CDN-Cache-Control')).toBe(false);
-      const body = await response.json();
-      expect(body.characters[0].relicScore).toMatchObject({
-        version: 3,
-        algorithmVersion: 2,
-        build: { status: 'available' }
-      });
+      expect(response.headers.get('X-HSR-Player-Format')).toBe('enka-v1');
+      expect(await response.text()).toBe(fixture);
       await writeFile(file, '{invalid private payload');
-      const invalid = await handleLocalPlayerRequest(request(), directory, deps);
+      const invalid = await handleLocalPlayerRequest(request(), directory);
       expect(invalid.status).toBe(502);
       expect(await invalid.text()).not.toMatch(/private|hsr-player|payload/);
       await writeFile(file, fixture.replace('100000001', '100000002'));
-      expect((await handleLocalPlayerRequest(request(), directory, deps)).status).toBe(502);
-      expect((await handleLocalPlayerRequest(request('../private'), directory, deps)).status).toBe(
-        400
+      expect((await handleLocalPlayerRequest(request(), directory)).status).toBe(502);
+      expect((await handleLocalPlayerRequest(request('../private'), directory)).status).toBe(400);
+      expect((await handleLocalPlayerRequest(request('100000003'), directory)).status).toBe(404);
+      expect((await handleLocalPlayerRequest(request('100000001', 'POST'), directory)).status).toBe(
+        405
       );
-      expect((await handleLocalPlayerRequest(request('100000003'), directory, deps)).status).toBe(
-        404
-      );
-      expect(
-        (await handleLocalPlayerRequest(request('100000001', 'POST'), directory, deps)).status
-      ).toBe(405);
       await writeFile(file, fixture);
     } finally {
       await rm(directory, { recursive: true, force: true });

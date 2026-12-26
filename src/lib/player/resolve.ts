@@ -2,7 +2,7 @@ import { getPlayerAvatarUrl } from '$lib/data/visual-assets';
 import type { CatalogEntry } from '$lib/domain/types';
 import { localizedHref } from '$lib/i18n/routing';
 import type { Locale } from '$lib/paraglide/runtime.js';
-import { normalizePlayerUid } from './client.js';
+import { normalizePlayerUid } from './transport.js';
 
 export type PlayerUidQueryState =
   | { kind: 'idle'; input: '' }

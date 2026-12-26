@@ -40,8 +40,7 @@ const TIMING_ORDER = [
   'output-smoke',
   'deploy-verify',
   'route-verify',
-  'cloudflare-static',
-  'cloudflare-player-data'
+  'cloudflare-static'
 ] as const;
 
 function requestedProfile(args: string[]): BuildProfile | undefined {
@@ -157,12 +156,8 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
     );
     if (fullIntegrity || cloudflare)
       await timed('route-verify', () => verifyBuildPageRoutes(pages));
-    if (cloudflare) {
+    if (cloudflare)
       await timed('cloudflare-static', () => prepareCloudflareStatic(cloudflare, manifest, pages));
-      await timed('cloudflare-player-data', () =>
-        runPnpm(['exec', 'tsx', 'scripts/deployment/cloudflare-player-data.ts'], env)
-      );
-    }
   } finally {
     const byLabel = new Map(timings.map((timing) => [timing.label, timing]));
     console.log('[deploy:stage] summary');

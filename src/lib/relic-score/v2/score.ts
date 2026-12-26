@@ -1,5 +1,4 @@
 import type { RelicSlot } from '../../domain/types.js';
-import { lookupDenseCdf } from '../benchmark/cdf.js';
 import type { RelicScoreReferenceData } from '../reference.js';
 import { RELIC_SLOTS, RELIC_SCORE_CONFIG } from '../scoring-config.js';
 import {
@@ -13,19 +12,13 @@ import type { NormalizedRelicPiece } from '../types.js';
 import { substatRollEquivalent, weightedSubUtility } from './utility.js';
 import type { RatingV2Profile } from './profile.js';
 import type { NormalizedPlayerBuildInput, RatingV2BuildInput } from './normalize.js';
-import {
-  ratingV2SubDigest,
-  validateRatingV2Benchmark,
-  type RatingV2Benchmark,
-  type RatingV2ExpectedBenchmark
-} from './benchmark.js';
-
 export const RATING_V2_ALPHA = 0.35;
 export type RatingV2Reason =
   | 'profile-unavailable'
   | 'profile-review-required'
   | 'main-weight-unavailable'
   | 'benchmark-unavailable'
+  | 'distribution-unavailable'
   | 'piece-unavailable'
   | 'incomplete-build';
 export type RatingV2Result<T> =
@@ -57,50 +50,28 @@ export interface RatingV2Build {
   setIntegrity: SetIntegrity;
   effectiveHits: EffectiveHits;
 }
-interface RatingV2BenchmarkSource {
-  benchmark?: RatingV2Benchmark;
-  expected: RatingV2ExpectedBenchmark;
-  sourceCommit: string;
-  /** Set only by the server/maintenance caller after complete artifact validation. */
-  benchmarkValidated?: true;
-}
+export type RatingV2ScoringProfile = Pick<
+  RatingV2Profile,
+  | 'characterId'
+  | 'status'
+  | 'anomalies'
+  | 'slots'
+  | 'recommendation'
+  | 'subWeights'
+  | 'mainWeights'
+  | 'effectiveSubWeights'
+>;
 
 interface RatingV2SourceProfile {
-  profile?: RatingV2Profile;
+  profile?: RatingV2ScoringProfile;
   reference: RelicScoreReferenceData;
 }
 
-export interface RatingV2Sources extends RatingV2SourceProfile, RatingV2BenchmarkSource {}
-
-export interface PackedRatingV2Sources extends RatingV2SourceProfile {
-  validatedQuantiles: (slot: RelicSlot, main: RelicStatKey) => ArrayLike<number> | undefined;
+export interface ProbabilityRatingV2Sources extends RatingV2SourceProfile {
+  percentile(piece: NormalizedRelicPiece, utility: number): number | undefined;
+  unavailableDistributionReason?: 'benchmark-unavailable';
 }
 
-function quantilesFor(
-  sources: RatingV2Sources | PackedRatingV2Sources,
-  profile: RatingV2Profile,
-  slot: RelicSlot,
-  main: RelicStatKey
-): ArrayLike<number> | undefined {
-  if ('validatedQuantiles' in sources) return sources.validatedQuantiles(slot, main);
-  const { benchmark, expected, sourceCommit } = sources;
-  if (!benchmark) return undefined;
-  try {
-    if (!sources.benchmarkValidated) validateRatingV2Benchmark(benchmark, expected, sourceCommit);
-  } catch {
-    return undefined;
-  }
-  const id = profile.characterId;
-  const distribution = benchmark.distributions[id]?.[slot]?.[main];
-  if (
-    distribution &&
-    benchmark.metadata.samplingDigest === expected.samplingDigest &&
-    ratingV2SubDigest(profile) === expected.profileDigests[id] &&
-    benchmark.metadata.profileDigests[id] === expected.profileDigests[id] &&
-    distribution.identityDigest === expected.identities[`${id}:${slot}:${main}`]
-  )
-    return distribution.quantiles;
-}
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const isFraction = (value: number | null) =>
   value !== null && Number.isFinite(value) && value >= 0 && value <= 1;
@@ -160,7 +131,7 @@ function validPieceShape(piece: NormalizedRelicPiece): boolean {
 function scorePiece(
   piece: NormalizedRelicPiece,
   characterId: string,
-  sources: RatingV2Sources | PackedRatingV2Sources,
+  sources: ProbabilityRatingV2Sources,
   alpha: number,
   normalizedByPlayer: boolean
 ): RatingV2Result<RatingV2Piece> {
@@ -190,8 +161,6 @@ function scorePiece(
     (!state || !(slot.maximum! > 0) || !Number.isFinite(slot.maximum))
   )
     return unavailable('main-weight-unavailable');
-  const quantiles = quantilesFor(sources, profile, piece.slot, piece.mainStat.key);
-  if (!quantiles) return unavailable('benchmark-unavailable');
   try {
     const weights = profile.effectiveSubWeights;
     const recommended = profile.recommendation.subStatPropertyTypes;
@@ -217,7 +186,14 @@ function scorePiece(
       }
       substats.push({ key, weight, rollEq, utility, effectiveHit });
     }
-    const percentile = lookupDenseCdf(quantiles, rawSubUtility);
+    let percentile;
+    try {
+      percentile = sources.percentile(piece, rawSubUtility);
+    } catch {
+      return unavailable(sources.unavailableDistributionReason ?? 'distribution-unavailable');
+    }
+    if (percentile === undefined)
+      return unavailable(sources.unavailableDistributionReason ?? 'distribution-unavailable');
     const mainSuitability =
       slot.mode === 'continuous' ? clamp(state!.weight / slot.maximum!) : null;
     const mainCompletion =
@@ -243,7 +219,7 @@ function scorePiece(
 export function scoreRatingV2Piece(
   piece: NormalizedRelicPiece,
   characterId: string,
-  sources: RatingV2Sources | PackedRatingV2Sources,
+  sources: ProbabilityRatingV2Sources,
   alpha = RATING_V2_ALPHA
 ): RatingV2Result<RatingV2Piece> {
   return scorePiece(piece, characterId, sources, alpha, false);
@@ -251,7 +227,7 @@ export function scoreRatingV2Piece(
 
 function scoreBuild(
   input: RatingV2BuildInput,
-  sources: RatingV2Sources | PackedRatingV2Sources,
+  sources: ProbabilityRatingV2Sources,
   alpha: number,
   normalizedByPlayer: boolean
 ) {
@@ -302,7 +278,7 @@ function scoreBuild(
 
 export function scoreRatingV2Build(
   input: RatingV2BuildInput,
-  sources: RatingV2Sources | PackedRatingV2Sources,
+  sources: ProbabilityRatingV2Sources,
   alpha = RATING_V2_ALPHA
 ) {
   return scoreBuild(input, sources, alpha, false);
@@ -311,7 +287,7 @@ export function scoreRatingV2Build(
 /** Fresh pieces from the Player normalizer already satisfy the per-affix shape checks. */
 export function scoreNormalizedPlayerBuild(
   input: NormalizedPlayerBuildInput,
-  sources: RatingV2Sources | PackedRatingV2Sources
+  sources: ProbabilityRatingV2Sources
 ) {
   return scoreBuild(input, sources, RATING_V2_ALPHA, true);
 }

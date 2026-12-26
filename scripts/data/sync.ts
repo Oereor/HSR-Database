@@ -8,6 +8,11 @@ import {
   projectEnhancementComparison
 } from './projection/enhancement-comparison.js';
 import { createHash } from 'node:crypto';
+import {
+  buildPlayerReferences,
+  PLAYER_PROBABILITY_DIGEST,
+  PLAYER_REFERENCE_URLS_ARTIFACT
+} from './player-reference.js';
 import { access, copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1182,6 +1187,10 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
         );
   };
   await writeArtifact(nextGeneratedRoot, 'runtime/player.json', playerRuntimeData);
+  const playerReferences = buildPlayerReferences(playerRuntimeData, ratingV2Profiles);
+  await writeArtifact(nextGeneratedRoot, PLAYER_REFERENCE_URLS_ARTIFACT, playerReferences.urls);
+  for (const { file, value } of playerReferences.assets)
+    await writeArtifact(nextStaticGeneratedRoot, file, value, {}, `static/generated/${file}`);
   await writeArtifact(nextGeneratedRoot, TEAM_RECOMMENDATIONS_ARTIFACT, teamRecommendations);
   await writeArtifact(nextGeneratedRoot, 'runtime/relic-rating-v2.json', ratingV2Profiles);
   await writeArtifact(
@@ -1305,6 +1314,7 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
     signatureInput: signatures.metadata,
     ratingV2PolicyInput: (await readRatingV2PolicyInput()).metadata,
     ratingV2BenchmarkInput: await readRatingV2BenchmarkInput(),
+    playerProbabilityDigest: PLAYER_PROBABILITY_DIGEST,
     sourceCommit: commit,
     sourceVersion,
     ...gameVersion,

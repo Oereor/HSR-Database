@@ -140,6 +140,7 @@
   type PlayerContextState = 'idle' | 'invalid' | 'loading' | 'error' | 'missing' | 'active';
   let handledPlayerContext: string | null = null;
   let playerRequestVersion = 0;
+  let playerRequest: AbortController | undefined;
   let playerContextState: PlayerContextState = 'idle';
   let playerUid: string | undefined;
   let playerCharacter: PlayerCharacter | null = null;
@@ -149,6 +150,8 @@
     clientReady = true;
   });
   onDestroy(() => {
+    playerRequestVersion++;
+    playerRequest?.abort();
     trainingRequestVersion += 1;
     if (browser && category === 'characters') toast.dismiss(traceNoticeId);
     materialDetailRequestVersion += 1;
@@ -642,6 +645,7 @@
     if (handledPlayerContext === key) return;
     handledPlayerContext = key;
     playerRequestVersion += 1;
+    playerRequest?.abort();
     const version = playerRequestVersion;
     playerCharacter = null;
     playerUid = query.kind === 'valid' ? query.uid : undefined;
@@ -657,7 +661,8 @@
 
     playerContextState = 'loading';
     const characterId = String(detail.id);
-    void fetchPlayerProfile(query.uid)
+    playerRequest = new AbortController();
+    void fetchPlayerProfile(query.uid, playerRequest.signal)
       .then((profile) => {
         if (playerRequestVersion !== version) return;
         const resolved =

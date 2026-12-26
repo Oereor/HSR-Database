@@ -34,7 +34,7 @@ import {
   scoreRatingV2Piece,
   scoreRatingV2Build,
   type RatingV2Sources
-} from '../../src/lib/relic-score/v2/score';
+} from '../../src/lib/relic-score/v2/legacy-score';
 import { ratingV2RawSubUtility, subUtilityTerm } from '../../src/lib/relic-score/v2/utility';
 import { normalizeRatingV2Build } from '../../src/lib/relic-score/v2/normalize';
 import { presentRatingV2 } from '../../src/lib/relic-score/v2/presentation';
