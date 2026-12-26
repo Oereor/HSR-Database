@@ -8,7 +8,7 @@ import {
   type EffectiveHits,
   type SetIntegrity
 } from '../metrics.js';
-import { isRelicStatKey, relicStatSemantics } from '../stat-registry.js';
+import { isRelicStatKey, relicStatSemantics, type RelicStatKey } from '../stat-registry.js';
 import type { NormalizedRelicPiece } from '../types.js';
 import { subUtilityTerm, ratingV2RawSubUtility } from './utility.js';
 import type { RatingV2Profile } from './profile.js';
@@ -57,14 +57,49 @@ export interface RatingV2Build {
   setIntegrity: SetIntegrity;
   effectiveHits: EffectiveHits;
 }
-export interface RatingV2Sources {
-  profile?: RatingV2Profile;
-  reference: RelicScoreReferenceData;
+interface RatingV2BenchmarkSource {
   benchmark?: RatingV2Benchmark;
   expected: RatingV2ExpectedBenchmark;
   sourceCommit: string;
   /** Set only by the server/maintenance caller after complete artifact validation. */
   benchmarkValidated?: true;
+}
+
+interface RatingV2SourceProfile {
+  profile?: RatingV2Profile;
+  reference: RelicScoreReferenceData;
+}
+
+export interface RatingV2Sources extends RatingV2SourceProfile, RatingV2BenchmarkSource {}
+
+export interface PackedRatingV2Sources extends RatingV2SourceProfile {
+  validatedQuantiles: (slot: RelicSlot, main: RelicStatKey) => ArrayLike<number> | undefined;
+}
+
+function quantilesFor(
+  sources: RatingV2Sources | PackedRatingV2Sources,
+  profile: RatingV2Profile,
+  slot: RelicSlot,
+  main: RelicStatKey
+): ArrayLike<number> | undefined {
+  if ('validatedQuantiles' in sources) return sources.validatedQuantiles(slot, main);
+  const { benchmark, expected, sourceCommit } = sources;
+  if (!benchmark) return undefined;
+  try {
+    if (!sources.benchmarkValidated) validateRatingV2Benchmark(benchmark, expected, sourceCommit);
+  } catch {
+    return undefined;
+  }
+  const id = profile.characterId;
+  const distribution = benchmark.distributions[id]?.[slot]?.[main];
+  if (
+    distribution &&
+    benchmark.metadata.samplingDigest === expected.samplingDigest &&
+    ratingV2SubDigest(profile) === expected.profileDigests[id] &&
+    benchmark.metadata.profileDigests[id] === expected.profileDigests[id] &&
+    distribution.identityDigest === expected.identities[`${id}:${slot}:${main}`]
+  )
+    return distribution.quantiles;
 }
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 export function ratingV2Contributions(
@@ -93,7 +128,7 @@ export function ratingV2Contributions(
 export function scoreRatingV2Piece(
   piece: NormalizedRelicPiece,
   characterId: string,
-  sources: RatingV2Sources,
+  sources: RatingV2Sources | PackedRatingV2Sources,
   alpha = RATING_V2_ALPHA
 ): RatingV2Result<RatingV2Piece> {
   const unavailable = (reason: RatingV2Reason): RatingV2Result<RatingV2Piece> => ({
@@ -142,31 +177,14 @@ export function scoreRatingV2Piece(
     (!state || !(slot.maximum! > 0) || !Number.isFinite(slot.maximum))
   )
     return unavailable('main-weight-unavailable');
-  if (!sources.benchmark) return unavailable('benchmark-unavailable');
-  try {
-    if (!sources.benchmarkValidated)
-      validateRatingV2Benchmark(sources.benchmark, sources.expected, sources.sourceCommit);
-  } catch {
-    return unavailable('benchmark-unavailable');
-  }
-  const distribution =
-    sources.benchmark.distributions[characterId]?.[piece.slot]?.[piece.mainStat.key];
-  if (
-    !distribution ||
-    sources.benchmark.metadata.samplingDigest !== sources.expected.samplingDigest ||
-    ratingV2SubDigest(profile) !== sources.expected.profileDigests[characterId] ||
-    sources.benchmark.metadata.profileDigests[characterId] !==
-      sources.expected.profileDigests[characterId] ||
-    distribution.identityDigest !==
-      sources.expected.identities[`${characterId}:${piece.slot}:${piece.mainStat.key}`]
-  )
-    return unavailable('benchmark-unavailable');
+  const quantiles = quantilesFor(sources, profile, piece.slot, piece.mainStat.key);
+  if (!quantiles) return unavailable('benchmark-unavailable');
   try {
     const weights = profile.effectiveSubWeights;
     const highRoll = (key: NormalizedRelicPiece['mainStat']['key']) =>
       sources.reference.subHighRoll[key]!;
     const rawSubUtility = ratingV2RawSubUtility(piece.substats, weights, highRoll);
-    const percentile = lookupDenseCdf(distribution.quantiles, rawSubUtility);
+    const percentile = lookupDenseCdf(quantiles, rawSubUtility);
     const mainSuitability =
       slot.mode === 'continuous' ? clamp(state!.weight / slot.maximum!) : null;
     const mainCompletion =
@@ -202,7 +220,7 @@ export function scoreRatingV2Piece(
 }
 export function scoreRatingV2Build(
   input: RatingV2BuildInput,
-  sources: RatingV2Sources,
+  sources: RatingV2Sources | PackedRatingV2Sources,
   alpha = RATING_V2_ALPHA
 ) {
   const pieces = input.relics.map((piece) =>

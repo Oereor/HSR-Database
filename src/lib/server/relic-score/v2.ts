@@ -17,9 +17,7 @@ import {
   validateRatingV2Benchmark,
   type RatingV2Benchmark
 } from '../../relic-score/v2/benchmark.js';
-import { normalizeRatingV2Build } from '../../relic-score/v2/normalize.js';
-import { scoreRatingV2Build } from '../../relic-score/v2/score.js';
-import { presentRatingV2 } from '../../relic-score/v2/presentation.js';
+import { scorePlayerRatingV2Build } from './build-scorer.js';
 import policyJson from '../../../../data/relic-score/v2/profile-overrides.json' with { type: 'json' };
 import { assertRatingV2Overrides, exceptionsFor } from '../../relic-score/v2/overrides.js';
 import { validateScoringConfig } from '../../relic-score/scoring-config.js';
@@ -74,22 +72,13 @@ export function createRatingV2Scorer(
   validateRatingV2Benchmark(benchmark, expected, profiles.sourceCommit, mode === 'production');
   const reference = buildRelicScoreReferenceData(runtime);
   const byId = new Map(profiles.profiles.map((profile) => [profile.characterId, profile]));
-  return (build: CanonicalPlayerCharacterBuild) => {
-    const normalized = normalizeRatingV2Build(build, runtime);
-    const input = normalized.status === 'valid' ? normalized.input : normalized.partialInput;
-    return {
-      normalized,
-      score: presentRatingV2(
-        normalized,
-        scoreRatingV2Build(input, {
-          profile: byId.get(build.avatarId),
-          reference,
-          benchmark,
-          expected,
-          sourceCommit: profiles.sourceCommit,
-          benchmarkValidated: true
-        })
-      )
-    };
-  };
+  return (build: CanonicalPlayerCharacterBuild) =>
+    scorePlayerRatingV2Build(build, runtime, {
+      profile: byId.get(build.avatarId),
+      reference,
+      benchmark,
+      expected,
+      sourceCommit: profiles.sourceCommit,
+      benchmarkValidated: true
+    });
 }

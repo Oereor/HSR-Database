@@ -11,5 +11,5 @@
     "types": ["node"],
     "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
-  "include": ["api/**/*.ts"]
+  "include": ["api/**/*.ts", "workers/**/*.ts"]
 }

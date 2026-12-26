@@ -1,5 +1,5 @@
 /** Right-continuous at ties, linear between distinct knots, clamped outside endpoints. */
-export function lookupDenseCdf(quantiles: readonly number[], value: number): number {
+export function lookupDenseCdf(quantiles: ArrayLike<number>, value: number): number {
   if (quantiles.length < 2 || !Number.isFinite(value))
     throw new Error('[relic-score/benchmark] invalid CDF lookup');
   if (value < quantiles[0]) return 0;
