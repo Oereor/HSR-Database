@@ -36,6 +36,12 @@ Preview、Production 和 Acceptance 分别排队。自动和手动发布共用�
 2. 核对分支保护依赖的 `Development`、`Correctness` 与现有 GitHub Actions 运行权限。沿用 `HSR_ASSETS_TOKEN` 准备锁定的私有资产。`CLOUDFLARE_ACCOUNT_ID` 与 `CLOUDFLARE_API_TOKEN` 仅用于远端操作。核对令牌可在现有账户编辑目标 Worker 和 Custom Domain，并在 `hsrarchive.cc` 区编辑 Workers Routes。
 3. 推送 `develop` 后检查 Preview 的 Actions 摘要与 Dashboard 两个活动版本。通过面向 `main` 的 PR 门禁后，由维护者合并并确认 Production 摘要。另在正式域名验证 `www` 到裸域的路径和查询参数，再用获准的公开 UID 检查玩家资料和遗器评分。上游定时恢复见[数据更新指南](upstream-maintenance.md)。
 
+### Preview 首次发布
+
+任一 Preview Worker 的部署查询返回 HTTP 404 和 Cloudflare 错误码 `10007` 时，流程先发布 Static Worker 和 Custom Domain，再发布 Player Worker 和 API Route。两个 Worker 都缺失或只缺一个时均可进入此流程。权限、网络及其他 API 错误会终止发布。
+
+首次发布还没有完整版本对可供回退。失败时 Actions 保留已创建的 Worker，记录查询到的活动版本，并将运行标为失败。修复原因后，从 `develop` 最新提交重新运行 `release`。如果两个 Worker 都已存在且版本不一致，先在 Dashboard 核对版本与绑定，再由维护者用同一已验证提交补齐双 Worker 并复测。Production 发布始终要求两个 Worker 各有一个承载 100% 流量的活动版本。
+
 ### Vercel 清理记录
 
 - 删除手动 Preview workflow、固定版本 CLI 安装、`vercel.json`、`.vercelignore` 和仓库内的 Vercel 专用忽略项。
@@ -44,7 +50,7 @@ Preview、Production 和 Acceptance 分别排队。自动和手动发布共用�
 
 ## 双 Worker 回退
 
-如果上传或 smoke 失败，发布脚本读取实际活动版本，恢复本次运行已更改的版本，并复测两个活动 ID、静态站和 API Route。发布仍标为失败，Actions 摘要记录恢复结果。检测到外部发布时保留外部版本，并报告需要人工处理。
+发布前已有完整版本对时，如果上传或 smoke 失败，发布脚本读取实际活动版本，恢复本次运行已更改的版本，并复测两个活动 ID、静态站和 API Route。发布仍标为失败，Actions 摘要记录恢复结果。检测到外部发布时保留外部版本，并报告需要人工处理。
 
 自动恢复失败、运行被人工取消或双 Worker 版本出现分歧时，先暂停 `Cloudflare Deployment` 并等待在途发布退出，避免排队作业抢占人工恢复。使用同一环境最近一次 `Verified release` 中的两个版本 ID。首次自动发布前也可用维护者确认的 v4.8 正式版本对。查询活动版本后回退受影响的 Worker，再检查两个版本均为预期且各承载 100% 流量。
 

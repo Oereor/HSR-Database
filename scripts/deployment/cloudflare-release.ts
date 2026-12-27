@@ -5,17 +5,21 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { unstable_readConfig } from 'wrangler';
 import { cloudflareTarget } from './cloudflare-static.js';
 
 const workers = ['player', 'static'] as const;
 type Worker = (typeof workers)[number];
-type Target = 'preview' | 'production' | 'acceptance';
+type SiteTarget = 'preview' | 'production';
+type Target = SiteTarget | 'acceptance';
 type LiveVersion = { id: string; commit?: string; tag?: string };
 type VersionPair = Record<Worker, LiveVersion>;
+type DeploymentState = Record<Worker, LiveVersion | null>;
 type Release = { commit: string; tag: string };
+type Deployment = { versions: { version_id: string; percentage: number }[] };
 
 interface ReleaseOperations {
-  current(worker: Worker): Promise<LiveVersion>;
+  current(worker: Worker): Promise<LiveVersion | null>;
   deploy(worker: Worker): Promise<void>;
   rollback(worker: Worker, id: string): Promise<void>;
   smoke(rollback: boolean): Promise<void>;
@@ -55,10 +59,50 @@ async function wranglerCommand(worker: Worker, target: Target, args: string[], t
   return command(wrangler, [...args, '--config', configs[worker], '--env', target], timeout);
 }
 
-async function activeVersion(worker: Worker, target: Target): Promise<LiveVersion> {
-  const deployment = JSON.parse(
-    await wranglerCommand(worker, target, ['deployments', 'status', '--json'])
-  ) as { versions: { version_id: string; percentage: number }[] };
+export async function previewDeployment(worker: Worker): Promise<Deployment | null> {
+  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
+  assert.ok(account && token, 'Preview deployment lookup requires Cloudflare credentials');
+  const { name } = unstable_readConfig({ config: configs[worker], env: 'preview' });
+  assert.ok(name, 'Missing Preview ' + worker + ' Worker name');
+
+  // Wrangler's status output loses the HTTP status when the API returns an error.
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(name)}/deployments`;
+  const response = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + token },
+    redirect: 'error',
+    signal: AbortSignal.timeout(45_000)
+  });
+  const body = (await response.json().catch((cause: unknown) => {
+    throw new Error(`${name} deployment lookup returned invalid JSON (HTTP ${response.status})`, {
+      cause
+    });
+  })) as { success?: boolean; errors?: { code: number }[]; result?: { deployments: Deployment[] } };
+
+  if (
+    response.status === 404 &&
+    body.success === false &&
+    body.errors?.length === 1 &&
+    body.errors[0].code === 10007
+  )
+    return null;
+
+  assert.ok(
+    response.ok && body.success === true,
+    `${name} deployment lookup failed (HTTP ${response.status}): ${JSON.stringify(body.errors)}`
+  );
+  const deployment = body.result?.deployments?.[0];
+  assert.ok(deployment, `${name} has no active deployment`);
+  return deployment;
+}
+
+async function activeVersion(worker: Worker, target: Target): Promise<LiveVersion | null> {
+  const deployment =
+    target === 'preview'
+      ? await previewDeployment(worker)
+      : (JSON.parse(
+          await wranglerCommand(worker, target, ['deployments', 'status', '--json'])
+        ) as Deployment);
+  if (deployment === null) return null;
   const [traffic] = deployment.versions;
   assert.ok(
     deployment.versions.length === 1 &&
@@ -82,14 +126,20 @@ function belongsToRelease(version: LiveVersion, release: Release): boolean {
   return version.commit === release.commit && version.tag === release.tag;
 }
 
-async function currentPair(operations: Pick<ReleaseOperations, 'current'>): Promise<VersionPair> {
+async function currentPair(
+  operations: Pick<ReleaseOperations, 'current'>
+): Promise<DeploymentState> {
   const [player, site] = await Promise.all(workers.map((worker) => operations.current(worker)));
   return { player, static: site };
 }
 
-function assertPair(actual: VersionPair, expected: VersionPair) {
+function assertPair(actual: DeploymentState, expected: DeploymentState) {
   for (const worker of workers)
-    assert.equal(actual[worker].id, expected[worker].id, worker + ' active version changed');
+    assert.equal(actual[worker]?.id, expected[worker]?.id, worker + ' active version changed');
+}
+
+function hasVersionPair(state: DeploymentState): state is VersionPair {
+  return state.player !== null && state.static !== null;
 }
 
 export function assertConsistentBaseline({ player, static: site }: VersionPair) {
@@ -99,6 +149,11 @@ export function assertConsistentBaseline({ player, static: site }: VersionPair) 
     assert.equal(player.tag, site.tag, 'The current Workers belong to different releases');
 }
 
+function validateBaseline(target: SiteTarget, previous: DeploymentState) {
+  if (hasVersionPair(previous)) assertConsistentBaseline(previous);
+  else assert.equal(target, 'preview', 'Production requires two active Worker versions');
+}
+
 async function restoreVersion(
   worker: Worker,
   previous: LiveVersion,
@@ -106,6 +161,7 @@ async function restoreVersion(
   operations: ReleaseOperations
 ) {
   const current = await operations.current(worker);
+  assert.ok(current, worker + ' disappeared outside this release');
   if (current.id === previous.id) return;
   assert.ok(
     belongsToRelease(current, release),
@@ -115,35 +171,63 @@ async function restoreVersion(
 }
 
 export async function publishPair(
-  previous: VersionPair,
+  previous: DeploymentState,
   release: Release,
-  operations: ReleaseOperations
+  operations: ReleaseOperations,
+  target: SiteTarget = 'production'
 ) {
-  assertConsistentBaseline(previous);
+  validateBaseline(target, previous);
   const baseline = await currentPair(operations);
   await operations.record('Active versions before publishing', baseline);
   assertPair(baseline, previous);
 
+  const [first, second] = hasVersionPair(previous) ? workers : (['static', 'player'] as const);
   try {
-    await operations.deploy('player');
-    const player = await operations.current('player');
-    assert.ok(belongsToRelease(player, release), 'The new Player version is not active');
-    assert.equal(
-      (await operations.current('static')).id,
-      previous.static.id,
-      'Static version changed during Player deployment'
+    await operations.deploy(first);
+    const firstVersion = await operations.current(first);
+    assert.ok(
+      firstVersion && belongsToRelease(firstVersion, release),
+      `${first} release is not active`
     );
-    await operations.deploy('static');
+    assert.equal(
+      (await operations.current(second))?.id,
+      previous[second]?.id,
+      `${second} active version changed during ${first} deployment`
+    );
+    await operations.deploy(second);
 
     const deployed = await currentPair(operations);
     await operations.record('Published versions', deployed);
-    assert.equal(deployed.player.id, player.id, 'Player version changed during Static deployment');
-    assert.ok(belongsToRelease(deployed.static, release), 'The new Static version is not active');
+    assert.equal(
+      deployed[first]?.id,
+      firstVersion.id,
+      `${first} active version changed during ${second} deployment`
+    );
+    const secondVersion = deployed[second];
+    assert.ok(
+      secondVersion && belongsToRelease(secondVersion, release),
+      `${second} release is not active`
+    );
     await operations.smoke(false);
     assertPair(await currentPair(operations), deployed);
     await operations.record('Verified release', { ...release, versions: deployed });
   } catch (failure) {
     await operations.record('Release failed', String(failure));
+    if (!hasVersionPair(previous)) {
+      const observed = await Promise.allSettled(
+        workers.map((worker) => operations.current(worker))
+      );
+      await operations.record('Preview bootstrap incomplete', {
+        active: Object.fromEntries(
+          observed.map((result, index) => [
+            workers[index],
+            result.status === 'fulfilled' ? result.value : { error: String(result.reason) }
+          ])
+        ),
+        recovery: 'Workers were preserved. Check the active versions and routes before retrying.'
+      });
+      throw failure;
+    }
     const recoveryErrors: unknown[] = [];
     for (const worker of ['static', 'player'] as const) {
       try {
@@ -237,7 +321,10 @@ async function main() {
   if (operation === 'acceptance') {
     await deploy('player', 'acceptance', release);
     const version = await activeVersion('player', 'acceptance');
-    assert.ok(belongsToRelease(version, release), 'The new Acceptance version is not active');
+    assert.ok(
+      version && belongsToRelease(version, release),
+      'The new Acceptance version is not active'
+    );
     await record('Published Acceptance Player Worker', version);
     return;
   }
@@ -251,8 +338,13 @@ async function main() {
   if (operation === 'snapshot') {
     await record('Cloudflare ' + target + ' release', release);
     const previous = await currentPair({ current });
-    await record('Version pair to restore on failure', previous);
-    assertConsistentBaseline(previous);
+    await record(
+      hasVersionPair(previous)
+        ? 'Version pair to restore on failure'
+        : 'Incomplete Worker baseline',
+      previous
+    );
+    validateBaseline(target, previous);
     await mkdir(path.dirname(baselineFile), { recursive: true });
     await writeFile(baselineFile, JSON.stringify({ target, release, previous }), { flag: 'wx' });
     return;
@@ -261,28 +353,33 @@ async function main() {
   const snapshot = JSON.parse(await readFile(baselineFile, 'utf8')) as {
     target: Target;
     release: Release;
-    previous: VersionPair;
+    previous: DeploymentState;
   };
   assert.equal(snapshot.target, target);
   assert.deepEqual(snapshot.release, release);
-  await publishPair(snapshot.previous, release, {
-    current,
-    deploy: (worker) => deploy(worker, target, release),
-    rollback: async (worker, id) => {
-      process.stdout.write(
-        await wranglerCommand(worker, target, [
-          'rollback',
-          id,
-          '--message',
-          'Restore ' + tag,
-          '--yes'
-        ])
-      );
+  await publishPair(
+    snapshot.previous,
+    release,
+    {
+      current,
+      deploy: (worker) => deploy(worker, target, release),
+      rollback: async (worker, id) => {
+        process.stdout.write(
+          await wranglerCommand(worker, target, [
+            'rollback',
+            id,
+            '--message',
+            'Restore ' + tag,
+            '--yes'
+          ])
+        );
+      },
+      smoke: (rollback) =>
+        remoteSmoke(target, rollback, rollback ? snapshot.previous.static?.commit : commit),
+      record
     },
-    smoke: (rollback) =>
-      remoteSmoke(target, rollback, rollback ? snapshot.previous.static.commit : commit),
-    record
-  });
+    target
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename))
