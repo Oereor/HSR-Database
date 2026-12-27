@@ -1,6 +1,8 @@
 # 部署与 CI 维护
 
-本指南描述仓库当前构建与发布流程。架构契约见[权威架构](architecture/localization-and-data-generation.md)，环境与普通本地开发见[开发指南](development.md)。
+> 历史资料。本文记录 Vercel 及 Cloudflare 迁移期间的操作。现行发布、验证和回退见 [Cloudflare 部署指南](cloudflare-deployment.md)，现行数据维护见 [数据更新指南](upstream-maintenance.md)。
+
+本文记录迁移前的构建与发布流程。架构契约见[权威架构](architecture/localization-and-data-generation.md)，环境与普通本地开发见[开发指南](development.md)。
 远端项目与分支设置由维护者配置。
 早期测量与 Maintenance-06 记录保留在[部署基础历史](investigations/vercel-deployment-foundation-history.md)。
 
@@ -9,7 +11,7 @@ v4.8 的目标平台和切换前验收见[Cloudflare 部署与验收](cloudflare
 ## 构建输入与运行边界
 
 [upstream.lock.json](../upstream.lock.json)记录 TurnBasedGameData 和私有 HSR-Assets 的仓库地址与完整 commit SHA。
-[scripts/deployment/build.ts](../scripts/deployment/build.ts)在网站内部 `.upstream/` 准备 shallow pinned sparse checkout，不切换或写入相邻仓库。
+[scripts/deployment/build.ts](https://github.com/Oereor/HSR-Database/blob/2283ff25429ca2827ca795dad397543816f7f022/scripts/deployment/build.ts)在网站内部 `.upstream/` 准备 shallow pinned sparse checkout，不切换或写入相邻仓库。
 TurnBased 的输入由共享 source registry 决定，包含需要的 Excel 表、CHS/EN TextMap 及动态 Config 目录；HSR-Assets 只检出 `manifest.json` 和 `assets/`。正式构建可用 `HSR_DATA_ROOT` 和 `HSR_ASSET_ROOT` 指定匹配 pin 的本地 checkout。
 具体表和文件数量随源码/pin 变化，不采用旧测量中的固定数量。
 
@@ -42,7 +44,7 @@ Production 信任受保护发布流程已通过完整 correctness，完整语义
 
 ## 分支与 GitHub CI
 
-所有编辑在 `develop`，不得直接修改 `main`。[ci.yml](../.github/workflows/ci.yml)按事件分流：
+所有编辑在 `develop`，不得直接修改 `main`。[ci.yml](https://github.com/Oereor/HSR-Database/blob/2283ff25429ca2827ca795dad397543816f7f022/.github/workflows/ci.yml)按事件分流：
 
 - develop push 或目标为 develop 的 PR：运行 `pnpm ci:develop`，check 名为 `Development`。
 - 目标为 main 的 PR：运行 `pnpm ci:validate`，check 名为 `Correctness`。安装 Chromium 后复用 build 运行 `test:e2e:smoke`，并验证桌面与移动端 Player Worker。
@@ -52,9 +54,9 @@ Production 信任受保护发布流程已通过完整 correctness，完整语义
 
 ## Vercel 静态 Preview 与回退
 
-[vercel.json](../vercel.json)仅允许 main 的 Git 自动部署；develop push 不自动触发 Vercel Preview。
+[vercel.json](https://github.com/Oereor/HSR-Database/blob/2283ff25429ca2827ca795dad397543816f7f022/vercel.json)仅允许 main 的 Git 自动部署；develop push 不自动触发 Vercel Preview。
 经维护者批准进行 Vercel 静态 Preview 验收时，在 GitHub **Actions → Vercel Preview Deployment → Run workflow** 选择分支。
-[Preview workflow](../.github/workflows/vercel-preview.yml) 按 `github.sha` 检出精确提交，使用 Node 24 和固定的 Vercel CLI 59.16.0 上传源码，由 Vercel 远端构建。
+[Preview workflow](https://github.com/Oereor/HSR-Database/blob/2283ff25429ca2827ca795dad397543816f7f022/.github/workflows/vercel-preview.yml) 按 `github.sha` 检出精确提交，使用 Node 24 和固定的 Vercel CLI 59.16.0 上传源码，由 Vercel 远端构建。
 按 SHA 检出会产生 detached HEAD。部署命令传入 `--meta githubDeployment=1` 和 `--meta "githubCommitRef=$GITHUB_REF_NAME"`，让 Vercel 按手动触发时选择的分支匹配 Preview 环境变量。例如从 `develop` 触发时，Vercel 可应用限定给 `develop` 的 `HSR_ASSETS_TOKEN`。
 workflow summary 提供 ref、commit 与 Preview URL。验收时可用 summary 中的 ref 核对 Vercel 部署元数据中的 `githubCommitRef`。
 

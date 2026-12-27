@@ -17,8 +17,8 @@
 
 - [开发指南](development.md)：环境、三仓库布局、常用命令、验证策略与双语 changelog。
 - [UI 迁移计划](ui-migration.md)：shadcn-svelte 基础接入、CSS 兼容与分阶段迁移边界。
-- [Cloudflare 部署与验收](cloudflare-deployment.md)记录手动 Preview、Player API 的 Free 门禁及切换清单。
-- [Vercel 部署与 CI](vercel-deployment-foundation.md)记录现行发布、回退路径、共享构建和上游维护。
+- [Cloudflare 部署与验收](cloudflare-deployment.md)记录 CI/CD、双 Worker 回退和独立 Player 性能验收。
+- [数据更新指南](upstream-maintenance.md)记录上游候选验证、PR 审核和定时 workflow 恢复。
 - [站点消息](site-ui-messages.md)：维护中英文 UI 消息、参数契约和 locale 调用。
 - [搜索维护](search-v2.md)：名称来源、人工别名、稳定目标与分片加载。
 - [遗器评分专题](relic-score-feature/README.md)：Profile 审核、概率计算与模型演进证据。
@@ -34,7 +34,7 @@
 - [2026-11-08 发布前技术债与部署体积审计](audits/2026-11-08-发布前技术债与部署体积审计.md)
 - [v4.7 数据与 UI 适配实施](version-4-7/implementation.md)：SeriesSkill、奇缘星魂、阿哈技能树及版本迁移验收。
 
-搜索和部署的旧测量分别汇集于[搜索实施历史](investigations/search-v2-implementation-history.md)与[部署基础历史](investigations/vercel-deployment-foundation-history.md)。
+搜索和部署的旧测量汇集于[搜索实施历史](investigations/search-v2-implementation-history.md)、[部署基础历史](investigations/vercel-deployment-foundation-history.md)和[Cloudflare 迁移本地测量](investigations/cloudflare-migration-local-baseline.md)。[Vercel 部署旧版操作记录](vercel-deployment-foundation.md)保留迁移前的配置和流程。
 遗器评分与敌人技能历史留在各自专题目录；[战斗模拟可行性](combat-simulation/)和[贪饕机制调查](voracity-effect/)保留独立主题，不代表完整模拟器已实现。
 
 ## 文档维护约定
