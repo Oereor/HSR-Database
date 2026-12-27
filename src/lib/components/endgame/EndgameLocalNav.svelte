@@ -1,30 +1,28 @@
 <script lang="ts">
-  import * as Sheet from '$lib/components/ui/sheet';
+  import { goto } from '$app/navigation';
+  import { MediaQuery } from 'svelte/reactivity';
+  import * as Select from '$lib/components/ui/select';
   import * as Tooltip from '$lib/components/ui/tooltip';
-  import { Button, buttonVariants } from '$lib/components/ui/button';
+  import { buttonVariants } from '$lib/components/ui/button';
   import { cn } from '$lib/utils.js';
-  import { Separator } from '$lib/components/ui/separator';
-  import { afterNavigate } from '$app/navigation';
   import GameText from '$lib/components/shared/GameText.svelte';
   import type { EndgameLocalNavigationModel } from '$lib/domain/endgame-navigation';
+  import { gameTextToPlain } from '$lib/domain/game-text';
   import { m } from '$lib/paraglide/messages.js';
 
-  export let navigation: EndgameLocalNavigationModel;
+  let { navigation }: { navigation: EndgameLocalNavigationModel } = $props();
+  const compact = new MediaQuery('(max-width: 1080px)', true);
+  const items = $derived(navigation.sections.flatMap(({ items }) => items));
+  const currentId = $derived(items.find(({ current }) => current)?.id);
 
   const linkClass = cn(
     buttonVariants({ variant: 'ghost' }),
     'h-auto min-h-9 w-full min-w-0 justify-start border-l-2 px-2 py-2 text-left whitespace-normal wrap-anywhere text-muted-foreground aria-[current=page]:border-l-primary aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary'
   );
-  let trigger: HTMLButtonElement | null = null;
-  let menuOpen = false;
-  let content: HTMLElement | null = null;
-  function openMenu() {
-    menuOpen = true;
+  function selectEncounter(id: string) {
+    const item = items.find((item) => item.id === id);
+    if (item && !item.current) void goto(item.href, { keepFocus: true });
   }
-  function closeMenu() {
-    menuOpen = false;
-  }
-  afterNavigate(closeMenu);
 </script>
 
 <aside
@@ -60,77 +58,42 @@
   </nav>
 </aside>
 
-<Sheet.Root bind:open={menuOpen}>
+{#if compact.current}
   <div class="endgame-local-nav-mobile hidden min-w-0 [@media(max-width:1080px)]:block">
-    <Button
-      variant="outline"
-      class="endgame-local-nav-trigger h-auto min-h-11 w-full min-w-0 justify-between gap-4 p-3 text-left whitespace-normal"
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={menuOpen}
-      aria-controls="endgame-local-navigation-menu"
-      aria-label={m.endgame_local_current_aria({
-        menu: navigation.menuLabel,
-        current: navigation.currentLabel
-      })}
-      bind:ref={trigger}
-      onclick={openMenu}
-    >
-      <span class="min-w-0 wrap-anywhere"><GameText text={navigation.currentLabel} /></span>
-      <span class="text-primary shrink-0 text-xs" aria-hidden="true"
-        >{m.endgame_local_select()}</span
+    <Select.Root type="single" value={currentId} onValueChange={selectEncounter}>
+      <Select.Trigger
+        class="endgame-local-nav-trigger h-auto min-h-11 w-full min-w-0 py-2 text-start"
+        aria-label={m.endgame_local_current_aria({
+          menu: navigation.menuLabel,
+          current: gameTextToPlain(navigation.currentLabel)
+        })}
       >
-    </Button>
-
-    <Sheet.Content
-      id="endgame-local-navigation-menu"
-      side="bottom"
-      showCloseButton={false}
-      aria-describedby={undefined}
-      bind:ref={content}
-      class="endgame-local-menu max-h-[80dvh] gap-4 overflow-y-auto rounded-t-xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-      onOpenAutoFocus={(event) => {
-        const current = content?.querySelector<HTMLElement>('[aria-current="page"]');
-        if (current) {
-          event.preventDefault();
-          current.focus();
-        }
-      }}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-      }}
-    >
-      <header class="flex items-center justify-between gap-4">
-        <Sheet.Title id="endgame-local-navigation-title">{navigation.menuLabel}</Sheet.Title>
-        <Button
-          variant="ghost"
-          size="icon"
-          class="endgame-local-menu__close text-muted-foreground text-2xl"
-          aria-label={m.endgame_local_close()}
-          onclick={closeMenu}>×</Button
-        >
-      </header>
-      <Separator />
-      <nav class="grid gap-6" aria-label={navigation.ariaLabel}>
+        <span class="min-w-0 wrap-anywhere"><GameText text={navigation.currentLabel} /></span>
+      </Select.Trigger>
+      <Select.Content
+        align="start"
+        aria-label={navigation.menuLabel}
+        class="endgame-local-options w-(--bits-select-anchor-width) motion-reduce:animate-none"
+      >
         {#each navigation.sections as section}
-          <section>
-            <h3 class="text-muted-foreground m-0 mb-2 text-xs font-semibold">{section.label}</h3>
-            <div class="grid min-w-0 gap-1">
+          {#if section.items.length}
+            <Select.Group>
+              <Select.GroupHeading class="text-muted-foreground px-2 py-1.5 text-xs font-semibold">
+                {section.label}
+              </Select.GroupHeading>
               {#each section.items as item (item.id)}
-                <a
-                  class={linkClass}
-                  href={item.href}
-                  aria-current={item.current ? 'page' : undefined}
-                  on:click={closeMenu}
+                <Select.Item
+                  value={item.id}
+                  label={gameTextToPlain(item.label)}
+                  class="data-[selected]:bg-muted/50 min-h-11 cursor-pointer wrap-anywhere"
                 >
                   <GameText text={item.label} />
-                </a>
+                </Select.Item>
               {/each}
-            </div>
-          </section>
+            </Select.Group>
+          {/if}
         {/each}
-      </nav>
-    </Sheet.Content>
+      </Select.Content>
+    </Select.Root>
   </div>
-</Sheet.Root>
+{/if}

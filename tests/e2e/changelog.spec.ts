@@ -108,8 +108,17 @@ test('requests only the selected body and keeps titles, dates and selection loca
 
     if (isMobile) {
       const picker = dialog.getByRole('combobox');
-      await expect(picker).toHaveValue(latest.id);
-      await picker.selectOption(selectedHistory.id);
+      await picker.tap();
+      const choices = dialog.getByRole('listbox');
+      await expect(choices.getByRole('option', { selected: true })).toHaveAttribute(
+        'data-value',
+        latest.id
+      );
+      await choices
+        .getByRole('option')
+        .and(page.locator(`[data-value="${selectedHistory.id}"]`))
+        .tap();
+      await expect(picker).toContainText(selectedHistory.titles[locale]);
     } else {
       const navigation = dialog.getByRole('navigation');
       await expect(navigation.locator('[aria-current="true"]')).toHaveAttribute(
@@ -131,6 +140,58 @@ test('requests only the selected body and keeps titles, dates and selection loca
   }
 });
 
+test('the narrow history picker scrolls, restores focus and closes when widened', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/en/');
+  await openChangelog(page, true);
+  const dialog = dialogFor(page);
+  const picker = dialog.getByRole('combobox');
+  const choices = dialog.getByRole('listbox');
+  await picker.press('Enter');
+  await expect(choices.getByRole('option', { selected: true })).toHaveAttribute(
+    'data-value',
+    latest.id
+  );
+  await page.keyboard.press('End');
+  const scrollArea = choices.locator('[data-select-viewport]');
+  await expect.poll(() => scrollArea.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(
+    await choices
+      .getByRole('option')
+      .evaluateAll((options) =>
+        options.every((option) => option.scrollWidth <= option.clientWidth + 1)
+      )
+  ).toBe(true);
+  await page.keyboard.press('Enter');
+  const oldest = entries.at(-1)!;
+  await expect(dialog.locator('article')).toHaveAttribute('data-changelog-id', oldest.id);
+  await expect(picker).toBeFocused();
+
+  await picker.press('Enter');
+  await expect(choices).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(choices).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(picker).toBeFocused();
+
+  await page.setViewportSize({ width: 767, height: 700 });
+  await picker.press('Enter');
+  await expect(choices).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 700 });
+  await expect(dialog.locator('.changelog-picker')).toHaveCount(0);
+  await expect(choices).toHaveCount(0);
+  await expect(dialog.getByRole('navigation').locator('[aria-current="true"]')).toHaveAttribute(
+    'data-changelog-id',
+    oldest.id
+  );
+  await page.setViewportSize({ width: 767, height: 700 });
+  await expect(picker).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('inherits light, dark and system theme tokens inside the dialog', async ({
   page,
   isMobile
@@ -146,6 +207,15 @@ test('inherits light, dark and system theme tokens inside the dialog', async ({
     await openChangelog(page, isMobile);
     const dialog = dialogFor(page);
     await expect(dialog.locator('.markdown-prose')).not.toBeEmpty();
+    const picker = dialog.getByRole('combobox');
+    if (await picker.isVisible()) {
+      await picker.click();
+      await expect(dialog.getByRole('listbox')).toHaveCSS(
+        'color-scheme',
+        preference === 'dark' ? 'dark' : 'light'
+      );
+      await page.keyboard.press('Escape');
+    }
     const background = await dialog.evaluate(
       (element) => getComputedStyle(element).backgroundColor
     );

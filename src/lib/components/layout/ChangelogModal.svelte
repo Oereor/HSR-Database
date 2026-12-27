@@ -12,6 +12,7 @@
   } from '$lib/domain/changelog';
   import { m } from '$lib/paraglide/messages.js';
   import type { Locale } from '$lib/paraglide/runtime.js';
+  import ChangelogHistorySelect from './ChangelogHistorySelect.svelte';
 
   export let locale: Locale;
 
@@ -25,6 +26,7 @@
   let body: Component | undefined;
   let failed = false;
   let articlePane: HTMLElement;
+  let dialogContent: HTMLElement | null = null;
   let returnFocus: HTMLElement | undefined;
   let requestVersion = 0;
 
@@ -109,6 +111,7 @@
   }}
 >
   <Dialog.Content
+    bind:ref={dialogContent}
     aria-describedby={undefined}
     class={`changelog-dialog max-w-4xl ${changelogIndex.length ? 'changelog-dialog--browser' : ''}`}
     onCloseAutoFocus={(event) => {
@@ -152,20 +155,12 @@
             {/each}
           </ul>
         </nav>
-        <div class="changelog-picker border-border">
-          <select
-            class="border-input bg-background text-foreground focus-visible:ring-ring/50 h-9 w-full min-w-0 truncate rounded-md border px-2 text-sm outline-none focus-visible:ring-3"
-            aria-label={m.changelog_history({}, { locale })}
-            value={selectedId}
-            onchange={(event) => (selectedId = event.currentTarget.value)}
-          >
-            {#each changelogIndex as entry (entry.id)}
-              <option value={entry.id}>
-                {formatChangelogDate(entry.date, locale)} · {entry.titles[locale]}
-              </option>
-            {/each}
-          </select>
-        </div>
+        <ChangelogHistorySelect
+          {selected}
+          {locale}
+          {dialogContent}
+          onSelect={(id) => (selectedId = id)}
+        />
         <div class="changelog-article-pane" bind:this={articlePane}>
           <article
             class="changelog-entry"
@@ -235,12 +230,6 @@
     display: none;
   }
 
-  .changelog-picker {
-    min-width: 0;
-    border-bottom-width: 1px;
-    padding: var(--space-3) var(--space-4);
-  }
-
   .changelog-article-pane {
     min-width: 0;
     overflow: auto;
@@ -260,9 +249,6 @@
       overscroll-behavior: contain;
       border-inline-end-width: 1px;
       padding: var(--space-3);
-    }
-    .changelog-picker {
-      display: none;
     }
     .changelog-article-pane {
       padding: var(--space-6);

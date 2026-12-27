@@ -522,8 +522,6 @@
   "enemy_initial_action_value": "Initial Action Value",
   "enemy_template_stats_aria": "Enemy Template base stats",
   "endgame_local_current_aria": "{menu}, current selection: {current}",
-  "endgame_local_select": "Select ⌄",
-  "endgame_local_close": "Close node selector",
   "endgame_node": "Node {number}",
   "endgame_wave": "Wave {number}",
   "endgame_enemy_count_aria": "Quantity {count}",

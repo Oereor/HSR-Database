@@ -149,7 +149,7 @@ for (const locale of ['zh-CN', 'en'] as const) {
       if (await mobile.isVisible()) await mobile.click();
       const local = page
         .locator(
-          '.endgame-local-nav a:not([aria-current="page"]):visible, .endgame-local-menu a:not([aria-current="page"]):visible'
+          '.endgame-local-nav a:not([aria-current="page"]):visible, .endgame-local-options [role="option"][aria-selected="false"]:visible'
         )
         .first();
       if (await local.count()) {

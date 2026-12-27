@@ -522,8 +522,6 @@
   "enemy_initial_action_value": "首回合行动值",
   "enemy_template_stats_aria": "Enemy Template 基础数据",
   "endgame_local_current_aria": "{menu}，当前{current}",
-  "endgame_local_select": "选择⌄",
-  "endgame_local_close": "关闭节点选择",
   "endgame_node": "节点 {number}",
   "endgame_wave": "波次 {number}",
   "endgame_enemy_count_aria": "数量 {count}",
