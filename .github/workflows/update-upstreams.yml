@@ -7,6 +7,10 @@ on:
         description: Run full verification even when a previous validation matches
         type: boolean
         default: false
+      locked_only:
+        description: Verify the currently locked inputs without proposing updates
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * *'
 
@@ -15,36 +19,56 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  actions: read
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  update:
+  preflight:
     runs-on: ubuntu-latest
+    outputs:
+      develop_sha: ${{ steps.compatible.outputs.develop_sha }}
+    steps:
+      - name: Pin develop and compare workflow definitions
+        id: compatible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          develop="$(gh api "$repo/git/ref/heads/develop" --jq .object.sha)"
+          workflow="$repo/contents/.github/workflows/update-upstreams.yml"
+          executing="$(gh api "$workflow?ref=$GITHUB_WORKFLOW_SHA" --jq .sha)"
+          checked_out="$(gh api "$workflow?ref=$develop" --jq .sha)"
+          if [[ "$executing" != "$checked_out" ]]; then
+            echo 'Skipped upstream maintenance because the executing workflow differs from develop.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "develop_sha=$develop" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: preflight
+    if: needs.preflight.outputs.develop_sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
     env:
       AUTOMATION_BRANCH: automation/update-upstreams-v2
       HSR_ASSET_ROOT: .upstream/HSR-Assets
       GITHUB_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout develop
+      - name: Checkout verified develop commit
         uses: actions/checkout@v7
         with:
-          ref: develop
+          ref: ${{ needs.preflight.outputs.develop_sha }}
           fetch-depth: 0
+          persist-credentials: ${{ inputs.locked_only != true }}
 
-      - name: Require compatible workflow and develop revisions
+      - name: Start from the verified develop commit
         id: branch
+        if: inputs.locked_only != true
         shell: bash
         run: |
-          git fetch origin "$GITHUB_WORKFLOW_SHA"
-          workflow=.github/workflows/update-upstreams.yml
-          executing="$(git rev-parse "FETCH_HEAD:$workflow")"
-          checked_out="$(git rev-parse "HEAD:$workflow")"
-          if [[ "$executing" != "$checked_out" ]]; then
-            echo '::error::The selected workflow and develop checkout differ. Wait for the normal default-branch migration.'
-            exit 1
-          fi
           expected="$(git ls-remote --heads origin "refs/heads/$AUTOMATION_BRANCH" | cut -f1)"
           echo "expected=$expected" >> "$GITHUB_OUTPUT"
           git checkout -b "$AUTOMATION_BRANCH"
@@ -86,6 +110,7 @@ jobs:
           done
 
       - name: Validate and refresh upstream inputs
+        if: inputs.locked_only != true
         env:
           HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
           FORCE_VALIDATION: ${{ inputs.force }}
@@ -94,6 +119,15 @@ jobs:
           args=(--prior-receipt data/audit/upstream-prior/upstream-validation.json)
           if [[ "$FORCE_VALIDATION" == true ]]; then args+=(--force); fi
           pnpm upstreams:update "${args[@]}"
+
+      - name: Validate locked inputs and check tracked files
+        if: inputs.locked_only == true
+        env:
+          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
+        shell: bash
+        run: |
+          pnpm upstreams:update --locked --force
+          git diff --exit-code HEAD --
 
       - name: Save successful verification summary
         if: github.event_name == 'schedule' && hashFiles('data/audit/upstream-validation.json') != ''
@@ -115,6 +149,7 @@ jobs:
 
       - name: Check maintained outputs
         id: changes
+        if: inputs.locked_only != true
         shell: bash
         run: |
           git add upstream.lock.json data/signature-light-cones/profile.json data/homepage data/search/character-official-names.generated.json data/search/character-player-aliases.json
@@ -135,13 +170,22 @@ jobs:
 
       - name: Push automation branch
         if: steps.changes.outputs.changed == 'true'
+        id: push
         env:
           EXPECTED: ${{ steps.branch.outputs.expected }}
+          DEVELOP_SHA: ${{ needs.preflight.outputs.develop_sha }}
         shell: bash
-        run: git push --force-with-lease="refs/heads/$AUTOMATION_BRANCH:$EXPECTED" origin "HEAD:$AUTOMATION_BRANCH"
+        run: |
+          head="$(git ls-remote --heads origin refs/heads/develop | cut -f1)"
+          if [[ "$head" != "$DEVELOP_SHA" ]]; then
+            echo 'Skipped opening or updating the upstream PR because develop advanced.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git push --force-with-lease="refs/heads/$AUTOMATION_BRANCH:$EXPECTED" origin "HEAD:$AUTOMATION_BRANCH"
+          echo 'published=true' >> "$GITHUB_OUTPUT"
 
       - name: Prepare pull request details
-        if: steps.changes.outputs.changed == 'true'
+        if: steps.push.outputs.published == 'true'
         id: pr-details
         shell: bash
         run: |
@@ -182,7 +226,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Create or update pull request
-        if: steps.changes.outputs.changed == 'true'
+        if: steps.push.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_BODY: ${{ steps.pr-details.outputs.body }}

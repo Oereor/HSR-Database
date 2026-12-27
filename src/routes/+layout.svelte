@@ -7,7 +7,6 @@
   import * as Sidebar from '$lib/components/ui/sidebar';
   import * as Tooltip from '$lib/components/ui/tooltip';
   import Navigator from '$lib/components/layout/Navigator.svelte';
-  import { injectAnalytics } from '@vercel/analytics/sveltekit';
   import { getBrandIconUrl } from '$lib/data/visual-assets';
   import { localeCounterpartHref, trailingSlashHref } from '$lib/i18n/routing';
   import { m } from '$lib/paraglide/messages.js';
@@ -18,11 +17,8 @@
   import { ENHANCEMENT_COMPARISON_ROUTE_ID } from '$lib/domain/enhancement-comparison';
   import { resolveBreadcrumbs, type BreadcrumbData } from '$lib/breadcrumbs';
   import { onMount } from 'svelte';
-  import { dev } from '$app/environment';
   import { provideTrailblazerPreference } from '$lib/client/trailblazer-preference';
   import { staticTrailblazerText, trailblazerGender } from '$lib/domain/trailblazer';
-
-  if (!dev && !import.meta.env.VITE_HSR_CLOUDFLARE) injectAnalytics();
 
   export let data;
   const faviconUrl = getBrandIconUrl('train-party');

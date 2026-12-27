@@ -4,7 +4,7 @@
 
 V4 已完成。现行规范覆盖具体 Template–Monster–Skill 绑定、伤害及回能、状态及持续伤害、资源操作、展示归约和未覆盖的运行时边界。点进数值类别可定位数据来源和公开契约。 [权威架构](../architecture/localization-and-data-generation.md#enemy-skill-numeric-facts)
 
-- 生成入口为 `pnpm data:sync`，由正式构建准备锁定的双语数据。公开产物校验和原始配置比对含在 `pnpm ci:validate`。 [开发指南](../development.md) · [部署与 CI](../vercel-deployment-foundation.md)
+- 生成入口为 `pnpm data:sync`，由正式构建准备锁定的双语数据。公开产物校验和原始配置比对含在 `pnpm ci:validate`。 [开发指南](../development.md) · [部署与 CI](../cloudflare-deployment.md)
 - 定向验证覆盖 `tests/unit/enemy-skill-*.test.ts` 的解析、投影及 SSR，以及 `tests/e2e/enemy-detail.spec.ts` 和 `tests/e2e/enemy-derived-variants.spec.ts` 的浏览器集成。
 - 维护者裁决记录分段伤害、削韧、缩放归属、期限、层数冲突、DoT 缺省零及数值区的展示边界。 [维护者裁决](v4-numeric-facts-audit/maintainer-decisions.md) · [V4 最终报告](v4-numeric-facts-audit/final-review.md)
 

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { chromium } from '@playwright/test';
 import { unstable_readConfig } from 'wrangler';
-import playerReferences from '../../src/lib/generated/runtime/player-reference-urls.json' with { type: 'json' };
 
 const publicOrigin = 'https://hsrarchive.cc';
 const detail = '/characters/1001/';
@@ -15,7 +14,7 @@ const errors = [
   '/data/relic-score/v2/farming-benchmarks.json'
 ];
 
-async function smoke(origin: URL, preview: boolean) {
+async function smoke(origin: URL, preview: boolean, stableOnly: boolean, expectedSha?: string) {
   async function request(path: string, init?: RequestInit) {
     return fetch(new URL(path, origin), { signal: AbortSignal.timeout(15_000), ...init });
   }
@@ -29,7 +28,6 @@ async function smoke(origin: URL, preview: boolean) {
     const html = await response.text();
     assert.ok(html.includes(`rel="canonical" href="${publicOrigin}${page}"`), page);
     assert.ok(html.includes('hreflang="zh-CN"') && html.includes('hreflang="en"'), page);
-    assert.doesNotMatch(html, /\/_vercel\/insights/);
     immutable ??= html.match(/\/_app\/immutable\/[\w/.-]+\.js/)?.[0];
   }
 
@@ -48,6 +46,13 @@ async function smoke(origin: URL, preview: boolean) {
   for (const url of errors) {
     const response = await request(url);
     assert.equal(response.status, 404, url);
+  }
+  if (expectedSha) {
+    const version = await request(`/_app/version.json?release=${expectedSha}`, {
+      cache: 'no-store'
+    });
+    assert.equal(version.status, 200);
+    assert.equal((await version.json()).version, expectedSha, 'Unexpected static build version');
   }
   for (const file of ['/robots.txt', '/sitemap.xml']) {
     const response = await request(file);
@@ -70,11 +75,17 @@ async function smoke(origin: URL, preview: boolean) {
   const chunk = await request(immutable, { method: 'HEAD' });
   assert.equal(chunk.status, 200);
   assert.equal(chunk.headers.get('cache-control'), 'public, max-age=31536000, immutable');
-  for (const url of [playerReferences.runtime, playerReferences.ratings]) {
-    const resource = await request(url, { method: 'HEAD' });
-    assert.equal(resource.status, 200);
-    assert.match(resource.headers.get('content-type') ?? '', /application\/json/);
-    assert.equal(resource.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  if (!stableOnly) {
+    const { default: playerReferences } = await import(
+      '../../src/lib/generated/runtime/player-reference-urls.json',
+      { with: { type: 'json' } }
+    );
+    for (const url of [playerReferences.runtime, playerReferences.ratings]) {
+      const resource = await request(url, { method: 'HEAD' });
+      assert.equal(resource.status, 200);
+      assert.match(resource.headers.get('content-type') ?? '', /application\/json/);
+      assert.equal(resource.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    }
   }
 
   const browser = await chromium.launch();
@@ -98,8 +109,10 @@ async function smoke(origin: URL, preview: boolean) {
 const args = process.argv.slice(2);
 const preview = args.includes('--preview');
 const url = args.find((arg) => !arg.startsWith('--'));
+const expectedSha = args.find((arg) => arg.startsWith('--expected-sha='))?.split('=')[1];
+const stableOnly = args.includes('--stable-only');
 if (url) {
-  await smoke(new URL(url), preview);
+  await smoke(new URL(url), preview, stableOnly, expectedSha);
 } else {
   // Run the exact asset router shipped with Wrangler without loading repository dotenv files.
   const requireWrangler = createRequire(
@@ -115,15 +128,22 @@ if (url) {
     env: preview ? 'preview' : 'production'
   });
   const assets = config.assets;
+  const target = preview ? 'preview' : 'production';
+  const hostname = preview ? 'cf-preview.hsrarchive.cc' : 'hsrarchive.cc';
   assert.ok(config.name && config.compatibility_date && assets?.directory && !config.main);
   assert.ok(!assets.run_worker_first, 'Static assets must bypass application Workers');
   assert.ok(player.main, 'Expected a separate Player API Worker');
+  assert.equal(config.name, `hsr-database-static-${target}`);
+  assert.equal(player.name, `hsr-database-player-${target}`);
+  for (const worker of [config, player]) {
+    assert.equal(worker.workers_dev, false);
+    assert.equal(worker.preview_urls, false);
+  }
+  assert.deepEqual(config.routes, [{ pattern: hostname, custom_domain: true }]);
   assert.deepEqual(
-    player.routes ?? [],
-    preview
-      ? [{ pattern: 'cf-preview.hsrarchive.cc/api/player/*', zone_name: 'hsrarchive.cc' }]
-      : [],
-    'The Preview Player route must be API-only and Production is staged without a domain'
+    player.routes,
+    [{ pattern: `${hostname}/api/player/*`, zone_name: 'hsrarchive.cc' }],
+    'The Player Worker must serve only its API route'
   );
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -145,7 +165,7 @@ if (url) {
   );
   try {
     const origin = await mf.ready;
-    await smoke(origin, preview);
+    await smoke(origin, preview, stableOnly, expectedSha);
     const noProxy = await fetch(new URL('/api/player/', origin), {
       signal: AbortSignal.timeout(15_000)
     });

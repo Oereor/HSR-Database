@@ -28,7 +28,7 @@ export async function resolveFormalAssetSource(
   const pin = lock.hsrAssets.commit;
   if (env.HSR_CI_ASSETS_PREPARED === '1') return localAssetSource(preparedAssetRoot, pin);
   if (configured && root !== preparedAssetRoot) return localAssetSource(root, pin);
-  if (!configured && !env.CI && !env.VERCEL) {
+  if (!configured && !env.CI) {
     try {
       return localAssetSource(root, pin);
     } catch (error) {

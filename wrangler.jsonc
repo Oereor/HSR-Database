@@ -12,10 +12,15 @@
   "env": {
     "preview": {
       "name": "hsr-database-static-preview",
+      "workers_dev": false,
+      "preview_urls": false,
       "routes": [{ "pattern": "cf-preview.hsrarchive.cc", "custom_domain": true }]
     },
     "production": {
-      "name": "hsr-database-static-production"
+      "name": "hsr-database-static-production",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "hsrarchive.cc", "custom_domain": true }]
     }
   }
 }

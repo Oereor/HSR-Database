@@ -1,16 +1,11 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - develop
   pull_request:
-    branches:
-      - develop
-      - main
+    branches: [develop, main]
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -18,62 +13,22 @@ permissions:
 
 jobs:
   validation:
-    name: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'Correctness' || 'Development' }}
+    name: ${{ github.base_ref == 'main' && 'Correctness' || 'Development' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Require maintainer review for fork validation
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        if: github.event.pull_request.head.repo.full_name != github.repository
         run: |
-          echo '::error::Full validation requires private assets. A maintainer must review the fork changes and run validation from a trusted branch in this repository.'
+          echo '::error::Full validation requires private assets. Review the fork changes and run validation from a trusted branch in this repository.'
           exit 1
 
-      - name: Checkout
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+      - uses: ./.github/actions/validate-site
         with:
-          version: 11.9.0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Prepare locked HSR-Assets
-        env:
-          HSR_ASSETS_TOKEN: ${{ secrets.HSR_ASSETS_TOKEN }}
-        run: pnpm upstreams:prepare-assets
-
-      - name: Run Development validation
-        if: github.event_name == 'push' || github.base_ref == 'develop'
-        env:
-          HSR_CI_ASSETS_PREPARED: '1'
-        run: pnpm ci:develop
-
-      - name: Run full correctness validation
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        env:
-          HSR_CI_ASSETS_PREPARED: '1'
-        run: pnpm ci:validate
-
-      - name: Install Chromium
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run E2E smoke tests
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        env:
-          PLAYWRIGHT_REUSE_BUILD: '1'
-        run: |
-          pnpm test:e2e:smoke
-          pnpm exec playwright test tests/e2e/player-worker.spec.ts --project=desktop-chromium --project=mobile-chromium
+          profile: ${{ github.base_ref == 'main' && 'ci' || 'development' }}
+          assets-token: ${{ secrets.HSR_ASSETS_TOKEN }}

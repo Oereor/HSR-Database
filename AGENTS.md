@@ -37,12 +37,12 @@ Due to special network environment, all Internet-related operations must go thro
 - Browser/runtime code must not depend on sibling-repository filesystem paths. External visual assets must enter the application through the existing build/static asset pipeline.
 - Local development may display placeholders for unavailable inputs or missing images. Formal builds must fail on unexpected required gaps, mismatched pins or corrupt files. Reviewed absent enemy uses retain their individual placeholders.
 - Review upstream README and available license terms before redistributing assets or data.
-- Configure the visual asset source through `HSR_ASSET_ROOT`, with `../HSR-Assets` as the local default. CI and Vercel use the locked `.upstream/HSR-Assets` checkout. See the deployment guide for scoped authentication and compatibility reviews.
+- Configure the visual asset source through `HSR_ASSET_ROOT`, with `../HSR-Assets` as the local default. GitHub Actions uses the locked `.upstream/HSR-Assets` checkout. See the deployment guide for scoped authentication and compatibility reviews.
 
 ## Development rules
 
 - Prefer SvelteKit, TypeScript, Vite, Tailwind CSS, and pnpm unless this repository already uses another suitable stack.
-- Use Node.js 24.x (`.nvmrc`: `24`) and the `pnpm@11.9.0` baseline; the supported pnpm range is `>=11.9.0 <12`. Vite is pinned to 8.3.1 and `@types/node` to 24.19.0. Keep local shells, CI, and Vercel aligned; do not broadly refresh unrelated `latest` dependencies during targeted maintenance.
+- Use Node.js 24.x (`.nvmrc`: `24`) and the `pnpm@11.9.0` baseline; the supported pnpm range is `>=11.9.0 <12`. Vite is pinned to 8.3.1 and `@types/node` to 24.19.0. Keep local shells and GitHub Actions aligned; do not broadly refresh unrelated `latest` dependencies during targeted maintenance.
 - Use strict TypeScript types derived from the actual upstream data.
 - Keep parsing, normalization, domain models, generated data, visual-asset resolution, and presentation components separated.
 - Do not add unnecessary backend services, databases, authentication, or production dependencies.
@@ -62,16 +62,14 @@ Due to special network environment, all Internet-related operations must go thro
 - Do not repeatedly diagnose or rerun known pre-existing failures that are unrelated to the current diff. Record them once, distinguish them from regressions, and continue with the checks relevant to the current task.
 - Do not re-verify unchanged subsystems or remote behaviors that were already closed in an earlier phase unless the current change can reasonably affect them.
 - External-tool and authentication failures are stop conditions, not invitations to loop. After one clear failed attempt caused by environment, permissions, Deployment Protection, unavailable browser automation, or similar external constraints, stop that verification path, report what remains unverified, and provide a concise manual verification checklist. Do not spend extended time trying alternate bypasses.
-- Remote Vercel deployments are opt-in. Do not run `vercel deploy`, `vercel --prod`, or create a Preview deployment merely as a routine finishing check. Prefer local checks, `vercel build --target=preview`, and `vercel deploy --dry` where they provide sufficient evidence.
-- A remote Preview deployment is allowed only when the task explicitly requires validation of behavior that cannot be established locally or from the build output. By default, create at most one Preview deployment per task. A second Preview is justified only after a concrete platform-specific defect was found and fixed; explain the reason before redeploying. Production deployment always requires explicit user approval.
-- Do not disable or weaken Vercel Deployment Protection, create persistent automation-bypass credentials, or modify project protection settings just to complete automated verification. If protection blocks the required wire-level check, hand that small check to the user instead.
+- Cloudflare is the sole supported release platform. GitHub Actions publishes Preview from `develop` and Production from `main` after validation. Use Wrangler dry-runs and local workerd for verification before pushing release branches. Follow the deployment guide for manual releases, isolated Player acceptance, and paired rollback.
 - Keep verification proportional to the change. Once the implementation and relevant targeted checks are green, do not add extra test/build/deploy cycles solely to obtain a more exhaustive-looking report.
 
 ## Required checks
 
 Current architecture source of truth: [docs/architecture/localization-and-data-generation.md](docs/architecture/localization-and-data-generation.md). Phase and audit reports are historical/non-normative.
 
-Documentation navigation: [docs/README.md](docs/README.md). Current operating steps: [docs/development.md](docs/development.md) and [deployment / CI](docs/vercel-deployment-foundation.md). Keep README focused on project introduction; update the relevant current guide when a workflow changes, and preserve investigation reports in their historical context.
+Documentation navigation: [docs/README.md](docs/README.md). Current operating steps: [docs/development.md](docs/development.md) and [deployment / CI](docs/cloudflare-deployment.md) and [upstream maintenance](docs/upstream-maintenance.md). Keep README focused on project introduction; update the relevant current guide when a workflow changes, and preserve investigation reports in their historical context.
 
 Choose checks according to the surface changed; "applicable" does not mean "run every command below on every task."
 
@@ -79,7 +77,7 @@ Choose checks according to the surface changed; "applicable" does not mean "run 
 - For logic changes, run the directly related unit tests first; expand to broader tests only when the change or failures justify it.
 - After changing data-processing code, run the relevant data validation and synchronization checks.
 - After changing visual-asset processing, verify both successful asset resolution and missing-asset fallback behavior.
-- After changing routing, generated route output, deployment configuration, or Vercel Functions, run the relevant route/build checks such as `vercel build --target=preview`; a remote Preview is not implied.
+- After changing routing, generated route output, deployment configuration, or the Player Worker, run the relevant Cloudflare route and Wrangler dry-run checks.
 - After changing browser-visible interaction or responsive/navigation behavior, run the directly relevant browser tests.
 - Run a full production build only when the change can affect production build output or when explicitly required for a phase/PR/merge/release gate.
 - Run the full unit/browser regression suites only at an explicit broad regression boundary or when targeted verification identifies cross-cutting risk.

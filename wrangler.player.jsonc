@@ -21,6 +21,8 @@
     },
     "preview": {
       "name": "hsr-database-player-preview",
+      "workers_dev": false,
+      "preview_urls": false,
       "routes": [
         { "pattern": "cf-preview.hsrarchive.cc/api/player/*", "zone_name": "hsrarchive.cc" }
       ],
@@ -28,6 +30,9 @@
     },
     "production": {
       "name": "hsr-database-player-production",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "hsrarchive.cc/api/player/*", "zone_name": "hsrarchive.cc" }],
       "version_metadata": { "binding": "VERSION" }
     }
   }

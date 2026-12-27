@@ -9,7 +9,6 @@ export default ts.config(
     ignores: [
       '.svelte-kit/**',
       '.upstream/**',
-      '.vercel/**',
       '.wrangler/**',
       'build/**',
       'node_modules/**',

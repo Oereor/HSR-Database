@@ -35,7 +35,6 @@ Thumbs.db
 Desktop.ini
 
 # Local deployment-platform state
-.vercel/
 .wrangler/
 .netlify/
 .upstream/

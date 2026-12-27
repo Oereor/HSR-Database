@@ -44,7 +44,7 @@ pnpm dev
 `predev` 依次执行 `messages:compile`、`data:ensure` 与 `assets:ensure`，先准备站点消息，再准备或复用生成数据和视觉资源；启动后以终端实际地址为准。
 本地开发可在视觉源不可用或缺图时继续使用可用图片和问号占位。用 `pnpm assets:verify` 严格校验落盘资产。在 `data/audit/asset-coverage.json` 查看覆盖、已核准的空用途以及意外缺图原因。
 
-从 sibling 开发数据切回正式构建时，可清除显式游戏数据路径并单独运行准备步骤。prebuild 先解析锁定的数据和资产，再编译消息、准备数据和资产并校验 V2。已有匹配 pin 的本地 HSR-Assets checkout 可离线使用。CI 和 Vercel 将资产检出到 `.upstream/HSR-Assets`。
+从 sibling 开发数据切回正式构建时，可清除显式游戏数据路径并单独运行准备步骤。prebuild 先解析锁定的数据和资产，再编译消息、准备数据和资产并校验 V2。已有匹配 pin 的本地 HSR-Assets checkout 可离线使用。GitHub Actions 将资产检出到 `.upstream/HSR-Assets`。
 
 内容图片缺失或加载失败时，共享组件使用资产 manifest 中的 `utility:missing-image`。256×256 的 PNG 原样投影，并按图片框尺寸显示。装饰性图片仍可静默省略。正式构建必须具备完整可校验的占位图，原图覆盖仍按各自需求和已审核的逐项豁免判定。
 
@@ -57,7 +57,7 @@ pnpm relic-score:farming:validate
 正式构建校验锁定来源、权重审查状态和自然遗器概率模型。浏览器按实际配装计算副词条分布，更新角色权重只需重新生成站点数据。
 
 联网操作先确认代理端口，再配置进程代理变量；本地通常使用 7890，以 [AGENTS.md](../AGENTS.md#internet-connectivity) 为准。
-不要把代理、私有路径、token 或本地 `.vercel/` 状态提交到仓库。
+不要把代理、私有路径、token 或本地 `.wrangler/` 状态提交到仓库。
 
 ## Windows 上游准备诊断
 
@@ -134,12 +134,12 @@ try { pnpm run prebuild } finally { Remove-Item Env:GIT_TRACE2_EVENT }
 `pnpm format` 是全仓写入命令，不作为定向维护的默认步骤。
 
 发布边界的 `pnpm ci:validate` 已涵盖完整数据、资源、type/lint/unit、静态构建及输出验证，不重复执行其子门禁。
-GitHub main PR 随后复用 build 执行 smoke；本地复用方式见[部署指南](vercel-deployment-foundation.md#本地验证与清理)。
-远端部署只按明确需要执行，纯文档整理不触发 Preview 或 Production。
+GitHub 的 main PR 及正式分支 push 会复用 build 执行对应的 E2E 和发布检查。develop 和 main 的 push 分别触发 Preview 和 Production，含纯文档提交。[Cloudflare 部署指南](cloudflare-deployment.md#cicd-触发矩阵)
 
 ## 专题操作入口
 
-- 部署、CI、上游候选更新：[部署与 CI](vercel-deployment-foundation.md)。
+- Cloudflare 发布与 CI。[部署指南](cloudflare-deployment.md)
+- 上游候选及 PR 审核。[数据更新指南](upstream-maintenance.md)
 - 官方名称刷新与人工别名：[搜索维护](search-v2.md)。
 - 中英文 UI 消息：[站点消息](site-ui-messages.md)。
 - Profile 审核与概率模型校验见 [遗器评分维护](relic-score-feature/README.md)。
@@ -159,7 +159,7 @@ node --import tsx docs/investigations/endgame-occurrence-architecture/scripts/ve
 
 ## 专属光锥关联
 
-更新入口在隔离目录准备候选，同一次执行刷新专属光锥、官方名称和别名骨架。审核 PR 中的新增 AvatarID / EquipmentID、候选缺图、警告及角色权重例外。详见 [游戏版本更新](vercel-deployment-foundation.md#游戏版本更新)。
+更新入口在隔离目录准备候选，同一次执行刷新专属光锥、官方名称和别名骨架。审核 PR 中的新增 AvatarID / EquipmentID、候选缺图、警告及角色权重例外。详见 [游戏版本更新](upstream-maintenance.md#候选检查和审核)。
 
 本地使用与锁文件一致的完整 `HSR_DATA_ROOT`，默认指向相邻 TurnBasedGameData。运行 `pnpm data:signature-light-cones:audit` 只读核对，再用 `pnpm data:signature-light-cones:update` 追加有效限定关系。输出中的 pools 为角色池 ID，对应光锥池 ID 加 1000。复刻、推荐变化和历史池缺失不会覆盖旧值。若出现冲突，先核对原始卡池类型和预制体路径，再修正解析规则并重新运行。常驻组仅由维护者确认修改。更新后执行 `pnpm data:ensure` 和 `pnpm data:validate:full`。
 
@@ -188,7 +188,7 @@ title: '更新标题'
 
 ## 首页版本快照
 
-首页在构建期比较当前数据与上一游戏版本的稳定实体 ID。`pnpm upstreams:update` 在写入新 lock 前自动准备 `data/homepage/<pin SHA>.json`；自动化更新 PR 同时提交快照。普通 CI 和 Vercel 构建离线读取快照，缺失或摘要不符时明确失败，不依赖 shallow checkout 中的历史。
+首页在构建期比较当前数据与上一游戏版本的稳定实体 ID。`pnpm upstreams:update` 在写入新 lock 前自动准备 `data/homepage/<pin SHA>.json`；自动化更新 PR 同时提交快照。CI 和 Cloudflare 发布构建离线读取快照，缺失或摘要不符时明确失败，不依赖 shallow checkout 中的历史。
 
 单独刷新当前 pin 使用 `pnpm homepage:refresh`。本地已有完整上游历史时可使用 `pnpm homepage:refresh --source-root ../TurnBasedGameData`，该入口只读取外部仓库。网络入口沿 GitHub 第一父链查找上一实际游戏版本，需要新基线时只下载五张身份表。设置 `GITHUB_TOKEN` 可使用认证 API 配额。本机网络操作需按环境设置代理（Node 24 使用 `NODE_USE_ENV_PROXY=1` 与 `HTTPS_PROXY`），不得绕过代理规则。提交生成快照后再运行数据生成。
 

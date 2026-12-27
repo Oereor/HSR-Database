@@ -56,7 +56,7 @@ pnpm data:search-names:check
 
 skeleton sync 只读取 tracked 官方快照，为缺失 AvatarID 插入空数组，保留已有 alias 字符串、数组顺序、转义、空白与换行。
 没有新 ID 时不写入；stale/非法 ID、非法 schema 或 alias 在写入前失败，由维护者处理，不自动删除旧 entry。
-审阅两份 metadata 的实际 diff，再按[上游维护流程](vercel-deployment-foundation.md#上游与-enemy-snapshot-维护)验证。
+审阅两份 metadata 的实际 diff，再按[上游维护流程](upstream-maintenance.md#候选检查和审核)验证。
 `data:ensure`、validator 与 deployment profile 只校验人工文件，不同步或填写它。
 
 Development 与完整 CI profile 在输入准备后执行名称 check；Production 使用 build-input integrity gate，不执行独立名称 check 或完整语义审计。

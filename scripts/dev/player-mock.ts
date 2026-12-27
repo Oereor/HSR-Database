@@ -66,7 +66,6 @@ export function playerMockEnabled(command: string, mode: string, env: NodeJS.Pro
     mode === 'development' &&
     env.PLAYER_MOCK_ENABLED === '1' &&
     !env.CI &&
-    !env.VERCEL &&
     env.NODE_ENV !== 'production'
   );
 }

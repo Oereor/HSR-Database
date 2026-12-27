@@ -29,7 +29,6 @@ describe('localhost player mock', () => {
       ['build', 'development', {}],
       ['serve', 'production', {}],
       ['serve', 'development', { CI: '1' }],
-      ['serve', 'development', { VERCEL: '1' }],
       ['serve', 'development', { NODE_ENV: 'production' }]
     ] as const)
       expect(playerMockEnabled(command, mode, { ...env, ...extra })).toBe(false);
@@ -46,7 +45,6 @@ describe('localhost player mock', () => {
       const response = await handleLocalPlayerRequest(request(), directory);
       expect(response.status).toBe(200);
       expect(response.headers.get('Cache-Control')).toBe('no-store');
-      expect(response.headers.has('Vercel-CDN-Cache-Control')).toBe(false);
       expect(response.headers.get('X-HSR-Player-Format')).toBe('enka-v1');
       expect(await response.text()).toBe(fixture);
       await writeFile(file, '{invalid private payload');

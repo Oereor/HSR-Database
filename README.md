@@ -21,7 +21,7 @@
 SvelteKit / Svelte、TypeScript、Vite、Tailwind CSS、Paraglide、FlexSearch 与 pnpm。
 
 资料页面为静态构建，无需实时依赖上游的数据仓库。
-Cloudflare Player Worker 通过同源 `/api/player/` 查询 Enka.Network。浏览器 Worker 解析资料、计算属性和遗器评分。
+Cloudflare Workers 是正式部署平台。静态站提供资料页面，Player Worker 通过同源 `/api/player/` 查询 Enka.Network。浏览器 Worker 解析资料、计算属性和遗器评分。
 
 ## 快速本地启动
 
@@ -38,7 +38,7 @@ pnpm dev
 
 ## 文档
 
-从[文档导航](docs/README.md)进入架构、部署 CI、搜索与专题维护指南。
+从文档导航进入架构、搜索与专题维护指南。[文档导航](docs/README.md) · [Cloudflare CI/CD](docs/cloudflare-deployment.md) · [数据更新](docs/upstream-maintenance.md)
 使用 Agent 辅助开发时，仓库修改与验证约束见 [AGENTS.md](AGENTS.md)；详细实施与历史测量保存在 `docs/`。
 
 ## 数据来源与致谢

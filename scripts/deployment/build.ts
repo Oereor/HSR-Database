@@ -65,21 +65,9 @@ function requestedProfile(args: string[]): BuildProfile | undefined {
   throw new Error(`未知 build profile：${value || '(empty)'}`);
 }
 
-function resolveBuildProfile(
-  environment: NodeJS.ProcessEnv,
-  explicit?: BuildProfile
-): BuildProfile {
-  if (explicit) return explicit;
-  const vercelEnv = environment.VERCEL_ENV?.trim();
-  if (!vercelEnv) return 'production';
-  if (vercelEnv === 'production') return 'production';
-  if (vercelEnv === 'preview' || vercelEnv === 'development') return 'preview';
-  throw new Error(`无法从 VERCEL_ENV=${vercelEnv} 解析 build profile`);
-}
-
 function deploymentBuildVersion(env: NodeJS.ProcessEnv): string {
-  for (const candidate of [env.VERCEL_GIT_COMMIT_SHA, env.GITHUB_SHA])
-    if (candidate && /^[0-9a-f]{40}$/i.test(candidate)) return candidate.toLowerCase();
+  const sha = env.GITHUB_SHA;
+  if (sha && /^[0-9a-f]{40}$/i.test(sha)) return sha.toLowerCase();
   return execFileSync(
     'git',
     ['-c', `safe.directory=${siteRoot.replaceAll('\\', '/')}`, 'rev-parse', 'HEAD'],
@@ -87,16 +75,14 @@ function deploymentBuildVersion(env: NodeJS.ProcessEnv): string {
   ).trim();
 }
 
-export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promise<void> {
+export async function runDeploymentBuild(profile: BuildProfile = 'production'): Promise<void> {
   const overallStarted = performance.now();
   const timings: StageTiming[] = [];
-  const profile = resolveBuildProfile(process.env, explicitProfile);
   const fullIntegrity = profile === 'production' || profile === 'ci';
   const repositoryChecks = profile === 'development' || profile === 'ci';
   const cloudflare = cloudflareTarget(process.env.HSR_CLOUDFLARE_TARGET);
 
   console.log(`[deploy] profile=${profile}`);
-  console.log(`[deploy] VERCEL_ENV=${process.env.VERCEL_ENV?.trim() || 'unavailable'}`);
 
   const timed = async <T>(label: string, operation: () => Promise<T>): Promise<T> => {
     const started = performance.now();
@@ -120,9 +106,7 @@ export async function runDeploymentBuild(explicitProfile?: BuildProfile): Promis
       env: {
         ...process.env,
         HSR_BUILD_VERSION: deploymentBuildVersion(process.env),
-        ...(cloudflare
-          ? { VITE_HSR_CLOUDFLARE: '1', PUBLIC_SITE_URL: 'https://hsrarchive.cc' }
-          : {})
+        ...(cloudflare ? { PUBLIC_SITE_URL: 'https://hsrarchive.cc' } : {})
       },
       stage: timed,
       parallelPrerequisites: true,
