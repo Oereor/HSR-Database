@@ -5,7 +5,6 @@ import {
 import { gameTextToPlain } from './domain/game-text';
 import { localizedNavigationItems } from './navigation';
 import { canonicalHref, localizedHref } from './i18n/routing';
-import { siteName } from './site';
 import { m } from './paraglide/messages.js';
 import type { Locale } from './paraglide/runtime.js';
 import type { WithTrailblazerText } from './domain/trailblazer';
@@ -39,7 +38,9 @@ export function resolveBreadcrumbs({
   status?: number;
   comparisonBaseForm?: boolean;
 }): BreadcrumbItem[] {
-  const items: BreadcrumbItem[] = [{ label: siteName(locale), href: localizedHref('/', locale) }];
+  const items: BreadcrumbItem[] = [
+    { label: m.breadcrumb_home({}, { locale }), href: localizedHref('/', locale) }
+  ];
   const add = (label: string, href?: string) =>
     items.push({
       label: gameTextToPlain(label),

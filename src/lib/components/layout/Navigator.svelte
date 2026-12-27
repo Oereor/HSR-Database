@@ -33,7 +33,7 @@
   const trainPartyIconUrl = getBrandIconUrl('train-party');
   const changelogIconUrl = getUtilityIconUrl('changelog');
   const homeHref = localizedHref('/');
-  const name = siteName();
+  const name = $derived(siteName(locale));
   const revision = $derived(siteVersion.dataRevision);
   const versionLabel = $derived(
     siteVersion.gameVersion

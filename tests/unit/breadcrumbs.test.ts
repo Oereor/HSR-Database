@@ -3,7 +3,9 @@ import { resolveBreadcrumbs, type BreadcrumbData } from '../../src/lib/breadcrum
 import type { DecimalString } from '../../src/lib/domain/endgame';
 import type { Enemy } from '../../src/lib/domain/types';
 import { localizedHref } from '../../src/lib/i18n/routing';
+import { m } from '../../src/lib/paraglide/messages.js';
 import type { Locale } from '../../src/lib/paraglide/runtime.js';
+import { siteName } from '../../src/lib/site';
 
 const resolve = (
   routeId: string | null,
@@ -21,6 +23,8 @@ describe.each(['zh-CN', 'en'] as const)('route breadcrumbs (%s)', (locale) => {
       expect(items).toHaveLength(route === '/' ? 1 : 2);
       expect(items.at(-1)?.href).toBeUndefined();
       expect(items.every(({ label }) => label.trim())).toBe(true);
+      expect(items[0].label).toBe(m.breadcrumb_home({}, { locale }));
+      expect(items[0].label).not.toBe(siteName(locale));
     }
   );
 

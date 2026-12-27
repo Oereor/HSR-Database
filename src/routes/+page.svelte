@@ -39,14 +39,20 @@
     (id) => getLightConePortraitUrl(id) ?? getLightConePreviewUrl(id)
   );
   $: version = data.siteVersion.gameVersion ?? data.homepage.gameVersion;
-  const name = siteName();
+  $: name = siteName(data.locale);
 </script>
 
 <svelte:head>
   <title>{name}</title>
-  <meta name="description" content={m.home_meta_description()} />
+  <meta
+    name="description"
+    content={m.home_meta_description({ siteName: name }, { locale: data.locale })}
+  />
   <meta property="og:title" content={name} />
-  <meta property="og:description" content={m.home_og_description()} />
+  <meta
+    property="og:description"
+    content={m.home_og_description({ siteName: name }, { locale: data.locale })}
+  />
 </svelte:head>
 
 <div class="homepage">
@@ -57,24 +63,7 @@
         {m.home_hero_eyebrow({}, { locale: data.locale })}
       </p>
       <div class="home-hero__title-group flex min-w-0 items-end gap-4">
-        <h1
-          id="home-title"
-          class="min-w-0"
-          aria-label={m.home_hero_title({}, { locale: data.locale })}
-        >
-          {#if data.locale === 'zh-CN'}
-            <span class="home-hero__game-title block">
-              {m.home_hero_game_title({}, { locale: data.locale })}
-            </span>
-            <span class="home-hero__archive-title block">
-              {m.home_hero_archive_title({}, { locale: data.locale })}
-            </span>
-          {:else}
-            <span class="home-hero__english-title block">
-              {m.home_hero_title({}, { locale: data.locale })}
-            </span>
-          {/if}
-        </h1>
+        <h1 id="home-title" class="min-w-0">{name}</h1>
         <div class="home-hero__version grid shrink-0 gap-1">
           <span class="home-hero__version-label">
             {m.home_hero_data_version({}, { locale: data.locale })}
@@ -225,23 +214,11 @@
     margin: 0;
     color: var(--text-primary);
     letter-spacing: -0.015em;
-    font-weight: 600;
+    font-size: clamp(2rem, 10cqi, 4.75rem);
+    font-weight: var(--font-hero-title-weight);
     line-height: 1.05;
     text-wrap: balance;
-  }
-  .home-hero__game-title {
-    margin-bottom: var(--space-2);
-    font-size: clamp(0.875rem, 5cqi, 1.875rem);
-    line-height: 1.4;
-  }
-  .home-hero__archive-title {
-    font-size: clamp(2.75rem, 16cqi, 5.5rem);
-    font-weight: var(--font-hero-title-weight);
-    letter-spacing: 0.025em;
-  }
-  .home-hero__english-title {
-    font-size: clamp(2rem, 10cqi, 4rem);
-    line-height: 1.1;
+    overflow-wrap: anywhere;
   }
   .home-hero p {
     margin: 0;
@@ -358,14 +335,8 @@
       flex-direction: column;
       align-items: flex-start;
     }
-    .home-hero__game-title {
-      font-size: clamp(1rem, 5cqi, 1.5rem);
-    }
-    .home-hero__archive-title {
-      font-size: clamp(3.25rem, 20cqi, 5rem);
-    }
-    .home-hero__english-title {
-      font-size: clamp(2.5rem, 12cqi, 3.5rem);
+    .home-hero h1 {
+      font-size: clamp(2.25rem, 11cqi, 3.5rem);
     }
     .home-hero__version {
       margin-bottom: 0;
