@@ -9,7 +9,6 @@ import {
   computeDataRevision,
   validateGeneratedArtifacts
 } from './data/generated-artifacts.js';
-import { publishGeneratedTrees } from './data/sync.js';
 import { buildEnvironment } from './deployment/asset-env.js';
 import { prepareFormalBuild, readBuildManifest } from './deployment/formal-preparation.js';
 import { cleanCheckoutTree } from './deployment/git.js';
@@ -175,6 +174,7 @@ async function maintain({ locked, force, prior }: MaintenanceOptions, env = proc
               if ((await readOptional(path.join(siteRoot, relative))) !== contents)
                 throw new Error('Final generation input changed: ' + relative);
             await validateGeneratedArtifacts(manifest, staged.roots);
+            const { publishGeneratedTrees } = await import('./data/sync.js');
             await publishGeneratedTrees(staged.roots.generated, staged.roots.staticGenerated);
             reused = true;
           } catch (error) {

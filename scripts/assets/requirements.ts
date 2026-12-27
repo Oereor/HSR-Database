@@ -14,7 +14,7 @@ import {
   type VisualAssetUse
 } from '../../src/lib/domain/visual-assets.js';
 import { ENDGAME_MODES, ENDGAME_MODE_META } from '../../src/lib/domain/endgame-view.js';
-import { NAVIGATION_ICON_KEYS } from '../../src/lib/navigation.js';
+import { NAVIGATION_ICON_KEYS } from '../../src/lib/domain/navigation-icons.js';
 import {
   assertTrainingSharedData,
   assertCharacterTrainingData
