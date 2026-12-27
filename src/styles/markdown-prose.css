@@ -1,0 +1,160 @@
+.markdown-prose {
+  color: var(--text-body);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.markdown-prose > * + * {
+  margin-block-start: 0.85em;
+}
+
+.markdown-prose :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--foreground);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.markdown-prose :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-block-start: 1.55em;
+}
+
+.markdown-prose h1 {
+  font-size: 1.625em;
+}
+
+.markdown-prose h2 {
+  font-size: 1.375em;
+}
+
+.markdown-prose h3 {
+  font-size: 1.2em;
+}
+
+.markdown-prose h4 {
+  font-size: 1.075em;
+}
+
+.markdown-prose h5 {
+  font-size: 1em;
+}
+
+.markdown-prose h6 {
+  font-size: 0.925em;
+}
+
+.markdown-prose :is(ul, ol) {
+  padding-inline-start: 1.65em;
+  list-style-position: outside;
+}
+
+.markdown-prose ul {
+  list-style-type: disc;
+}
+
+.markdown-prose ul ul {
+  list-style-type: circle;
+}
+
+.markdown-prose ul ul ul {
+  list-style-type: square;
+}
+
+.markdown-prose ol {
+  list-style-type: decimal;
+}
+
+.markdown-prose li + li,
+.markdown-prose li > :is(ul, ol),
+.markdown-prose li p + p {
+  margin-block-start: 0.35em;
+}
+
+.markdown-prose li::marker {
+  color: var(--muted-foreground);
+}
+
+.markdown-prose b,
+.markdown-prose strong {
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.markdown-prose em {
+  font-style: italic;
+}
+
+.markdown-prose a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.markdown-prose a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.markdown-prose blockquote {
+  border-inline-start: 0.2rem solid var(--border-strong);
+  padding-inline-start: 1em;
+  color: var(--muted-foreground);
+}
+
+.markdown-prose blockquote > * + * {
+  margin-block-start: 0.65em;
+}
+
+.markdown-prose hr {
+  margin-block: 1.4em;
+  border-color: var(--border);
+}
+
+.markdown-prose :is(code, pre) {
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.markdown-prose code {
+  padding: 0.12em 0.3em;
+  font-size: 0.9em;
+}
+
+.markdown-prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.75em 1em;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.markdown-prose pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown-prose .markdown-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.markdown-prose table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.markdown-prose :is(th, td) {
+  min-width: 6.5em;
+  max-width: 24em;
+  border: 1px solid var(--border);
+  padding: 0.45em 0.65em;
+  text-align: start;
+  vertical-align: top;
+}
+
+.markdown-prose th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 650;
+}

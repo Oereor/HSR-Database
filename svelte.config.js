@@ -1,6 +1,7 @@
 import adapter from '@sveltejs/adapter-static';
 import { mdsvex } from 'mdsvex';
 import { readFileSync } from 'node:fs';
+import { markdownOptions } from './markdown.config.js';
 
 const manifest = JSON.parse(
   readFileSync(new URL('./src/lib/generated/manifest.json', import.meta.url), 'utf8')
@@ -15,7 +16,7 @@ const deploymentVersion = process.env.HSR_BUILD_VERSION?.trim();
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
   extensions: ['.svelte', '.svx'],
-  preprocess: [mdsvex({ extensions: ['.svx'] })],
+  preprocess: [mdsvex(markdownOptions)],
   kit: {
     adapter: adapter({ fallback: '404.html' }),
     prerender: { entries: ['*', ...publicEntries] },

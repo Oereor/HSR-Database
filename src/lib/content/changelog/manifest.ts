@@ -6,15 +6,15 @@ export interface ChangelogMetadata {
   title: string;
 }
 
-export interface DiscoveredChangelogSource<TModule> {
+export interface ChangelogSource {
   source: string;
-  load: () => Promise<TModule>;
+  title: string;
 }
 
-export interface ChangelogManifestEntry<TModule> {
+export interface ChangelogIndexEntry {
   id: string;
   date: string;
-  locales: Record<ChangelogLocale, DiscoveredChangelogSource<TModule>>;
+  titles: Record<ChangelogLocale, string>;
 }
 
 const sourcePattern = /^\.\/(zh-CN|en)\/(\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*)\.svx$/;
@@ -44,46 +44,36 @@ export function validateChangelogMetadata(metadata: unknown, source: string): Ch
   return { title: title.trim() };
 }
 
-export function discoverChangelogSources<TModule>(
-  moduleLoaders: Readonly<Record<string, () => Promise<TModule>>>
-): DiscoveredChangelogSource<TModule>[] {
-  return Object.entries(moduleLoaders)
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([source, load]) => ({ source, load }));
-}
-
-export function buildChangelogManifest<TModule>(
-  sources: readonly DiscoveredChangelogSource<TModule>[]
-): ChangelogManifestEntry<TModule>[] {
+export function buildChangelogIndex(sources: readonly ChangelogSource[]): ChangelogIndexEntry[] {
   const entries = new Map<
     string,
     {
       date: string;
-      locales: Partial<Record<ChangelogLocale, DiscoveredChangelogSource<TModule>>>;
+      titles: Partial<Record<ChangelogLocale, string>>;
     }
   >();
 
-  for (const discoveredSource of sources) {
-    const { source } = discoveredSource;
+  for (const { source, title } of sources) {
     const match = source.match(sourcePattern);
     if (!match) fail(source, 'path must match ./<zh-CN|en>/YYYY-MM-DD-lowercase-kebab-slug.svx');
     const [, localeValue, id] = match;
     const locale = localeValue as ChangelogLocale;
     const date = validateDate(id.slice(0, 10), source);
-    const entry = entries.get(id) ?? { date, locales: {} };
-    if (entry.locales[locale]) fail(source, `duplicate ${locale} source for entry ${id}`);
-    entry.locales[locale] = discoveredSource;
+    const entry = entries.get(id) ?? { date, titles: {} };
+    if (entry.titles[locale] !== undefined)
+      fail(source, `duplicate ${locale} source for entry ${id}`);
+    entry.titles[locale] = title;
     entries.set(id, entry);
   }
 
   return [...entries.entries()]
     .map(([id, entry]) => {
-      const missing = CHANGELOG_LOCALES.filter((locale) => !entry.locales[locale]);
+      const missing = CHANGELOG_LOCALES.filter((locale) => entry.titles[locale] === undefined);
       if (missing.length) fail(id, `missing locale counterpart: ${missing.join(', ')}`);
       return {
         id,
         date: entry.date,
-        locales: entry.locales as Record<ChangelogLocale, DiscoveredChangelogSource<TModule>>
+        titles: entry.titles as Record<ChangelogLocale, string>
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

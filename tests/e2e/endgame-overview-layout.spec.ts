@@ -4,13 +4,6 @@ for (const prefix of ['', '/en']) {
   test(`endgame overview and mode navigation ${prefix || 'zh-CN'}`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.setFixedTime(new Date('2026-09-09T00:00:00+08:00'));
-    await page.addInitScript(() => {
-      const date = new Date();
-      localStorage.setItem(
-        'hsrarchive:changelog-dismissed-date',
-        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-      );
-    });
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${prefix}/endgame/`);

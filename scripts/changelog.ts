@@ -1,19 +1,21 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { compile } from 'mdsvex';
+import type { Plugin } from 'vite';
 import {
-  buildChangelogManifest,
+  buildChangelogIndex,
+  CHANGELOG_LOCALES,
   validateChangelogMetadata,
-  type DiscoveredChangelogSource
+  type ChangelogIndexEntry,
+  type ChangelogSource
 } from '../src/lib/content/changelog/manifest.js';
 
 const siteRoot = path.resolve(import.meta.dirname, '..');
 const changelogRoot = path.join(siteRoot, 'src', 'lib', 'content', 'changelog');
-const locales = ['zh-CN', 'en'] as const;
 
-export async function validateChangelogFiles(root = changelogRoot): Promise<void> {
-  const sources: DiscoveredChangelogSource<void>[] = [];
-  for (const locale of locales) {
+export async function readChangelogIndex(root = changelogRoot): Promise<ChangelogIndexEntry[]> {
+  const sources: ChangelogSource[] = [];
+  for (const locale of CHANGELOG_LOCALES) {
     const localeRoot = path.join(root, locale);
     const entries = await readdir(localeRoot, { withFileTypes: true });
     for (const entry of entries) {
@@ -24,9 +26,40 @@ export async function validateChangelogFiles(root = changelogRoot): Promise<void
         filename,
         extension: '.svx'
       });
-      validateChangelogMetadata(compiled?.data?.fm, source);
-      sources.push({ source, load: async () => undefined });
+      const { title } = validateChangelogMetadata(compiled?.data?.fm, source);
+      sources.push({ source, title });
     }
   }
-  buildChangelogManifest(sources);
+  return buildChangelogIndex(sources);
+}
+
+export function changelogIndexPlugin(): Plugin {
+  const moduleId = 'virtual:changelog-index';
+  const resolvedId = '\0' + moduleId;
+  let index: Promise<ChangelogIndexEntry[]> | undefined;
+
+  return {
+    name: 'changelog-content-contract',
+    async buildStart() {
+      await (index = readChangelogIndex());
+    },
+    resolveId(id) {
+      if (id === moduleId) return resolvedId;
+    },
+    async load(id) {
+      if (id === resolvedId) {
+        return `export default ${JSON.stringify(await (index ??= readChangelogIndex()))};`;
+      }
+    },
+    async hotUpdate({ file, modules }) {
+      if (
+        !file.endsWith('.svx') ||
+        !file.replaceAll('\\', '/').startsWith(changelogRoot.replaceAll('\\', '/') + '/')
+      )
+        return;
+      await (index = readChangelogIndex());
+      const indexModule = this.environment.moduleGraph.getModuleById(resolvedId);
+      if (indexModule) return [...modules, indexModule];
+    }
+  };
 }

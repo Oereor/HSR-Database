@@ -1,33 +1,41 @@
-export const CHANGELOG_DISMISSED_DATE_KEY = 'hsrarchive:changelog-dismissed-date';
+export const CHANGELOG_READ_IDS_KEY = 'hsrarchive:changelog-read-ids';
 
-export interface DateLike {
-  getFullYear(): number;
-  getMonth(): number;
-  getDate(): number;
+export function readChangelogIds(
+  storage: Pick<Storage, 'getItem'> | undefined
+): Set<string> | null {
+  try {
+    const value = storage?.getItem(CHANGELOG_READ_IDS_KEY);
+    if (value == null) return null;
+    const ids: unknown = JSON.parse(value);
+    return Array.isArray(ids) && ids.every((id) => typeof id === 'string') ? new Set(ids) : null;
+  } catch {
+    return null;
+  }
 }
 
-export function localDateKey(date: DateLike = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+export function nextUnreadChangelogId(
+  orderedIds: readonly string[],
+  readIds: ReadonlySet<string> | null
+): string | undefined {
+  return orderedIds.find((id) => !readIds?.has(id));
 }
 
-export function shouldAutoOpenChangelog(
-  entriesCount: number,
-  dismissedDate: string | null | undefined,
-  today = localDateKey()
-): boolean {
-  return entriesCount > 0 && dismissedDate !== today;
+export function acknowledgeChangelogEntries(
+  orderedIds: readonly string[],
+  readIds: ReadonlySet<string> | null,
+  displayedIds: ReadonlySet<string>
+): ReadonlySet<string> | null {
+  if (!displayedIds.size) return readIds;
+  return new Set([...(readIds ?? orderedIds.slice(1)), ...displayedIds]);
 }
 
-export function dismissChangelogForToday(
+export function saveChangelogIds(
   storage: Pick<Storage, 'setItem'> | undefined,
-  today = localDateKey()
+  ids: ReadonlySet<string>
 ): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(CHANGELOG_DISMISSED_DATE_KEY, today);
+    storage.setItem(CHANGELOG_READ_IDS_KEY, JSON.stringify([...ids]));
     return true;
   } catch {
     return false;

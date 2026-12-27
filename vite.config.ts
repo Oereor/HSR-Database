@@ -1,5 +1,5 @@
 import { validateSiteMessageFiles } from './scripts/messages.js';
-import { validateChangelogFiles } from './scripts/changelog.js';
+import { changelogIndexPlugin } from './scripts/changelog.js';
 import messageOptions from './paraglide.config.js';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
@@ -20,16 +20,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           )
         ]
       : []),
-    {
-      name: 'changelog-content-contract',
-      async buildStart() {
-        await validateChangelogFiles();
-      },
-      async handleHotUpdate(context) {
-        if (context.file.replaceAll('\\', '/').includes('/src/lib/content/changelog/'))
-          await validateChangelogFiles();
-      }
-    },
+    changelogIndexPlugin(),
     {
       name: 'site-message-contract',
       async buildStart() {

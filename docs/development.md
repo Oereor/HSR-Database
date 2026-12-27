@@ -179,12 +179,12 @@ en/YYYY-MM-DD-lowercase-kebab-slug.svx
 title: '更新标题'
 ---
 
-这里写本语言的更新内容，可使用 Markdown、列表和链接。
+这里写本语言的更新内容。正文可使用 Markdown 标题、列表、链接、引用、代码和表格。用缩进编写嵌套列表。
 ```
 
-标题包含冒号等 YAML 特殊字符时加引号。不要维护额外索引或只添加一种语言。
-现有 Vite 插件在 dev/build 中发现并验证日期、重复 ID、标题与语言配对；deployment profile 也经过同一 Vite 构建。
-开发服务器未发现新文件时重启。契约见[架构的 Changelog workflow](architecture/localization-and-data-generation.md#changelog-workflow)。
+标题包含冒号等 YAML 特殊字符时加引号。一次提交同时添加两个语言文件。为同一天发布的不同更新使用不同的 slug，并在更正文案时保留已发布的文件名。已读状态使用两种语言共享的 ID。
+
+Vite 在开发与构建时校验日期、重复 ID、标题和语言配对，并自动生成标题索引。更新日志按日期倒序、同日按 ID 升序排列。正文在选中条目时加载。编写后在两种语言下打开对话框，检查日期、列表层级与窄屏排版。[Changelog workflow](architecture/localization-and-data-generation.md#changelog-workflow)
 
 ## 首页版本快照
 

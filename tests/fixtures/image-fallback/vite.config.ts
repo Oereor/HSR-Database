@@ -1,14 +1,20 @@
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { mdsvex } from 'mdsvex';
 import { defineConfig } from 'vite';
+import { markdownOptions } from '../../../markdown.config.js';
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   resolve: { alias: { $lib: fileURLToPath(new URL('../../../src/lib', import.meta.url)) } },
   plugins: [
     tailwindcss(),
-    svelte({ configFile: false }),
+    svelte({
+      configFile: false,
+      extensions: ['.svelte', '.svx'],
+      preprocess: [mdsvex(markdownOptions)]
+    }),
     {
       name: 'image-hydration-fixture',
       configureServer(server) {

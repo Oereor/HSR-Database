@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './theme.css';
+@import './markdown-prose.css';
 
 :root {
   --space-1: 0.25rem;

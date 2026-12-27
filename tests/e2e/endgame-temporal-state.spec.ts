@@ -7,13 +7,6 @@ test.use({ timezoneId: 'Asia/Shanghai' });
 async function installClock(page: Page, time = before) {
   await page.clock.install({ time });
   await page.clock.pauseAt(time);
-  await page.addInitScript(() => {
-    const date = new Date();
-    localStorage.setItem(
-      'hsrarchive:changelog-dismissed-date',
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-    );
-  });
 }
 
 async function openReady(page: Page, url: string) {

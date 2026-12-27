@@ -1,10 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 import { previewOrigin } from './scripts/dev/preview-address.js';
+import { CHANGELOG_READ_IDS_KEY } from './src/lib/domain/changelog.js';
 
-const today = new Date();
-const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
-  today.getDate()
-).padStart(2, '0')}`;
+const changelogIds = readdirSync(new URL('./src/lib/content/changelog/zh-CN/', import.meta.url))
+  .filter((file) => file.endsWith('.svx'))
+  .map((file) => file.slice(0, -4));
 const localMock = process.env.PLAYER_MOCK_ENABLED === '1';
 const baseURL = localMock ? 'http://127.0.0.1:4174' : previewOrigin;
 const reuseBuild = process.env.PLAYWRIGHT_REUSE_BUILD === '1';
@@ -22,7 +23,7 @@ export default defineConfig({
       origins: [
         {
           origin: baseURL,
-          localStorage: [{ name: 'hsrarchive:changelog-dismissed-date', value: localDate }]
+          localStorage: [{ name: CHANGELOG_READ_IDS_KEY, value: JSON.stringify(changelogIds) }]
         }
       ]
     }
