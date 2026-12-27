@@ -115,15 +115,22 @@ if (url) {
     env: preview ? 'preview' : 'production'
   });
   const assets = config.assets;
+  const target = preview ? 'preview' : 'production';
+  const hostname = preview ? 'cf-preview.hsrarchive.cc' : 'hsrarchive.cc';
   assert.ok(config.name && config.compatibility_date && assets?.directory && !config.main);
   assert.ok(!assets.run_worker_first, 'Static assets must bypass application Workers');
   assert.ok(player.main, 'Expected a separate Player API Worker');
+  assert.equal(config.name, `hsr-database-static-${target}`);
+  assert.equal(player.name, `hsr-database-player-${target}`);
+  for (const worker of [config, player]) {
+    assert.equal(worker.workers_dev, false);
+    assert.equal(worker.preview_urls, false);
+  }
+  assert.deepEqual(config.routes, [{ pattern: hostname, custom_domain: true }]);
   assert.deepEqual(
-    player.routes ?? [],
-    preview
-      ? [{ pattern: 'cf-preview.hsrarchive.cc/api/player/*', zone_name: 'hsrarchive.cc' }]
-      : [],
-    'The Preview Player route must be API-only and Production is staged without a domain'
+    player.routes,
+    [{ pattern: `${hostname}/api/player/*`, zone_name: 'hsrarchive.cc' }],
+    'The Player Worker must serve only its API route'
   );
   const mf = new Miniflare(
     convertV4MiniflareOptions({
