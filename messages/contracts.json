@@ -112,7 +112,7 @@
   "player_character_invalid_uid": [],
   "player_character_unavailable": [],
   "player_character_not_public": [],
-  "player_character_back_to_player": [],
+  "player_character_back_to_player": ["uid"],
   "player_character_promotion": ["promotion"],
   "player_character_stat_elation": [],
   "player_character_stats_unavailable": [],

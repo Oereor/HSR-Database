@@ -60,7 +60,7 @@ for (const prefix of ['', '/en']) {
       await expect(page.locator('[data-player-algorithm-version="3"]')).toBeVisible();
       await expect(page.locator('[data-player-build-score]')).toBeVisible();
       await expect(page.locator('[data-player-relic-piece-score]')).toHaveCount(6);
-      await page.locator('a.back-link').click();
+      await page.locator('.player-detail-return a').click();
       await expect(links).toHaveCount(8);
     }
     expect(calls).toBe(1);

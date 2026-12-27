@@ -81,7 +81,7 @@
   "player_character_invalid_uid": "The player UID is invalid. Static character data is shown below.",
   "player_character_unavailable": "Player data is temporarily unavailable. Static character data is shown below.",
   "player_character_not_public": "This player does not currently showcase this character. Static character data is shown below.",
-  "player_character_back_to_player": "Back to Player Info",
+  "player_character_back_to_player": "Back to Player Info for UID {uid}",
   "player_character_promotion": "Ascension {promotion}",
   "player_character_stat_elation": "Elation",
   "player_character_stats_unavailable": "This player character has no displayable stats.",

@@ -203,7 +203,7 @@ for (const prefix of ['', '/en']) {
       })
     );
     const build = 'area:showcase:position:1:order:0';
-    const back = page.locator('.back-link');
+    const back = page.locator('.player-detail-return a');
     await page.goto(`${prefix}/player/?uid=100000001`);
 
     for (const uid of ['100000001', '100000002']) {
@@ -215,9 +215,10 @@ for (const prefix of ['', '/en']) {
       const characterHref = `${prefix}/characters/1304/?uid=${uid}&build=${encodeURIComponent(build)}&from=player`;
       await page.locator(`a[href="${characterHref}"]`).click();
       await expect(back).toHaveAttribute('href', playerHref);
+      await expect(back).toContainText(uid);
+      await expect(back).toHaveAccessibleName(new RegExp(uid));
       await expect(page.locator('[data-player-stats-panel]')).toBeVisible();
-      await expect(page.locator('.player-context-notice')).toContainText(uid);
-      await expect(page.locator('.player-context-notice a')).toHaveCount(0);
+      await expect(page.locator('.player-context-notice')).not.toContainText(uid);
       await page.reload();
       await expect(back).toHaveAttribute('href', playerHref);
       await page.goBack();
@@ -248,6 +249,7 @@ for (const prefix of ['', '/en']) {
     await expect(page).toHaveURL(`${prefix}/characters/`);
     await page.goForward();
     await expect(page).toHaveURL(ordinaryHref);
+    await expect(back).toHaveCount(0);
     await expect(page.locator('.global-breadcrumb a').last()).toHaveAttribute(
       'href',
       `${prefix}/characters/`
@@ -268,12 +270,40 @@ test('detail back navigation: language switch preserves the Player source and bu
   for (const prefix of ['/en', '']) {
     await switchLanguage(page, prefix ? 'en' : 'zh-CN', `${prefix}/characters/1304/${query}`);
     await expect(page).toHaveURL(`${prefix}/characters/1304/${query}`);
-    await expect(page.locator('.back-link')).toHaveAttribute(
+    await expect(page.locator('.player-detail-return a')).toHaveAttribute(
       'href',
       `${prefix}/player/?uid=100000001`
     );
     await expect(page.locator('[data-player-stats-panel]')).toBeVisible();
   }
+});
+
+test('the Player return link and section navigation stack below the breadcrumb', async ({
+  page
+}) => {
+  const uid = '100000001';
+  await page.route('**/api/player/**', (route) => route.fulfill({ json: playerProfile(uid) }));
+  await page.goto(`/en/characters/1304/?uid=${uid}&from=player`);
+  await expect(page.locator('[data-player-stats-panel]')).toBeVisible();
+  await page.locator('.section-nav a[href="#traces"]').click();
+  await expect(page).toHaveURL(/#traces$/);
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const breadcrumb = document.querySelector('.global-breadcrumb')!.getBoundingClientRect();
+        const back = document.querySelector('.player-detail-return')!.getBoundingClientRect();
+        const nav = document.querySelector('.section-nav')!.getBoundingClientRect();
+        const section = document.getElementById('traces')!.getBoundingClientRect();
+        return (
+          Math.abs(back.top - breadcrumb.bottom) <= 1 &&
+          Math.abs(nav.top - back.bottom) <= 1 &&
+          section.top >= nav.bottom &&
+          section.top - nav.bottom < 32
+        );
+      })
+    )
+    .toBe(true);
 });
 
 for (const prefix of ['', '/en']) {
@@ -460,7 +490,10 @@ test('Player Hero stats keep pane padding stable while loading and falling back'
   const pane = page.locator('.hero-basic-data-pane');
   try {
     await expect(pane.locator(':scope > .data-placeholder')).toBeVisible();
-    await expect(page.locator('.back-link')).toHaveAttribute('href', '/player/?uid=100000503');
+    await expect(page.locator('.player-detail-return a')).toHaveAttribute(
+      'href',
+      '/player/?uid=100000503'
+    );
     await expect(page.locator('.player-context-notice a')).toHaveCount(0);
     const padding = await pane.evaluate((element) => getComputedStyle(element).paddingLeft);
     finishResponse();
@@ -560,9 +593,11 @@ test('reuses the Player cache and renders real progression without changing stat
   );
   const playerContext = page.locator('.player-context-notice');
   await expect(playerContext).toBeVisible();
-  await expect(playerContext).toContainText('100000001');
-  await expect(playerContext.locator('a')).toHaveCount(0);
-  await expect(page.locator('.back-link')).toHaveAttribute('href', '/player/?uid=100000001');
+  await expect(playerContext).not.toContainText('100000001');
+  await expect(page.locator('.player-detail-return a')).toHaveAttribute(
+    'href',
+    '/player/?uid=100000001'
+  );
   expect(requestCount).toBe(1);
 
   const level = page.locator('[data-player-stats-panel]').getByRole('slider');
@@ -735,14 +770,17 @@ test('reuses the Player cache and renders real progression without changing stat
   const contextBounds = await page
     .locator('.detail-profile-hero__character-content')
     .evaluate((content) => {
-      const context = content.querySelector<HTMLElement>('.detail-profile-hero__player-context')!;
+      const context = content.querySelector<HTMLElement>('.player-context-notice')!;
       const identity = content.querySelector<HTMLElement>('.hero-identity-copy')!;
       return {
+        contextTop: context.getBoundingClientRect().top,
+        identityBottom: identity.getBoundingClientRect().bottom,
         contextBottom: context.getBoundingClientRect().bottom,
         identityTop: identity.getBoundingClientRect().top
       };
     });
-  expect(contextBounds.contextBottom).toBeLessThanOrEqual(contextBounds.identityTop + 1);
+  expect(contextBounds.contextTop).toBeGreaterThanOrEqual(contextBounds.identityTop - 1);
+  expect(contextBounds.contextBottom).toBeLessThanOrEqual(contextBounds.identityBottom + 1);
 
   if (isMobile) {
     const identityBounds = (await coneIdentity.boundingBox())!;
@@ -875,7 +913,7 @@ test('keeps Light Cone shard loading independent and renders the Path warning at
   const effect = page.locator('[data-player-light-cone-effect]');
   await expect(effect).toHaveAttribute('data-details-state', 'loading');
   await expect(page.locator('[data-player-relic-slot]')).toHaveCount(6);
-  await page.locator('.back-link').click();
+  await page.locator('.player-detail-return a').click();
   await playerLink(second.buildId).click();
   const cone = page.locator('[data-player-light-cone="20000"]');
   await expect(cone.locator('[data-details-state="unavailable"]')).toBeVisible();
@@ -891,7 +929,7 @@ test('keeps Light Cone shard loading independent and renders the Path warning at
   await expect(cone.locator('[data-details-state="unavailable"]')).toBeVisible();
   await expect(cone.locator('[data-base-stat]')).toHaveCount(0);
 
-  await page.locator('.back-link').click();
+  await page.locator('.player-detail-return a').click();
   await playerLink(second.buildId).click();
   const warning = cone.locator('[data-player-light-cone-warning]');
   await expect(warning).toBeVisible();
@@ -1153,14 +1191,20 @@ test('keeps static detail available for invalid, missing and failed Player conte
 
   await page.goto('/characters/1304/?uid=100000002&from=player');
   await expect(page.locator('.player-context-notice--fallback')).toBeVisible();
-  await expect(page.locator('.back-link')).toHaveAttribute('href', '/player/?uid=100000002');
+  await expect(page.locator('.player-detail-return a')).toHaveAttribute(
+    'href',
+    '/player/?uid=100000002'
+  );
   await expect(page.locator('.player-context-notice a')).toHaveCount(0);
   await expect(page.locator('#character-level-1304')).toBeEnabled();
   await expect(page.locator('#equipment-recommendation')).toBeVisible();
 
   await page.goto('/characters/1304/?uid=100000503&from=player');
   await expect(page.locator('.player-context-notice--fallback')).toBeVisible();
-  await expect(page.locator('.back-link')).toHaveAttribute('href', '/player/?uid=100000503');
+  await expect(page.locator('.player-detail-return a')).toHaveAttribute(
+    'href',
+    '/player/?uid=100000503'
+  );
   await expect(page.locator('.player-context-notice a')).toHaveCount(0);
   await expect(page.locator('#character-level-1304')).toBeEnabled();
   await expect(page.locator('#equipment-recommendation')).toBeVisible();

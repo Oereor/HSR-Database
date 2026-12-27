@@ -81,7 +81,7 @@
   "player_character_invalid_uid": "玩家 UID 无效，以下显示默认的角色资料。",
   "player_character_unavailable": "玩家数据暂时无法加载，以下显示默认的角色资料。",
   "player_character_not_public": "该玩家当前没有公开展示此角色，以下显示默认的角色资料。",
-  "player_character_back_to_player": "返回玩家信息",
+  "player_character_back_to_player": "返回 UID {uid} 的玩家信息",
   "player_character_promotion": "晋阶 {promotion}",
   "player_character_stat_elation": "欢愉度",
   "player_character_stats_unavailable": "该玩家角色没有可展示的面板属性。",
