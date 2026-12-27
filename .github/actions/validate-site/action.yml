@@ -1,0 +1,88 @@
+name: Validate site
+description: Prepare locked inputs and validate the build on the caller's runner
+inputs:
+  profile:
+    description: Repository validation profile
+    required: true
+  target:
+    description: Optional Cloudflare target
+    default: ''
+  assets-token:
+    description: Read access to the locked asset repository
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 11.9.0
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+
+    - name: Prepare locked HSR-Assets
+      if: inputs.target != 'acceptance'
+      env:
+        HSR_ASSETS_TOKEN: ${{ inputs.assets-token }}
+      run: pnpm upstreams:prepare-assets
+      shell: bash
+
+    - name: Validate and build once
+      if: inputs.target != 'acceptance'
+      env:
+        HSR_CI_ASSETS_PREPARED: '1'
+        HSR_CLOUDFLARE_TARGET: ${{ inputs.target }}
+        PROFILE: ${{ inputs.profile }}
+      shell: bash
+      run: |
+        case "$PROFILE" in
+          development) pnpm ci:develop ;;
+          ci) pnpm ci:validate ;;
+          *) echo "::error::Unknown validation profile"; exit 1 ;;
+        esac
+
+    - name: Install Chromium
+      if: inputs.target != 'acceptance' && (inputs.profile == 'ci' || inputs.target != '')
+      run: pnpm exec playwright install --with-deps chromium
+      shell: bash
+
+    - name: Run E2E on the existing build
+      if: inputs.target != 'acceptance' && (inputs.profile == 'ci' || inputs.target != '')
+      env:
+        PLAYWRIGHT_REUSE_BUILD: '1'
+      run: |
+        pnpm test:e2e:smoke
+        pnpm exec playwright test tests/e2e/player-worker.spec.ts --project=desktop-chromium --project=mobile-chromium
+      shell: bash
+
+    - name: Verify Cloudflare static assets and routes
+      if: inputs.target == 'preview' || inputs.target == 'production'
+      env:
+        TARGET: ${{ inputs.target }}
+      shell: bash
+      run: |
+        args=()
+        if [[ "$TARGET" == preview ]]; then args+=(--preview); fi
+        pnpm exec tsx scripts/deployment/cloudflare-static-smoke.ts --expected-sha="$GITHUB_SHA" "${args[@]}"
+        pnpm exec wrangler deploy --env "$TARGET" --no-autoconfig --dry-run --outdir .wrangler/static-upload
+
+    - name: Check Acceptance Worker types
+      if: inputs.target == 'acceptance'
+      run: pnpm check:workers
+      shell: bash
+
+    - name: Build and exercise the exact Player artifact
+      if: inputs.target != ''
+      env:
+        TARGET: ${{ inputs.target }}
+      shell: bash
+      run: |
+        pnpm exec wrangler deploy --config wrangler.player.jsonc --env "$TARGET" --no-autoconfig --dry-run --outdir .wrangler/player-upload --outfile .wrangler/player.bundle --metafile .wrangler/player-meta.json
+        pnpm exec tsx scripts/deployment/verify-player-bundle.ts .wrangler/player-meta.json .wrangler/player-upload/player.js
+        pnpm exec tsx scripts/deployment/cloudflare-player-smoke.ts .wrangler/player-upload/player.js
+        pnpm exec wrangler check startup --config wrangler.player.jsonc --env "$TARGET" --worker .wrangler/player.bundle --outfile .wrangler/player-startup.cpuprofile
