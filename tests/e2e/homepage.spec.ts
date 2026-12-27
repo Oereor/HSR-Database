@@ -17,10 +17,14 @@ async function assertHeroLayout(page: Page, locale: 'zh-CN' | 'en', width: numbe
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
   await expect(page.locator('main h1')).toHaveCount(1);
   const title = page.locator('#home-title');
-  await expect(title).toHaveAccessibleName(/\S/);
-  await expect(title.locator('.home-hero__game-title')).toHaveCount(locale === 'zh-CN' ? 1 : 0);
-  await expect(title.locator('.home-hero__archive-title')).toHaveCount(locale === 'zh-CN' ? 1 : 0);
-  await expect(title.locator('.home-hero__english-title')).toHaveCount(locale === 'en' ? 1 : 0);
+  const brand = await title.innerText();
+  await expect(title).toHaveAccessibleName(brand);
+  await expect(page).toHaveTitle(brand);
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', brand);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', brand);
+  expect(await page.locator('meta[name="description"]').getAttribute('content')).toContain(brand);
+  await expect(page.locator('.site-footer')).toContainText(brand);
+  await expect(page.locator('.global-breadcrumb [aria-current="page"]')).not.toHaveText(brand);
   const version = page.locator('.home-hero__version');
   await expect(version.locator('.home-hero__version-label')).not.toBeEmpty();
   await expect(page.locator('.home-hero__version')).toContainText(
@@ -28,7 +32,7 @@ async function assertHeroLayout(page: Page, locale: 'zh-CN' | 'en', width: numbe
   );
   // Check actual child bounds: an overflow-hidden Hero can conceal clipped text.
   const identityBox = (await page.locator('.home-hero__identity').boundingBox())!;
-  for (const text of await page.locator('#home-title > span, .home-hero__version > span').all()) {
+  for (const text of await page.locator('#home-title, .home-hero__version > span').all()) {
     const box = (await text.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(identityBox.x - 1);
     expect(box.x + box.width).toBeLessThanOrEqual(identityBox.x + identityBox.width + 1);
@@ -48,7 +52,7 @@ async function assertHeroLayout(page: Page, locale: 'zh-CN' | 'en', width: numbe
 
 const categories = ['characters', 'light-cones', 'relics', 'enemies'] as const;
 for (const locale of ['zh-CN', 'en'] as const) {
-  for (const width of [390, 768, 1024, 1280, 1920]) {
+  for (const width of [320, 390, 768, 1024, 1280, 1920]) {
     test(`${locale} homepage ${width}px`, async ({ page, isMobile }, testInfo) => {
       test.skip(isMobile, 'Explicit viewport matrix covers this layout');
       await assertHeroLayout(page, locale, width);

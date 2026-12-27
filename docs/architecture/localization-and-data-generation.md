@@ -152,7 +152,9 @@ Use src/lib/i18n/routing.ts for page trailing-slash normalization, canonicalizat
 
 ## Changelog workflow
 
-Maintainers add or edit matching .svx files under both src/lib/content/changelog/zh-CN and src/lib/content/changelog/en. The filename supplies the shared stable ID and ISO machine date; YAML frontmatter supplies the localized title. The shared manifest builder discovers sources through import.meta.glob, without a manually maintained index. The existing build plugin compiles and validates both locale directories, rejecting malformed metadata, duplicate IDs, and missing locale counterparts.
+Add matching `YYYY-MM-DD-slug.svx` files under `src/lib/content/changelog/zh-CN` and `src/lib/content/changelog/en`. Use distinct slugs for releases on the same day, quote YAML titles that contain a colon, and keep the published filename when editing either translation. Use Markdown headings, nested lists, links, quotes, code, and tables in the body.
+
+Vite validates both locale directories and builds an index of shared IDs, ISO dates, and localized titles. Entries sort by descending date and then ascending ID. The dialog loads the selected locale and body on demand. The browser stores read IDs across both locales and records displayed updates when the dialog closes.
 
 ## Required checks
 

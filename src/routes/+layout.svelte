@@ -30,8 +30,7 @@
     preference.mount();
     appReady = true;
   });
-  // eslint-disable-next-line svelte/no-immutable-reactive-statements
-  $: name = siteName();
+  $: name = siteName(data.locale);
   $: canonicalPath = trailingSlashHref($page.url.pathname);
   $: chinesePath = localeCounterpartHref(canonicalPath, 'zh-CN');
   $: englishPath = localeCounterpartHref(canonicalPath, 'en');
@@ -95,7 +94,7 @@
       <div class="content site-container"><slot /></div>
       <footer class="site-footer">
         <div class="site-container">
-          <p>{m.footer_disclaimer()}</p>
+          <p>{m.footer_disclaimer({ siteName: name }, { locale: data.locale })}</p>
           <p>
             {m.footer_data_source()}<a href="https://github.com/DimbreathBot/TurnBasedGameData"
               >TurnBasedGameData</a

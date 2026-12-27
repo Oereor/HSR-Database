@@ -54,7 +54,7 @@ export function resolveDetailBackTarget(
   category: string,
   searchParams: URLSearchParams,
   locale: Locale
-): { kind: 'player' | 'list'; href: string } {
+): { kind: 'player'; href: string; uid: string } | { kind: 'list'; href: string } {
   const sources = searchParams.getAll('from');
   const player = readPlayerUidQuery(searchParams);
   if (
@@ -63,7 +63,7 @@ export function resolveDetailBackTarget(
     sources[0] === 'player' &&
     player.kind === 'valid'
   ) {
-    return { kind: 'player', href: playerPageHref(player.uid, locale) };
+    return { kind: 'player', href: playerPageHref(player.uid, locale), uid: player.uid };
   }
   return { kind: 'list', href: localizedHref(`/${category}`, locale) };
 }

@@ -2,16 +2,7 @@ import { m } from './paraglide/messages.js';
 import { canonicalHref, localizedHref } from './i18n/routing.js';
 import type { Locale } from './paraglide/runtime.js';
 
-export const NAVIGATION_ICON_KEYS = [
-  'overview',
-  'player',
-  'characters',
-  'light-cones',
-  'relics',
-  'enemies',
-  'endgame'
-] as const;
-export type NavigationIconKey = (typeof NAVIGATION_ICON_KEYS)[number];
+export { NAVIGATION_ICON_KEYS, type NavigationIconKey } from './domain/navigation-icons.js';
 
 export function getNavigationItems(locale?: Locale) {
   return [

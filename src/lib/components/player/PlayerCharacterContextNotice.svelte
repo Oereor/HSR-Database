@@ -16,13 +16,11 @@
             : m.player_character_context();
 </script>
 
-<aside
+<p
   class:player-context-notice--fallback={state !== 'active'}
   class="player-context-notice"
   aria-live="polite"
 >
-  <div>
-    <strong>{message}</strong>
-    {#if uid}<span>{m.player_uid()} {uid}</span>{/if}
-  </div>
-</aside>
+  {message}
+  {#if uid}<span> · {m.player_uid()} {uid}</span>{/if}
+</p>

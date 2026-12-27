@@ -8,6 +8,7 @@
   import { toast } from 'svelte-sonner';
   import BaseStatsPanel from '$lib/components/shared/BaseStatsPanel.svelte';
   import GameText from '$lib/components/shared/GameText.svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import GitCompareArrows from '@lucide/svelte/icons/git-compare-arrows';
   import { enhancementComparisonPath } from '$lib/domain/enhancement-comparison';
   import { Button } from '$lib/components/ui/button';
@@ -693,7 +694,19 @@
 </svelte:head>
 
 {#if backTarget.kind === 'player'}
-  <a class="back-link" href={backTarget.href}>← {m.player_character_back_to_player()}</a>
+  <div class="player-detail-return">
+    <Button
+      variant="outline"
+      size="sm"
+      class="tabular-nums"
+      href={backTarget.href}
+      aria-label={m.player_character_back_to_player({ uid: backTarget.uid })}
+    >
+      <ChevronLeft aria-hidden="true" />
+      {m.player_uid()}
+      {backTarget.uid}
+    </Button>
+  </div>
 {/if}
 {#if category === 'characters'}
   <Card.Root class="gap-0 overflow-hidden p-0 shadow-none">
@@ -708,11 +721,6 @@
         />
         <div class="detail-profile-hero__gradient" aria-hidden="true"></div>
         <div class="detail-profile-hero__character-content">
-          {#if playerContextState !== 'idle'}
-            <div class="detail-profile-hero__player-context">
-              <PlayerCharacterContextNotice state={playerContextState} uid={playerUid} />
-            </div>
-          {/if}
           <div class="hero-identity-copy">
             <p class="kicker">{singular.toUpperCase()} / ID {detail.id}</p>
             <h1><GameText text={detail.name} /></h1>
@@ -737,6 +745,12 @@
                   presentation="character-element-identity"
                 />{/if}
             </div>
+            {#if playerContextState !== 'idle'}
+              <PlayerCharacterContextNotice
+                state={playerContextState}
+                uid={backTarget.kind === 'list' ? playerUid : undefined}
+              />
+            {/if}
             {#if hasEnhancedProfile}
               <div class="enhancement-actions">
                 <div class="enhancement-control">
@@ -884,7 +898,7 @@
 {/if}
 
 {#if category === 'characters'}
-  <SectionNav items={characterSectionNavItems} />
+  <SectionNav items={characterSectionNavItems} belowPlayerReturn={backTarget.kind === 'player'} />
   {#key `${detail.id}:${profileMode}:${playerContextState}:${playerUid ?? ''}:${playerCharacter?.buildId ?? ''}`}
     <section id="skills" class="detail-section section-nav-target">
       <SectionHeading level={1}>{m.detail_skills()}</SectionHeading>

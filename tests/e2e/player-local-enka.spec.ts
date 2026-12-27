@@ -149,7 +149,7 @@ for (const [sample, file] of files.entries())
             () => document.documentElement.scrollWidth - document.documentElement.clientWidth
           )
         ).toBeLessThanOrEqual(1);
-        await page.locator('a.back-link').click();
+        await page.locator('.player-detail-return a').click();
         await expect(links).toHaveCount(profile.characters.length);
       }
       expect(requests).toBe(1);

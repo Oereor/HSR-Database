@@ -74,12 +74,6 @@
   flex: 1 1 auto;
 }
 
-.detail-profile-hero__player-context {
-  width: min(100%, 34rem);
-  padding: clamp(1.25rem, 2.5vw, 2rem);
-  padding-bottom: 0;
-}
-
 .signature-link {
   display: inline-flex;
   max-width: 100%;
@@ -95,10 +89,6 @@
 .signature-link:focus-visible {
   outline: 2px solid var(--gold-soft);
   outline-offset: 3px;
-}
-
-.detail-profile-hero__player-context .player-context-notice {
-  margin: 0;
 }
 
 .detail-profile-hero__gradient--relic {
@@ -176,27 +166,9 @@
 }
 
 .player-context-notice {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--background) 82%, transparent);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-helper);
-}
-
-.player-context-notice > div {
-  display: grid;
-  min-width: 0;
-  gap: 0.1rem;
-}
-
-.player-context-notice strong {
+  margin-block: 0 var(--space-3);
   color: var(--gold-soft);
+  font-size: var(--font-helper);
   font-weight: 650;
 }
 
@@ -205,23 +177,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.player-context-notice a {
-  flex: 0 0 auto;
-  color: var(--gold-soft);
-  text-decoration: none;
-}
-
-.player-context-notice a:hover,
-.player-context-notice a:focus-visible {
-  text-decoration: underline;
-}
-
 .player-context-notice--fallback {
-  border-color: var(--border);
-}
-
-.player-context-notice--fallback strong {
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--background);
   color: var(--text-body);
+  padding: var(--space-2) var(--space-3);
 }
 
 .hero-description {
@@ -325,11 +287,6 @@
 }
 
 @media (max-width: 520px) {
-  .player-context-notice {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
   .detail-profile-hero--relic .detail-profile-hero__identity {
     min-height: 500px;
   }

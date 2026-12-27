@@ -8,7 +8,6 @@ import { assertPinnedAssetManifest } from './assets/paths.js';
 import { localHistoryReader, refreshHomepageBaseline } from './data/homepage-history.js';
 import { refreshSignatureInputs } from './data/signature-update.js';
 import { signatureFile } from './data/signatures.js';
-import { syncData } from './data/sync.js';
 import { buildEnvironment } from './deployment/asset-env.js';
 import { resolveFormalAssetSource } from './deployment/formal-assets.js';
 import { resolveFormalDataSource } from './deployment/formal-source.js';
@@ -74,6 +73,8 @@ async function stageCandidateData(
     ? JSON.stringify(signature.profile, null, 2) + '\n'
     : await readFile(signatureFile, 'utf8');
   await writeFile(path.join(scratch, 'signatures.json'), signatureContents);
+  // Both entrypoints compile Paraglide before staging data. The projection imports its output.
+  const { syncData } = await import('./data/sync.js');
   const manifest = await syncData(scratch, data.root);
   const roots = {
     generated: path.join(scratch, 'generated'),

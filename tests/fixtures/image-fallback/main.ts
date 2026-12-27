@@ -22,6 +22,10 @@ if (location.pathname === '/phase-hp') {
   void import('./TraceGridFixture.svelte').then(({ default: TraceGridFixture }) =>
     mount(TraceGridFixture, { target })
   );
+} else if (location.pathname === '/markdown-prose') {
+  void import('./MarkdownProseFixture.svelte').then(({ default: MarkdownProseFixture }) =>
+    mount(MarkdownProseFixture, { target })
+  );
 } else if (hydrateButton) {
   hydrateButton.addEventListener(
     'click',

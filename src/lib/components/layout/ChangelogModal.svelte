@@ -1,83 +1,119 @@
 <script lang="ts">
-  import { m } from '$lib/paraglide/messages.js';
-  import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
+  import { onMount, tick, type Component } from 'svelte';
   import * as Dialog from '$lib/components/ui/dialog';
   import { Button } from '$lib/components/ui/button';
+  import { changelogIndex, formatChangelogDate, loadChangelogBody } from '$lib/content/changelog';
   import {
-    formatChangelogDate,
-    loadChangelogEntries,
-    type ChangelogEntry
-  } from '$lib/content/changelog';
-  import type { Locale } from '$lib/paraglide/runtime.js';
-  import {
-    CHANGELOG_DISMISSED_DATE_KEY,
-    dismissChangelogForToday,
-    localDateKey,
-    shouldAutoOpenChangelog
+    acknowledgeChangelogEntries,
+    nextUnreadChangelogId,
+    readChangelogIds,
+    saveChangelogIds
   } from '$lib/domain/changelog';
+  import { m } from '$lib/paraglide/messages.js';
+  import type { Locale } from '$lib/paraglide/runtime.js';
+  import ChangelogHistorySelect from './ChangelogHistorySelect.svelte';
 
   export let locale: Locale;
 
-  let changelogEntries: ChangelogEntry[] = [];
-  let loadedLocale: Locale | undefined;
-
+  const entryIds = changelogIndex.map(({ id }) => id);
+  const displayedIds = new Set<string>();
+  let readIds: ReadonlySet<string> | null = null;
+  let persistentStorage: Storage | undefined;
+  let sessionStorage: Storage | undefined;
   let isOpen = false;
+  let selectedId: string | undefined;
+  let body: Component | undefined;
+  let failed = false;
+  let articlePane: HTMLElement;
+  let dialogContent: HTMLElement | null = null;
   let returnFocus: HTMLElement | undefined;
   let requestVersion = 0;
-  afterNavigate(() => {
-    requestVersion++;
-    isOpen = false;
-  });
 
-  async function ensureEntries() {
-    const requestedLocale = locale;
-    const entries = await loadChangelogEntries(requestedLocale);
-    if (locale !== requestedLocale) return ensureEntries();
-    loadedLocale = requestedLocale;
-    changelogEntries = entries;
+  $: selected = changelogIndex.find(({ id }) => id === selectedId);
+  $: if (isOpen && selectedId) void loadSelection(locale, selectedId);
+
+  function getStorage(key: 'localStorage' | 'sessionStorage'): Storage | undefined {
+    try {
+      return window[key];
+    } catch {
+      return undefined;
+    }
   }
 
-  export async function open() {
-    const version = requestVersion;
-    const active = document.activeElement;
-    if (loadedLocale !== locale) await ensureEntries();
-    if (version !== requestVersion || isOpen) return;
-    returnFocus = active instanceof HTMLElement ? active : undefined;
-    isOpen = true;
-  }
-  function close() {
-    isOpen = false;
-  }
-
-  function dismissToday() {
-    dismissChangelogForToday(
-      typeof localStorage === 'undefined' ? undefined : localStorage,
-      localDateKey()
-    );
-    close();
+  function storedReadIds(): ReadonlySet<string> | null {
+    const persistent = readChangelogIds(persistentStorage);
+    const session = readChangelogIds(sessionStorage);
+    return persistent && session ? new Set([...persistent, ...session]) : (persistent ?? session);
   }
 
   onMount(() => {
-    void initialize();
+    persistentStorage = getStorage('localStorage');
+    sessionStorage = getStorage('sessionStorage');
+    readIds = storedReadIds();
+    const unread = nextUnreadChangelogId(entryIds, readIds);
+    if (unread) show(unread);
   });
 
-  async function initialize() {
-    await ensureEntries();
-    let dismissedDate: string | null = null;
-    try {
-      dismissedDate = localStorage.getItem(CHANGELOG_DISMISSED_DATE_KEY);
-    } catch {
-      // localStorage may be unavailable; treat this session as not dismissed.
+  afterNavigate(({ from }) => {
+    if (from) close();
+  });
+
+  function show(id: string | undefined) {
+    if (isOpen) return;
+    const active = document.activeElement;
+    returnFocus = active instanceof HTMLElement ? active : undefined;
+    selectedId = id;
+    isOpen = true;
+  }
+
+  export function open() {
+    show(entryIds[0]);
+  }
+
+  function close() {
+    if (!isOpen) return;
+    if (displayedIds.size) {
+      const stored = storedReadIds();
+      const known = stored && readIds ? new Set([...stored, ...readIds]) : (stored ?? readIds);
+      readIds = acknowledgeChangelogEntries(entryIds, known, displayedIds);
+      if (readIds && !saveChangelogIds(persistentStorage, readIds))
+        saveChangelogIds(sessionStorage, readIds);
+      displayedIds.clear();
     }
-    if (shouldAutoOpenChangelog(changelogEntries.length, dismissedDate)) await open();
+    requestVersion++;
+    isOpen = false;
+  }
+
+  async function loadSelection(requestedLocale: Locale, id: string) {
+    const version = ++requestVersion;
+    body = undefined;
+    failed = false;
+    const current = () =>
+      isOpen && requestVersion === version && locale === requestedLocale && selectedId === id;
+    if (articlePane) articlePane.scrollTop = 0;
+    try {
+      const component = await loadChangelogBody(requestedLocale, id);
+      if (!current()) return;
+      body = component;
+      await tick();
+      if (current()) displayedIds.add(id);
+    } catch {
+      if (current()) failed = true;
+    }
   }
 </script>
 
-<Dialog.Root bind:open={isOpen}>
+<Dialog.Root
+  open={isOpen}
+  onOpenChange={(open) => {
+    if (!open) close();
+  }}
+>
   <Dialog.Content
+    bind:ref={dialogContent}
     aria-describedby={undefined}
-    class="changelog-dialog max-w-3xl"
+    class={`changelog-dialog max-w-4xl ${changelogIndex.length ? 'changelog-dialog--browser' : ''}`}
     onCloseAutoFocus={(event) => {
       if (returnFocus?.isConnected) {
         event.preventDefault();
@@ -93,66 +129,129 @@
         class="changelog-dialog__close"
       />
     </Dialog.Header>
-    <Dialog.Body class="changelog-dialog__content">
-      {#if changelogEntries.length}
-        {#each changelogEntries as entry (entry.id)}
-          <article class="changelog-entry">
-            <div class="changelog-entry__heading">
-              <h3>{entry.title}</h3>
-              <time datetime={entry.date}>{formatChangelogDate(entry.date, locale)}</time>
-            </div>
-            <div class="changelog-entry__body">
-              <svelte:component this={entry.component} />
-            </div>
-          </article>
-        {/each}
-      {:else}
-        <p class="changelog-dialog__empty">{m.changelog_empty({}, { locale })}</p>
-      {/if}
-    </Dialog.Body>
 
-    <div class="border-border flex shrink-0 flex-wrap justify-end gap-2 border-t px-4 py-3 sm:px-6">
-      <Button variant="outline" class="changelog-dialog__today" onclick={dismissToday}
-        >{m.changelog_dismiss_today({}, { locale })}</Button
-      >
-      <Button class="button-primary" onclick={close}>{m.common_close({}, { locale })}</Button>
-    </div>
+    {#if selected}
+      <div class="changelog-browser">
+        <nav
+          class="changelog-history border-border bg-card"
+          aria-label={m.changelog_history({}, { locale })}
+        >
+          <ul class="grid gap-1">
+            {#each changelogIndex as entry (entry.id)}
+              <li class="min-w-0">
+                <Button
+                  class="h-auto w-full min-w-0 flex-col items-start gap-1 px-3 py-2 text-start whitespace-normal"
+                  variant={entry.id === selectedId ? 'secondary' : 'ghost'}
+                  aria-current={entry.id === selectedId ? 'true' : undefined}
+                  data-changelog-id={entry.id}
+                  onclick={() => (selectedId = entry.id)}
+                >
+                  <span class="max-w-full wrap-anywhere">{entry.titles[locale]}</span>
+                  <time class="text-muted-foreground text-xs" datetime={entry.date}>
+                    {formatChangelogDate(entry.date, locale)}
+                  </time>
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        </nav>
+        <ChangelogHistorySelect
+          {selected}
+          {locale}
+          {dialogContent}
+          onSelect={(id) => (selectedId = id)}
+        />
+        <div class="changelog-article-pane" bind:this={articlePane}>
+          <article
+            class="changelog-entry"
+            data-changelog-id={selected.id}
+            aria-labelledby="changelog-entry-title"
+            aria-busy={!body && !failed}
+          >
+            <header class="border-border mb-5 space-y-2 border-b pb-4">
+              <h3
+                id="changelog-entry-title"
+                class="text-xl font-semibold wrap-anywhere sm:text-2xl"
+              >
+                {selected.titles[locale]}
+              </h3>
+              <time class="text-muted-foreground text-sm" datetime={selected.date}>
+                {formatChangelogDate(selected.date, locale)}
+              </time>
+            </header>
+            {#if body}
+              <div class="markdown-prose">
+                <svelte:component this={body} />
+              </div>
+            {:else if failed}
+              <div class="space-y-3">
+                <p class="text-muted-foreground text-sm" role="status">
+                  {m.changelog_load_failed({}, { locale })}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onclick={() => {
+                    if (selectedId) void loadSelection(locale, selectedId);
+                  }}
+                >
+                  {m.changelog_retry({}, { locale })}
+                </Button>
+              </div>
+            {:else}
+              <p class="text-muted-foreground text-sm" role="status">
+                {m.changelog_loading({}, { locale })}
+              </p>
+            {/if}
+          </article>
+        </div>
+      </div>
+    {:else}
+      <Dialog.Body>
+        <p class="text-muted-foreground">{m.changelog_empty({}, { locale })}</p>
+      </Dialog.Body>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>
 
 <style>
-  .changelog-entry + .changelog-entry {
-    margin-top: var(--space-8);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--border);
+  :global(.changelog-dialog--browser) {
+    height: min(44rem, 85dvh);
   }
-  .changelog-entry__heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2);
-    margin-bottom: var(--space-3);
+
+  .changelog-browser {
+    display: grid;
+    min-height: 0;
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
   }
-  .changelog-entry__heading h3 {
-    margin: 0;
-    font-size: var(--font-major-title);
+
+  .changelog-history {
+    display: none;
   }
-  .changelog-entry__heading time {
-    color: var(--text-secondary);
-    font-size: var(--font-helper);
+
+  .changelog-article-pane {
+    min-width: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-4);
   }
-  .changelog-entry__body :global(p),
-  .changelog-entry__body :global(li) {
-    color: var(--text-body);
-    line-height: 1.7;
-  }
-  .changelog-entry__body :global(ul),
-  .changelog-entry__body :global(ol) {
-    padding-left: 1.5rem;
-  }
-  .changelog-entry__body :global(a) {
-    color: var(--gold-soft);
-    text-decoration: underline;
+
+  @media (width >= 48rem) {
+    .changelog-browser {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(12rem, 15.5rem) minmax(0, 1fr);
+    }
+    .changelog-history {
+      display: block;
+      min-width: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-inline-end-width: 1px;
+      padding: var(--space-3);
+    }
+    .changelog-article-pane {
+      padding: var(--space-6);
+    }
   }
 </style>

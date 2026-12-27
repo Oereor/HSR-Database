@@ -4,6 +4,7 @@
 
   export let items: readonly { id: string; label: string; aliases?: string[] }[] = [];
   export let ariaLabel = m.section_nav_aria();
+  export let belowPlayerReturn = false;
 
   let navElement: HTMLElement;
   let activeId = items[0]?.id ?? '';
@@ -15,7 +16,10 @@
   let visibleIds = new Set<string>();
 
   $: itemSignature = items.map(({ id }) => id).join('|');
-  $: if (mounted && itemSignature) scheduleObserverSetup();
+  $: stickyTop = belowPlayerReturn
+    ? 'calc(var(--global-sticky-top) + var(--player-return-height))'
+    : 'var(--global-sticky-top)';
+  $: if (mounted && itemSignature && stickyTop) scheduleObserverSetup();
 
   function selectVisibleSection(): void {
     const visibleItems = items.filter(({ id }) => visibleIds.has(id));
@@ -104,7 +108,7 @@
   });
 </script>
 
-<nav bind:this={navElement} class="section-nav" aria-label={ariaLabel}>
+<nav bind:this={navElement} class="section-nav" style:top={stickyTop} aria-label={ariaLabel}>
   <div class="section-nav__items">
     {#each items as item (item.id)}
       <a
@@ -122,7 +126,6 @@
   .section-nav {
     position: sticky;
     z-index: 8;
-    top: var(--global-sticky-top);
     height: var(--section-nav-height);
     overflow-x: auto;
     border-bottom: 1px solid var(--border);

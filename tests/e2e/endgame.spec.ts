@@ -21,13 +21,6 @@ const periodsFor = (mode: EndgameMode) =>
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(fixedNow);
-  await page.addInitScript(() => {
-    const date = new Date();
-    localStorage.setItem(
-      'hsrarchive:changelog-dismissed-date',
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-    );
-  });
 });
 
 async function gridColumnCount(locator: Locator) {
@@ -39,8 +32,16 @@ async function gridColumnCount(locator: Locator) {
 
 async function selectLocalNode(page: Page, encounter: string) {
   const mobileTrigger = page.locator('.endgame-local-nav-trigger');
-  if (await mobileTrigger.isVisible()) await mobileTrigger.click();
-  await page.locator(`a[href="?encounter=${encodeURIComponent(encounter)}"]:visible`).click();
+  if (await mobileTrigger.isVisible()) {
+    await mobileTrigger.click();
+    await page
+      .locator('.endgame-local-options')
+      .getByRole('option')
+      .and(page.locator(`[data-value="${encounter}"]`))
+      .click();
+  } else {
+    await page.locator(`a[href="?encounter=${encodeURIComponent(encounter)}"]:visible`).click();
+  }
 }
 
 test('Endgame 搜索复用赛期卡片，敌方卡片和关卡分别提供链接', async ({ page }) => {
@@ -1307,7 +1308,7 @@ for (const prefix of ['', '/en']) {
   });
 }
 
-test('Endgame 移动端折叠 local rail，dialog 支持 ESC、焦点返回与节点导航', async ({ page }) => {
+test('Endgame 窄屏 Select 支持键盘、焦点返回和节点历史', async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/endgame/moc/1034/?encounter=5312');
   await expect(page.locator('.site-shell')).toHaveAttribute('data-app-ready', 'true');
@@ -1322,13 +1323,18 @@ test('Endgame 移动端折叠 local rail，dialog 支持 ESC、焦点返回与�
   expect(modeNavLayout.scrollWidth).toBeGreaterThan(modeNavLayout.clientWidth);
   await expect(page.locator('.endgame-local-nav')).toBeHidden();
 
-  const trigger = page.locator('.endgame-local-nav-trigger');
+  const trigger = page.getByRole('combobox').and(page.locator('.endgame-local-nav-trigger'));
   await expect(trigger).toBeVisible();
-  await trigger.click();
-  const menu = page.locator('#endgame-local-navigation-menu');
+  if (isMobile) await trigger.tap();
+  else await trigger.press('Enter');
+  const menu = page.getByRole('listbox');
   await expect(menu).toBeVisible();
-  const currentLink = menu.locator('a[aria-current="page"]');
-  await expect(currentLink).toBeFocused();
+  const current = menu.getByRole('option', { selected: true });
+  await expect(current).toHaveAttribute('data-value', '5312');
+  await expect(trigger).toHaveAttribute(
+    'aria-activedescendant',
+    (await current.getAttribute('id'))!
+  );
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -1336,16 +1342,27 @@ test('Endgame 移动端折叠 local rail，dialog 支持 ESC、焦点返回与�
   await trigger.click();
   await page.mouse.click(1, 1);
   await expect(menu).toBeHidden();
-  await expect(trigger).toBeFocused();
 
   await trigger.click();
-  await menu.locator('a[href="?encounter=5311"]').click();
-  await expect(page).toHaveURL(/encounter=5311/);
+  if (isMobile) await menu.getByRole('option').and(page.locator('[data-value="5311"]')).tap();
+  else {
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+  }
+  await expect(page).toHaveURL('/endgame/moc/1034/?encounter=5311');
+  await expect(menu).toBeHidden();
   await expect(page.locator('.endgame-local-nav-trigger')).toBeVisible();
   await expect(page.locator('.endgame-local-nav a[aria-current="page"]')).toHaveAttribute(
     'href',
     '?encounter=5311'
   );
+  await page.goBack();
+  await expect(page).toHaveURL('/endgame/moc/1034/?encounter=5312');
+  await page.goForward();
+  await page.reload();
+  await trigger.click();
+  await expect(menu.getByRole('option', { selected: true })).toHaveAttribute('data-value', '5311');
+  await page.keyboard.press('Escape');
 
   const columns = await page
     .locator('.moc-node-list')
@@ -1355,4 +1372,31 @@ test('Endgame 移动端折叠 local rail，dialog 支持 ESC、焦点返回与�
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test('Endgame AA 跨 1080px 断点保留分组和当前节点', async ({ page }) => {
+  await page.setViewportSize({ width: 1080, height: 800 });
+  await page.addInitScript(() => localStorage.setItem('hsr-database-theme', 'light'));
+  await page.goto('/en/endgame/aa/8/?encounter=804%3Anormal');
+  const trigger = page.locator('.endgame-local-nav-trigger');
+  const rail = page.locator('.endgame-local-nav');
+  const menu = page.getByRole('listbox');
+  await expect(rail).toBeHidden();
+  await trigger.click();
+  await expect(menu).toHaveCSS('color-scheme', 'light');
+  await expect(menu.getByRole('group')).toHaveCount(2);
+  await expect(menu.getByRole('option', { selected: true })).toHaveAttribute(
+    'data-value',
+    '804:normal'
+  );
+  await page.setViewportSize({ width: 1081, height: 800 });
+  await expect(trigger).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
+  await expect(rail.locator('a[aria-current="page"]')).toHaveAttribute(
+    'href',
+    '?encounter=804%3Anormal'
+  );
+  await page.setViewportSize({ width: 1080, height: 800 });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(rail).toBeHidden();
 });

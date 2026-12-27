@@ -82,7 +82,8 @@ describe.each(['zh-CN', 'en'] as const)('Detail back targets in %s', (locale) =>
     const before = params.toString();
     expect(resolveDetailBackTarget('characters', params, locale)).toEqual({
       kind: 'player',
-      href: `${prefix}/player/?uid=${uid}`
+      href: `${prefix}/player/?uid=${uid}`,
+      uid
     });
     expect(params.get('uid')).toBe(uid);
     expect(readPlayerBuildQuery(params)).toEqual({
@@ -133,6 +134,6 @@ describe.each(['zh-CN', 'en'] as const)('Detail back targets in %s', (locale) =>
         new URLSearchParams('from=player&uid=%20123%20'),
         locale
       )
-    ).toEqual({ kind: 'player', href: `${prefix}/player/?uid=123` });
+    ).toEqual({ kind: 'player', href: `${prefix}/player/?uid=123`, uid: '123' });
   });
 });

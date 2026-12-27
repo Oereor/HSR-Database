@@ -1,88 +1,59 @@
 import { describe, expect, it } from 'vitest';
 import { compile } from 'mdsvex';
-import type { ChangelogModule } from '../../src/lib/content/changelog';
 import {
-  buildChangelogManifest,
-  discoverChangelogSources,
+  buildChangelogIndex,
   validateChangelogMetadata,
-  type DiscoveredChangelogSource
+  type ChangelogLocale,
+  type ChangelogSource
 } from '../../src/lib/content/changelog/manifest';
 import {
-  CHANGELOG_DISMISSED_DATE_KEY,
-  dismissChangelogForToday,
-  localDateKey,
-  shouldAutoOpenChangelog
+  acknowledgeChangelogEntries,
+  nextUnreadChangelogId,
+  readChangelogIds,
+  saveChangelogIds
 } from '../../src/lib/domain/changelog';
 
-const component = (() => undefined) as never;
-const load = async (): Promise<ChangelogModule> => ({
-  default: component,
-  metadata: { title: 'Loaded title' }
+const source = (locale: ChangelogLocale, id: string): ChangelogSource => ({
+  source: `./${locale}/${id}.svx`,
+  title: locale === 'en' ? 'Synthetic entry' : '合成条目'
 });
+const pair = (id: string) => [source('zh-CN', id), source('en', id)];
 
-function source(locale: 'zh-CN' | 'en', id: string): DiscoveredChangelogSource<ChangelogModule> {
-  return { source: `./${locale}/${id}.svx`, load };
-}
-
-function pair(id: string): DiscoveredChangelogSource<ChangelogModule>[] {
-  return [source('zh-CN', id), source('en', id)];
-}
-
-describe('changelog manifest', () => {
-  it('pairs both locales under one stable filename identity', () => {
-    const [entry] = buildChangelogManifest(pair('2026-09-03-stable-entry'));
-    expect(entry.id).toBe('2026-09-03-stable-entry');
-    expect(entry.date).toBe('2026-09-03');
-    expect(entry.locales['zh-CN'].source).toBe('./zh-CN/2026-09-03-stable-entry.svx');
-    expect(entry.locales.en.source).toBe('./en/2026-09-03-stable-entry.svx');
+describe('changelog index', () => {
+  it('pairs localized titles under one shared identity and date', () => {
+    expect(buildChangelogIndex(pair('2026-09-03-stable-entry'))).toEqual([
+      {
+        id: '2026-09-03-stable-entry',
+        date: '2026-09-03',
+        titles: { 'zh-CN': '合成条目', en: 'Synthetic entry' }
+      }
+    ]);
   });
 
-  it('sorts deterministically by descending date and ascending id', () => {
+  it('sorts by descending date then ascending id independently of input order', () => {
     const inputs = [...pair('2026-09-03-b'), ...pair('2026-09-04-newest'), ...pair('2026-09-03-a')];
     const expected = ['2026-09-04-newest', '2026-09-03-a', '2026-09-03-b'];
-    expect(buildChangelogManifest(inputs).map(({ id }) => id)).toEqual(expected);
-    expect(buildChangelogManifest([...inputs].reverse()).map(({ id }) => id)).toEqual(expected);
+    expect(buildChangelogIndex(inputs).map(({ id }) => id)).toEqual(expected);
+    expect(buildChangelogIndex(inputs.reverse()).map(({ id }) => id)).toEqual(expected);
   });
 
   it.each([
     ['missing EN counterpart', [source('zh-CN', '2026-09-03-entry')]],
     ['missing zh-CN counterpart', [source('en', '2026-09-03-entry')]],
-    [
-      'duplicate locale identity',
-      [
-        source('zh-CN', '2026-09-03-entry'),
-        source('zh-CN', '2026-09-03-entry'),
-        source('en', '2026-09-03-entry')
-      ]
-    ],
+    ['duplicate locale identity', [...pair('2026-09-03-entry'), source('en', '2026-09-03-entry')]],
     ['invalid calendar date', pair('2026-02-30-entry')],
     ['invalid filename', pair('entry-without-date')]
   ])('rejects %s', (_, sources) => {
-    expect(() => buildChangelogManifest(sources)).toThrow(/\[changelog\]/);
+    expect(() => buildChangelogIndex(sources)).toThrow(/\[changelog\]/);
   });
 
-  it.each([
-    ['missing metadata', undefined],
-    ['empty title', { title: ' ' }],
-    ['non-string title', { title: 1 }]
-  ])('rejects %s', (_, metadata) => {
+  it.each([undefined, { title: ' ' }, { title: 1 }])('rejects invalid metadata %j', (metadata) => {
     expect(() => validateChangelogMetadata(metadata, './en/2026-09-03-entry.svx')).toThrow(
       /\[changelog\]/
     );
   });
 
-  it('discovers loaders in stable source order', () => {
-    const sources = discoverChangelogSources({
-      './zh-CN/2026-09-03-b.svx': load,
-      './en/2026-09-03-a.svx': load
-    });
-    expect(sources.map(({ source: sourcePath }) => sourcePath)).toEqual([
-      './en/2026-09-03-a.svx',
-      './zh-CN/2026-09-03-b.svx'
-    ]);
-  });
-
-  it('catches the unquoted-colon frontmatter regression at compile-time validation', async () => {
+  it('requires YAML quoting for titles containing a colon', async () => {
     const broken = await compile('---\ntitle: Synthetic title: With colon\n---\n');
     const fixed = await compile("---\ntitle: 'Synthetic title: With colon'\n---\n");
     expect(() => validateChangelogMetadata(broken?.data?.fm, './en/broken.svx')).toThrow(
@@ -94,34 +65,43 @@ describe('changelog manifest', () => {
   });
 });
 
-describe('changelog suppression state', () => {
-  it('formats browser local date without UTC conversion', () => {
-    expect(localDateKey({ getFullYear: () => 2026, getMonth: () => 0, getDate: () => 5 })).toBe(
-      '2026-01-05'
-    );
+describe('changelog read state', () => {
+  const newest = '2026-09-04-a';
+  const sameDay = '2026-09-04-b';
+  const older = '2026-09-03-old';
+
+  it('offers only the newest entry on first visit and baselines the existing history on close', () => {
+    const index = [newest, older];
+    expect(nextUnreadChangelogId([], null)).toBeUndefined();
+    expect(nextUnreadChangelogId(index, null)).toBe(newest);
+    expect(acknowledgeChangelogEntries(index, null, new Set())).toBeNull();
+    const read = acknowledgeChangelogEntries(index, null, new Set([newest]));
+    expect(read).toEqual(new Set([newest, older]));
+    expect(nextUnreadChangelogId(index, read)).toBeUndefined();
   });
 
-  it('opens only when entries exist and today was not dismissed', () => {
-    expect(shouldAutoOpenChangelog(0, null, '2026-09-03')).toBe(false);
-    expect(shouldAutoOpenChangelog(1, '2026-09-03', '2026-09-03')).toBe(false);
-    expect(shouldAutoOpenChangelog(1, '2026-09-02', '2026-09-03')).toBe(true);
+  it('tracks same-day updates individually and acknowledges only displayed entries', () => {
+    const index = [newest, sameDay, older];
+    const read = acknowledgeChangelogEntries(index, new Set([older]), new Set([newest]));
+    expect(nextUnreadChangelogId(index, read)).toBe(sameDay);
+    expect(acknowledgeChangelogEntries(index, read, new Set())).toBe(read);
+    expect(nextUnreadChangelogId(index, new Set([newest, older]))).toBe(sameDay);
+    expect(
+      nextUnreadChangelogId(index, acknowledgeChangelogEntries(index, read, new Set([sameDay])))
+    ).toBeUndefined();
   });
 
-  it('records today and tolerates storage failures', () => {
+  it('round-trips shared IDs and tolerates malformed or unavailable storage', () => {
     const values = new Map<string, string>();
-    expect(
-      dismissChangelogForToday({ setItem: (key, value) => values.set(key, value) }, '2026-09-03')
-    ).toBe(true);
-    expect(values.get(CHANGELOG_DISMISSED_DATE_KEY)).toBe('2026-09-03');
-    expect(
-      dismissChangelogForToday(
-        {
-          setItem: () => {
-            throw new Error('blocked');
-          }
-        },
-        '2026-09-03'
-      )
-    ).toBe(false);
+    const ids = new Set([newest, older]);
+    expect(saveChangelogIds({ setItem: (key, value) => values.set(key, value) }, ids)).toBe(true);
+    expect(readChangelogIds({ getItem: (key) => values.get(key) ?? null })).toEqual(ids);
+    expect(readChangelogIds({ getItem: () => '[1]' })).toBeNull();
+    expect(readChangelogIds({ getItem: () => '{' })).toBeNull();
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    expect(readChangelogIds({ getItem: blocked })).toBeNull();
+    expect(saveChangelogIds({ setItem: blocked }, ids)).toBe(false);
   });
 });
