@@ -52,21 +52,21 @@
     <StatList {hasIcons}>
       <StatRow
         data-base-stat="hp"
-        label={$gameLabels?.properties.MaxHP ?? m.common_hp()}
+        label={$gameLabels.properties.MaxHP}
         value={formatBaseStat(stats.hp)}
         iconUrl={hpIconUrl}
         tone="scaling"
       />
       <StatRow
         data-base-stat="attack"
-        label={$gameLabels?.properties.Attack ?? m.common_attack()}
+        label={$gameLabels.properties.Attack}
         value={formatBaseStat(stats.attack)}
         iconUrl={attackIconUrl}
         tone="scaling"
       />
       <StatRow
         data-base-stat="defence"
-        label={$gameLabels?.properties.Defence ?? m.common_defence()}
+        label={$gameLabels.properties.Defence}
         value={formatBaseStat(stats.defence)}
         iconUrl={defenceIconUrl}
         tone="scaling"
@@ -79,7 +79,7 @@
         />{/if}
       {#if energy}<StatRow
           data-base-stat="energy"
-          label={$gameLabels?.properties.MaxSP ?? m.common_energy_max()}
+          label={$gameLabels.properties.MaxSP}
           value={energy.kind === 'special'
             ? (specialEnergyValue ?? m.common_special_energy())
             : formatBaseStat(energy.max)}

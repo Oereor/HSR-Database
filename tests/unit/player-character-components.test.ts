@@ -1,4 +1,4 @@
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { afterEach, describe, expect, it } from 'vitest';
 import EidolonCard from '../../src/lib/components/character/EidolonCard.svelte';
 import SkillCardPanel from '../../src/lib/components/character/SkillCardPanel.svelte';

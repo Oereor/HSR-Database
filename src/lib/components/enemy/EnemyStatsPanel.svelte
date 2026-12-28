@@ -21,19 +21,15 @@
 
   $: stats = row
     ? [
-        ['hp', $gameLabels?.properties.MaxHP ?? m.common_hp(), integer(row.hp)],
-        ['attack', $gameLabels?.properties.Attack ?? m.common_attack(), integer(row.attack)],
-        ['defence', $gameLabels?.properties.Defence ?? m.common_defence(), integer(row.defence)],
-        ['speed', $gameLabels?.properties.Speed ?? m.common_speed(), integer(row.speed)],
-        ['toughness', m.enemy_toughness(), integer(row.toughness)],
-        [
-          'effect-hit',
-          $gameLabels?.properties.StatusProbability ?? m.enemy_effect_hit(),
-          percent(row.effectHit)
-        ],
+        ['hp', $gameLabels.properties.MaxHP, integer(row.hp)],
+        ['attack', $gameLabels.properties.Attack, integer(row.attack)],
+        ['defence', $gameLabels.properties.Defence, integer(row.defence)],
+        ['speed', $gameLabels.properties.Speed, integer(row.speed)],
+        ['toughness', $gameLabels.terms.toughness, integer(row.toughness)],
+        ['effect-hit', $gameLabels.properties.StatusProbability, percent(row.effectHit)],
         [
           'effect-resistance',
-          $gameLabels?.properties.StatusResistance ?? m.enemy_effect_resistance(),
+          $gameLabels.properties.StatusResistance,
           percent(row.effectResistance)
         ]
       ]

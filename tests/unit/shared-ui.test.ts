@@ -1,6 +1,7 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'svelte';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import TooltipHost from '../fixtures/TooltipHost.svelte';
 import SearchBar from '../../src/lib/components/search/SearchBar.svelte';
 import SectionNav from '../../src/lib/components/shared/SectionNav.svelte';
@@ -102,7 +103,12 @@ describe('BaseStatsPanel promotion tag', () => {
         progression,
         controlId: 'character-level',
         energy,
-        specialEnergyValue: characterSpecialEnergyValue(id, energy, 'en')
+        specialEnergyValue: characterSpecialEnergyValue(
+          id,
+          energy,
+          'en',
+          syntheticGameLabels().terms
+        )
       }
     });
     expect(body).toMatch(/data-base-stat="energy"/);
@@ -113,50 +119,72 @@ describe('BaseStatsPanel promotion tag', () => {
 describe('Character special energy messages', () => {
   it.each([
     ['1308', m.character_energy_acheron],
-    ['1220', m.character_energy_feixiao],
-    ['1415', m.character_energy_cyrene],
-    ['1511', m.character_energy_aha]
+    ['1415', m.character_energy_cyrene]
   ] as const)('uses the message for %s with the supplied cap', (id, message) => {
     for (const locale of ['zh-CN', 'en'] as const)
       for (const max of [17, 23])
-        expect(characterSpecialEnergyValue(id, { kind: 'special', max }, locale)).toBe(
-          message({ max }, { locale })
-        );
+        expect(
+          characterSpecialEnergyValue(
+            id,
+            { kind: 'special', max },
+            locale,
+            syntheticGameLabels(locale).terms
+          )
+        ).toBe(message({ max }, { locale }));
   });
 
   it.each(['zh-CN', 'en'] as const)(
     'uses a parameterless message for a dynamic cap in %s',
     (locale) => {
-      expect(characterSpecialEnergyValue('1407', { kind: 'special', max: null }, locale)).toBe(
-        m.character_energy_castorice({}, { locale })
-      );
+      expect(
+        characterSpecialEnergyValue(
+          '1407',
+          { kind: 'special', max: null },
+          locale,
+          syntheticGameLabels(locale).terms
+        )
+      ).toBe(m.character_energy_castorice({}, { locale }));
     }
   );
 
   it.each([
-    ['1408', m.character_energy_phainon, m.character_energy_phainon_resource_fallback],
-    [
-      '1506',
-      m.character_energy_silver_wolf_999,
-      m.character_energy_silver_wolf_999_resource_fallback
-    ]
+    ['1408', m.character_energy_phainon],
+    ['1506', m.character_energy_silver_wolf_999]
+  ] as const)('uses the resource resolved from the character status for %s', (id, message) => {
+    for (const locale of ['zh-CN', 'en'] as const) {
+      const energy = { kind: 'special', max: 23 } as const;
+      const labels = syntheticGameLabels(locale).terms;
+      const resourceName = 'Synthetic resource';
+      expect(characterSpecialEnergyValue(id, { ...energy, resourceName }, locale, labels)).toBe(
+        message({ max: 23, resource: resourceName }, { locale })
+      );
+      expect(characterSpecialEnergyValue(id, energy, locale, labels)).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ['1220', 'flyingAureus', m.character_energy_feixiao],
+    ['1511', 'wishpower', m.character_energy_aha]
   ] as const)(
-    'formats a projected resource name or the audited fallback for %s',
-    (id, message, fallback) => {
+    'passes the resource label and cap to the localized template for %s',
+    (id, key, message) => {
       for (const locale of ['zh-CN', 'en'] as const) {
-        const energy = { kind: 'special', max: 23 } as const;
-        for (const resourceName of ['Synthetic resource', undefined]) {
-          expect(characterSpecialEnergyValue(id, { ...energy, resourceName }, locale)).toBe(
-            message({ max: 23, resource: resourceName ?? fallback({}, { locale }) }, { locale })
-          );
-        }
+        const labels = syntheticGameLabels(locale).terms;
+        expect(characterSpecialEnergyValue(id, { kind: 'special', max: 23 }, locale, labels)).toBe(
+          message({ max: 23, resource: labels[key] }, { locale })
+        );
       }
     }
   );
 
   it('leaves normal energy formatting to the shared panel', () => {
     expect(
-      characterSpecialEnergyValue('1506', { kind: 'standard', max: 110 }, 'en')
+      characterSpecialEnergyValue(
+        '1506',
+        { kind: 'standard', max: 110 },
+        'en',
+        syntheticGameLabels().terms
+      )
     ).toBeUndefined();
   });
 });

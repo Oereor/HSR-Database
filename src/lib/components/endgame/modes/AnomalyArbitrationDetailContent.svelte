@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import type {
     AnomalyArbitrationEncounterView,
     AnomalyArbitrationJudgmentQuadrantView
@@ -8,6 +9,8 @@
   import MechanicSectionCard from '../mechanics/MechanicSectionCard.svelte';
   import { buildEndgameWaveGroups } from '../presentation';
   import { m } from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
 
   export let encounter: AnomalyArbitrationEncounterView;
   export let judgmentQuadrant: AnomalyArbitrationJudgmentQuadrantView | undefined = undefined;
@@ -37,7 +40,7 @@
   {#if judgmentQuadrant?.options.length}
     <section class="aa-detail__quadrant" data-endgame-mechanics="judgment-quadrant">
       <BuffOptionGroup
-        title={m.endgame_judgment_quadrant()}
+        title={$gameLabels.terms.arbitralQuadrant}
         options={judgmentQuadrant.options}
         headingLevel={2}
       />

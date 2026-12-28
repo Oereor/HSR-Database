@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import TrainingSkillTree from '$lib/components/training/TrainingSkillTree.svelte';
   import type { createTrainingLoader } from '$lib/data/training';
   import type { CharacterProfile } from '$lib/domain/types';
@@ -6,6 +8,8 @@
   import { createPlayerSkillTreeIndex } from '$lib/player/character';
   import type { PlayerCharacter } from '$lib/player/contract';
   import TraceCardPanel from './TraceCardPanel.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let character: PlayerCharacter;
   export let path: string;
@@ -34,7 +38,9 @@
     {#if presentation?.traces.length}
       <TraceCardPanel traces={presentation.traces} characterAccent={accent} />
     {:else}
-      <p class="data-placeholder">{m.detail_traces_unavailable()}</p>
+      <p class="data-placeholder">
+        {m.detail_traces_unavailable({ traces: $gameLabels.terms.traces }, { locale: getLocale() })}
+      </p>
     {/if}
     <div class="player-traces__tree">
       {#await pendingProfile}

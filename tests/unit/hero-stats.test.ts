@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import StatListFixture from '../fixtures/StatListFixture.svelte';
 import StatRow from '../../src/lib/components/shared/StatRow.svelte';
 import EnemyStatsPanel from '../../src/lib/components/enemy/EnemyStatsPanel.svelte';

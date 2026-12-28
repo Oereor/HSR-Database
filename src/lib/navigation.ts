@@ -1,10 +1,11 @@
+import type { GameLabels } from './domain/game-labels.js';
 import { m } from './paraglide/messages.js';
 import { canonicalHref, localizedHref } from './i18n/routing.js';
 import type { Locale } from './paraglide/runtime.js';
 
 export { NAVIGATION_ICON_KEYS, type NavigationIconKey } from './domain/navigation-icons.js';
 
-export function getNavigationItems(locale?: Locale) {
+export function getNavigationItems(locale: Locale, labels: GameLabels['terms']) {
   return [
     {
       id: 'overview',
@@ -21,31 +22,31 @@ export function getNavigationItems(locale?: Locale) {
     {
       id: 'characters',
       href: '/characters',
-      label: m.navigation_characters({}, { locale }),
+      label: labels.characters,
       iconKey: 'characters'
     },
     {
       id: 'light-cones',
       href: '/light-cones',
-      label: m.navigation_light_cones({}, { locale }),
+      label: labels.lightCones,
       iconKey: 'light-cones'
     },
     {
       id: 'relics',
       href: '/relics',
-      label: m.navigation_relics({}, { locale }),
+      label: labels.relics,
       iconKey: 'relics'
     },
     {
       id: 'enemies',
       href: '/enemies',
-      label: m.navigation_enemies({}, { locale }),
+      label: labels.enemyCreatures,
       iconKey: 'enemies'
     },
     {
       id: 'endgame',
       href: '/endgame',
-      label: m.navigation_endgame({}, { locale }),
+      label: labels.treasuresLightward,
       iconKey: 'endgame'
     }
   ] as const;
@@ -57,8 +58,8 @@ export function isNavigationItemActive(pathname: string, item: { href: string })
   return itemHref === '/' ? canonical === '/' : canonical.startsWith(itemHref);
 }
 
-export function localizedNavigationItems(locale?: Locale) {
-  return getNavigationItems(locale).map((item) => ({
+export function localizedNavigationItems(locale: Locale, labels: GameLabels['terms']) {
+  return getNavigationItems(locale, labels).map((item) => ({
     ...item,
     href: localizedHref(item.href, locale)
   }));

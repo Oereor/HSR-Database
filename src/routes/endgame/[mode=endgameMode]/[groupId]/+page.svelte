@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { provideGameLabels } from '$lib/i18n/game-labels';
   import { onMount } from 'svelte';
   import { createEndgameClock } from '$lib/client/endgame-clock';
   import { afterNavigate } from '$app/navigation';
@@ -23,8 +22,7 @@
   import { formatDocumentTitle } from '$lib/site';
   import { m } from '$lib/paraglide/messages.js';
   export let data;
-  const gameLabels = provideGameLabels(data.gameLabels);
-  $: gameLabels.set(data.gameLabels);
+  $: modeLabel = data.gameLabels.endgameModes[data.group.mode];
 
   const clock = createEndgameClock(() => data.group.periods);
   onMount(clock.mount);
@@ -32,12 +30,19 @@
   $: period =
     $clock === undefined ? data.group.period : refreshEndgamePeriod(data.group.period, $clock);
 
-  function buildLocalNavigation(group: EndgameGroupView, selectedId: string) {
-    if (group.mode === 'moc') return buildMocLocalNavigation(group.encounters, selectedId);
-    if (group.mode === 'pf') return buildPureFictionLocalNavigation(group.encounters, selectedId);
+  function buildLocalNavigation(
+    group: EndgameGroupView,
+    selectedId: string,
+    locale: typeof data.locale,
+    label: string
+  ) {
+    if (group.mode === 'moc')
+      return buildMocLocalNavigation(group.encounters, selectedId, label, locale);
+    if (group.mode === 'pf')
+      return buildPureFictionLocalNavigation(group.encounters, selectedId, label, locale);
     if (group.mode === 'as')
-      return buildApocalypticShadowLocalNavigation(group.encounters, selectedId);
-    return buildAnomalyArbitrationLocalNavigation(group.encounters, selectedId);
+      return buildApocalypticShadowLocalNavigation(group.encounters, selectedId, label, locale);
+    return buildAnomalyArbitrationLocalNavigation(group.encounters, selectedId, label, locale);
   }
 
   let requestedEncounter: string | null = null;
@@ -49,7 +54,7 @@
     data.group.encounters.find((encounter) => encounter.id === data.group.defaultEncounterId) ??
     data.group.encounters[0];
   $: localNavigation = selectedEncounter
-    ? buildLocalNavigation(data.group, selectedEncounter.id)
+    ? buildLocalNavigation(data.group, selectedEncounter.id, data.locale, modeLabel)
     : undefined;
   $: judgmentQuadrant =
     data.group.mode === 'aa' &&
@@ -60,11 +65,11 @@
 </script>
 
 <svelte:head>
-  <title>{formatDocumentTitle(`${data.group.period.name} · ${data.group.modeLabel}`)}</title>
+  <title>{formatDocumentTitle(`${data.group.period.name} · ${modeLabel}`)}</title>
   <meta
     name="description"
     content={m.endgame_group_description({
-      mode: data.group.modeLabel,
+      mode: modeLabel,
       period: data.group.period.name
     })}
   />

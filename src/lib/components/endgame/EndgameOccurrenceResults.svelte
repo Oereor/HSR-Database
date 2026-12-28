@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { tick } from 'svelte';
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
@@ -13,10 +14,11 @@
   } from '$lib/domain/endgame-mode-filters';
   import { groupOccurrenceNodes, type OccurrenceSeason } from '$lib/domain/endgame-positions';
   import { ENDGAME_MODES, isEndgameMode } from '$lib/domain/endgame-view';
-  import { getEndgameModeCopy } from '$lib/i18n/endgame';
   import { m } from '$lib/paraglide/messages.js';
   import type { Locale } from '$lib/paraglide/runtime.js';
   import EndgameOccurrenceNode from './EndgameOccurrenceNode.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let seasons: OccurrenceSeason[];
   export let locale: Locale;
@@ -29,7 +31,7 @@
 
   $: options = ENDGAME_MODES.map((mode) => ({
     value: mode,
-    label: getEndgameModeCopy(mode, locale).label
+    label: $gameLabels.endgameModes[mode]
   }));
   $: selected = readOccurrenceModes(browser ? $page.url.searchParams : new URLSearchParams());
   $: selectionKey = [...selected].join(',');

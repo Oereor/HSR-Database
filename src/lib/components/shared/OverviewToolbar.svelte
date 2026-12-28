@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Button } from '$lib/components/ui/button';
   import * as Select from '$lib/components/ui/select';
   import { m } from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
   export let resultCount = 0;
   export let hasFilters = false;
   export let sort = 'rarity';
   export let sortOptions: Array<{ value: string; label: string }> = [
-    { value: 'rarity', label: m.overview_sort_rarity() },
+    { value: 'rarity', label: $gameLabels.terms.rarity },
     { value: 'name', label: m.overview_sort_name() },
     { value: 'id', label: m.overview_sort_id() }
   ];

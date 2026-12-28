@@ -3,7 +3,6 @@ import {
   getCatalog,
   getCharacterTeamRecommendations,
   getDetail,
-  getGameLabels,
   getManifest,
   getRelicCatalog,
   getRelicProperties
@@ -26,12 +25,9 @@ export async function entries() {
 export async function load({ params, locals }) {
   if (!isCategory(params.category)) error(404, '分类不存在');
   try {
-    const [gameLabels, detail] = await Promise.all([
-      getGameLabels(locals.locale),
-      params.category === 'enemies'
-        ? getEnemyDetail(locals.locale, params.id)
-        : getDetail(locals.locale, params.category, params.id)
-    ]);
+    const detail = await (params.category === 'enemies'
+      ? getEnemyDetail(locals.locale, params.id)
+      : getDetail(locals.locale, params.category, params.id));
     const characterResources =
       params.category === 'characters'
         ? await resolveCharacterResources(locals.locale, detail as unknown as Character)
@@ -40,7 +36,6 @@ export async function load({ params, locals }) {
       category: params.category,
       config: CATEGORY_CONFIG[params.category],
       detail,
-      gameLabels,
       specialEffectTargets: characterResources?.specialEffectTargets ?? [],
       equipmentRecommendation: characterResources?.equipmentRecommendation,
       teamRecommendations: characterResources?.teamRecommendations,

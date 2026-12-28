@@ -22,39 +22,24 @@ export type EndgameModeIconKey =
   'AbyssThemeTabIcon' | 'ChallengeStory' | 'ChallengeBoss' | 'StopFightingIcon';
 
 export interface EndgameModeMetadata {
-  label: string;
-  shortLabel: string;
-  description: string;
   accent: `var(--endgame-${EndgameMode})`;
   iconKey: EndgameModeIconKey;
 }
 
 export const ENDGAME_MODE_META: Record<EndgameMode, EndgameModeMetadata> = {
   moc: {
-    label: '混沌回忆',
-    shortLabel: '混沌',
-    description: '按楼层查看固定编队、波次、弱点与配置生命值。',
     accent: 'var(--endgame-moc)',
     iconKey: 'AbyssThemeTabIcon'
   },
   pf: {
-    label: '虚构叙事',
-    shortLabel: '虚构',
-    description: '按波次查看可能出现的敌人类型，不展开运行时重复生成顺序。',
     accent: 'var(--endgame-pf)',
     iconKey: 'ChallengeStory'
   },
   as: {
-    label: '末日幻影',
-    shortLabel: '末日',
-    description: '以首领为中心查看各难度、队伍关卡、阶段与生命机制。',
     accent: 'var(--endgame-as)',
     iconKey: 'ChallengeBoss'
   },
   aa: {
-    label: '异相仲裁',
-    shortLabel: '仲裁',
-    description: '分别查看骑士关卡、普通王棋与绝境王棋的实际敌方实例。',
     accent: 'var(--endgame-aa)',
     iconKey: 'StopFightingIcon'
   }
@@ -87,12 +72,15 @@ export function groupEndgamePeriods(periods: EndgamePeriodView[]): EndgamePeriod
   return groups;
 }
 
-export interface EndgameModeView {
+interface EndgameModePeriods {
   mode: EndgameMode;
-  label: string;
-  description: string;
   periods: EndgamePeriodView[];
   recommendedGroupId?: number;
+}
+
+export interface EndgameModeView extends EndgameModePeriods {
+  label: string;
+  description: string;
 }
 
 export interface EndgameWeaknessView {
@@ -188,7 +176,7 @@ export const ENDGAME_MISSING_VALUE = '-';
 export const ZH_CN_ENDGAME_VIEW_PRESENTATION: EndgameViewPresentation = {
   unknownEnemy: '未知敌方单位',
   unavailable: ENDGAME_MISSING_VALUE,
-  groupName: (mode, groupId) => `${ENDGAME_MODE_META[mode].label} ID ${groupId}`
+  groupName: (mode, groupId) => `${mode} ID ${groupId}`
 };
 
 export interface PresentedEndgameOccurrence {
@@ -315,7 +303,6 @@ export interface AnomalyArbitrationJudgmentQuadrantView {
 
 interface EndgameGroupViewBase<TMode extends EndgameMode, TEncounter extends EndgameEncounterView> {
   mode: TMode;
-  modeLabel: string;
   period: EndgamePeriodView;
   periods: EndgamePeriodView[];
   defaultEncounterId?: string;
@@ -655,19 +642,17 @@ export function buildModeView(
   groups: EndgameGroup[],
   presentation: EndgamePeriodPresentation = ZH_CN_ENDGAME_VIEW_PRESENTATION,
   now = Date.now()
-): EndgameModeView {
+): EndgameModePeriods {
   return refreshEndgameMode(
     {
       mode,
-      label: ENDGAME_MODE_META[mode].label,
-      description: ENDGAME_MODE_META[mode].description,
       periods: groups.map((group) => buildPeriodView(group, now, presentation))
     },
     now
   );
 }
 
-export function refreshEndgameMode(view: EndgameModeView, now: number): EndgameModeView {
+export function refreshEndgameMode<View extends EndgameModePeriods>(view: View, now: number): View {
   const periods = view.periods
     .map((period) => refreshEndgamePeriod(period, now))
     .sort((left, right) => {
@@ -761,7 +746,6 @@ function buildGroupViewBase<TMode extends EndgameMode>(
 ) {
   return {
     mode,
-    modeLabel: ENDGAME_MODE_META[mode].label,
     period: buildPeriodView(group, now, presentation),
     periods,
     defaultEncounterId: defaultEncounterId(mode, group.encounters)

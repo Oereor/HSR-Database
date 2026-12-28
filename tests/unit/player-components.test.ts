@@ -1,4 +1,4 @@
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { describe, expect, it } from 'vitest';
 import { Root as Alert } from '../../src/lib/components/ui/alert';
 import { Spinner } from '../../src/lib/components/ui/spinner';

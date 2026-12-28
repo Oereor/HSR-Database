@@ -1,5 +1,7 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { describe, expect, it } from 'vitest';
 import { resolveBreadcrumbs, type BreadcrumbData } from '../../src/lib/breadcrumbs';
+import { ENDGAME_MODES } from '../../src/lib/domain/endgame-view';
 import type { DecimalString } from '../../src/lib/domain/endgame';
 import type { Enemy } from '../../src/lib/domain/types';
 import { localizedHref } from '../../src/lib/i18n/routing';
@@ -13,7 +15,15 @@ const resolve = (
   data: BreadcrumbData = {},
   locale: Locale = 'zh-CN',
   status = 200
-) => resolveBreadcrumbs({ routeId, params, data, locale, status });
+) =>
+  resolveBreadcrumbs({
+    routeId,
+    params,
+    data,
+    locale,
+    status,
+    labels: syntheticGameLabels(locale)
+  });
 
 describe.each(['zh-CN', 'en'] as const)('route breadcrumbs (%s)', (locale) => {
   it.each(['/', '/player', '/search', '/endgame'])(
@@ -58,6 +68,7 @@ describe.each(['zh-CN', 'en'] as const)('route breadcrumbs (%s)', (locale) => {
       routeId: '/characters/[id]/enhancement-comparison',
       params: { id: '123' },
       locale,
+      labels: syntheticGameLabels(locale),
       data: { detail: { id: '123', name: 'Synthetic character' } },
       comparisonBaseForm: true
     });
@@ -95,17 +106,11 @@ describe.each(['zh-CN', 'en'] as const)('route breadcrumbs (%s)', (locale) => {
     );
   });
 
-  it.each(['moc', 'pf', 'as', 'aa'])('uses the existing mode and period payload (%s)', (mode) => {
-    const modeItems = resolve(
-      '/endgame/[mode=endgameMode]',
-      { mode },
-      { mode: { mode, label: 'Synthetic mode' } },
-      locale
-    );
-    expect(modeItems.at(-1)?.label).toBe('Synthetic mode');
+  it.each(ENDGAME_MODES)('uses the existing mode and period payload (%s)', (mode) => {
+    const modeItems = resolve('/endgame/[mode=endgameMode]', { mode }, { mode: { mode } }, locale);
+    expect(modeItems.at(-1)?.label).toBe(syntheticGameLabels(locale).endgameModes[mode]);
     const group = {
       mode,
-      modeLabel: 'Synthetic mode',
       period: { groupId: 123, name: 'Synthetic period' }
     };
     const items = resolve(
@@ -116,7 +121,7 @@ describe.each(['zh-CN', 'en'] as const)('route breadcrumbs (%s)', (locale) => {
     );
     expect(items).toHaveLength(4);
     expect(items.at(-2)).toEqual({
-      label: 'Synthetic mode',
+      label: syntheticGameLabels(locale).endgameModes[mode],
       href: localizedHref(`/endgame/${mode}`, locale)
     });
     expect(items.at(-1)).toEqual({ label: 'Synthetic period' });
@@ -138,7 +143,6 @@ describe.each(['zh-CN', 'en'] as const)('route breadcrumbs (%s)', (locale) => {
         {
           group: {
             mode: 'moc',
-            modeLabel: 'Old mode',
             period: { groupId: 123, name: 'Stale period' }
           }
         },

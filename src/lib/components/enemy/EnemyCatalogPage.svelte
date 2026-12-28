@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Button } from '$lib/components/ui/button';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
@@ -29,10 +30,13 @@
   import OverviewSearch from '../shared/OverviewSearch.svelte';
   import OverviewToolbar from '../shared/OverviewToolbar.svelte';
 
+  const gameLabels = useGameLabels();
+
   export let entries: CatalogEntry[] = [];
-  export let title: string = m.enemies_title();
-  export let description: string = m.enemies_description();
   export let enemyPortraits: Record<string, string> = {};
+
+  $: title = $gameLabels.terms.enemyCreatures;
+  $: description = m.enemies_description({ enemyCreatures: title }, { locale: getLocale() });
 
   const heroEnemyIds = ['1005010', '2004010', '4034010'] as const;
 
@@ -148,15 +152,21 @@
   eyebrow={m.enemies_eyebrow()}
   {title}
   {description}
-  countLabel={m.enemies_count({ count: enemies.length })}
+  countLabel={m.enemies_count(
+    { count: enemies.length, enemyCreatures: title },
+    { locale: getLocale() }
+  )}
   artwork={heroArtwork}
 />
 
-<section class="overview-controls mb-6 grid gap-5" aria-label={m.enemies_controls_aria()}>
+<section
+  class="overview-controls mb-6 grid gap-5"
+  aria-label={m.enemies_controls_aria({ enemyCreatures: title }, { locale: getLocale() })}
+>
   <OverviewSearch
     id="enemy-search-input"
     bind:value={draftQuery}
-    placeholder={m.enemies_search_placeholder()}
+    placeholder={m.enemies_search_placeholder({ enemyCreatures: title }, { locale: getLocale() })}
     onSubmit={submitQuery}
   />
 
@@ -178,7 +188,7 @@
     />
     <FilterGroup
       id="enemy-weakness"
-      label={m.filter_enemy_weakness()}
+      label={$gameLabels.terms.weaknessTypes}
       iconKind="element"
       options={weaknessOptions}
       selected={filterState.weaknesses}
@@ -186,7 +196,7 @@
     />
     <FilterGroup
       id="enemy-camp"
-      label={m.filter_enemy_camp({}, { locale: getLocale() })}
+      label={$gameLabels.terms.faction}
       allLabel={m.filter_enemy_camp_all({}, { locale: getLocale() })}
       options={campOptions}
       selected={filterState.camps}

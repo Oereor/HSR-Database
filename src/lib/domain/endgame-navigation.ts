@@ -4,6 +4,7 @@ import type {
   MocEncounterView,
   PureFictionEncounterView
 } from './endgame-view';
+import type { Locale } from '$lib/paraglide/runtime.js';
 import { m } from '$lib/paraglide/messages.js';
 
 export interface EndgameLocalNavigationItem {
@@ -39,7 +40,9 @@ function currentItem(
 
 export function buildMocLocalNavigation(
   encounters: MocEncounterView[],
-  selectedId: string
+  selectedId: string,
+  mode: string,
+  locale: Locale
 ): EndgameLocalNavigationModel {
   const sections = [
     {
@@ -55,7 +58,7 @@ export function buildMocLocalNavigation(
   ];
   const selected = currentItem(sections, selectedId);
   return {
-    ariaLabel: m.endgame_local_moc_aria(),
+    ariaLabel: m.endgame_local_moc_aria({ mode }, { locale }),
     menuLabel: m.endgame_local_stage_select(),
     currentLabel: selected
       ? m.endgame_local_stage_current({ label: selected.label })
@@ -91,21 +94,35 @@ function buildDifficultyLocalNavigation(
 
 export function buildPureFictionLocalNavigation(
   encounters: PureFictionEncounterView[],
-  selectedId: string
+  selectedId: string,
+  mode: string,
+  locale: Locale
 ): EndgameLocalNavigationModel {
-  return buildDifficultyLocalNavigation(encounters, selectedId, m.endgame_local_pf_aria());
+  return buildDifficultyLocalNavigation(
+    encounters,
+    selectedId,
+    m.endgame_local_pf_aria({ mode }, { locale })
+  );
 }
 
 export function buildApocalypticShadowLocalNavigation(
   encounters: ApocalypticShadowEncounterView[],
-  selectedId: string
+  selectedId: string,
+  mode: string,
+  locale: Locale
 ): EndgameLocalNavigationModel {
-  return buildDifficultyLocalNavigation(encounters, selectedId, m.endgame_local_as_aria());
+  return buildDifficultyLocalNavigation(
+    encounters,
+    selectedId,
+    m.endgame_local_pf_aria({ mode }, { locale })
+  );
 }
 
 export function buildAnomalyArbitrationLocalNavigation(
   encounters: AnomalyArbitrationEncounterView[],
-  selectedId: string
+  selectedId: string,
+  mode: string,
+  locale: Locale
 ): EndgameLocalNavigationModel {
   const sections = [
     {
@@ -132,7 +149,7 @@ export function buildAnomalyArbitrationLocalNavigation(
     }
   ];
   return {
-    ariaLabel: m.endgame_local_aa_aria(),
+    ariaLabel: m.endgame_local_aa_aria({ mode }, { locale }),
     menuLabel: m.endgame_local_chess_node_select(),
     currentLabel: currentItem(sections, selectedId)?.label ?? m.endgame_local_chess_node_select(),
     sections

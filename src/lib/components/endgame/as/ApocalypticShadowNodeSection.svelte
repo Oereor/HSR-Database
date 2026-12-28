@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import type { ApocalypticShadowBattleSlotView } from '$lib/domain/endgame-view';
   import EndgameNodeHeading from '../EndgameNodeHeading.svelte';
   import BuffOptionGroup from '../mechanics/BuffOptionGroup.svelte';
   import AsBossDossier from './AsBossDossier.svelte';
-  import { m } from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
 
   export let battle: ApocalypticShadowBattleSlotView;
 </script>
@@ -24,7 +26,7 @@
       data-endgame-mechanics="axiom"
     >
       <BuffOptionGroup
-        title={m.endgame_terminal_axiom()}
+        title={$gameLabels.terms.finalityAxiom}
         options={battle.axiomSet.options}
         headingLevel={4}
         level={2}

@@ -8,7 +8,11 @@ import { normalizeEnemySkillKind, normalizeEnemySkillTag } from './enemy-skill-p
 import { createTextResolver } from './localization.js';
 import { parameterized, textSource } from './domain/shared.js';
 import { projectCharacterSkillTag } from './projection/character-skill-tag.js';
-import { assertGameLabels, projectGameLabels } from './projection/game-labels.js';
+import {
+  assertGameLabels,
+  gameLabelSourceTables,
+  projectGameLabels
+} from './projection/game-labels.js';
 import {
   getSpecialEnergyAvatarIds,
   readCharacterEnergy,
@@ -966,6 +970,10 @@ async function readLocaleProjection(locale: Locale) {
       )
     ]
   );
+  const gameLabels: unknown = JSON.parse(
+    await readFile(path.join(root, 'catalogs', 'game-labels.json'), 'utf8')
+  );
+  assertGameLabels(gameLabels, locale);
   const occurrenceShards =
     locale === 'en'
       ? Object.fromEntries(
@@ -983,11 +991,12 @@ async function readLocaleProjection(locale: Locale) {
           datasets: datasets as EndgameDatasetByMode,
           enemies: (details as { enemies: Enemy[] }).enemies,
           targets: localeSearch.endgameTargets,
-          presentation: getLocaleProjectionPolicy(locale).endgameView
+          presentation: getLocaleProjectionPolicy(locale, gameLabels.endgameModes).endgameView
         });
   return {
     catalogs,
     details,
+    gameLabels,
     relicProperties: properties,
     endgame: { datasets },
     globalSearchIndex: localeSearch,
@@ -1020,10 +1029,7 @@ for (const { rows } of rawSkillLevels.values())
   rows.sort((a, b) => Number(a.Level ?? 1) - Number(b.Level ?? 1));
 const labelTables = Object.fromEntries(
   await Promise.all(
-    ['RelicBaseType', 'DamageType', 'AvatarPropertyConfig'].map(async (name) => [
-      name,
-      await readTable(rawRoot, name)
-    ])
+    gameLabelSourceTables.map(async (name) => [name, await readTable(rawRoot, name)])
   )
 );
 
@@ -1111,7 +1117,7 @@ for (const { locale, projection } of [
     }
   }
   const visibleById = displayableSkillIds.get(locale)!;
-  const policy = getLocaleProjectionPolicy(locale);
+  const policy = getLocaleProjectionPolicy(locale, projection.gameLabels.endgameModes);
   const published = (projection.details as { enemies: Enemy[] }).enemies;
   const namesByMonster = new Map<string, string>();
   const selectionAudit: EnemyDomainAudit['defaultSelection'] = { sameId: 0, fallback: [] };

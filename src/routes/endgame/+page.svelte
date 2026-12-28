@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { onDestroy, onMount } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/stores';
@@ -23,6 +24,9 @@
   import { formatDocumentTitle } from '$lib/site';
   import type { PageData } from './$types';
 
+  const gameLabels = useGameLabels();
+
+  $: modeNames = data.gameLabels.endgameModes;
   export let data: PageData;
 
   const clock = createEndgameClock(() =>
@@ -116,14 +120,17 @@
 </script>
 
 <svelte:head>
-  <title>{formatDocumentTitle(m.endgame_hero_title())}</title>
-  <meta name="description" content={m.endgame_hero_description()} />
+  <title>{formatDocumentTitle($gameLabels.terms.treasuresLightward)}</title>
+  <meta
+    name="description"
+    content={m.endgame_hero_description(modeNames, { locale: data.locale })}
+  />
 </svelte:head>
 
 <OverviewHero
   eyebrow={m.endgame_eyebrow()}
-  title={m.endgame_hero_title()}
-  description={m.endgame_hero_description()}
+  title={$gameLabels.terms.treasuresLightward}
+  description={m.endgame_hero_description(modeNames, { locale: data.locale })}
   countLabel={m.endgame_hero_count()}
 >
   <svelte:fragment slot="artwork"><EndgameOverviewHeroArtwork /></svelte:fragment>
@@ -132,7 +139,10 @@
 <div class="mb-8">
   <SearchBar
     id="endgame-search-query"
-    label={m.endgame_search_label({}, { locale: data.locale })}
+    label={m.endgame_search_label(
+      { endgame: data.gameLabels.terms.treasuresLightward },
+      { locale: data.locale }
+    )}
     placeholder={m.endgame_search_placeholder({}, { locale: data.locale })}
     action={localizedHref('/endgame', data.locale)}
     bind:value={draftQuery}
@@ -183,7 +193,10 @@
     {:else if indexUnavailable || expanded?.unavailable}
       <Alert.Root>
         <Alert.Description
-          >{m.search_endgame_unavailable({}, { locale: data.locale })}</Alert.Description
+          >{m.search_endgame_unavailable(
+            { endgame: data.gameLabels.terms.treasuresLightward },
+            { locale: data.locale }
+          )}</Alert.Description
         >
       </Alert.Root>
     {:else if !periodMatches.length && !occurrenceMatches}

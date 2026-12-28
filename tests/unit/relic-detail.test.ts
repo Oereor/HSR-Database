@@ -1,4 +1,4 @@
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import RelicPieceCard from '../../src/lib/components/relic/RelicPieceCard.svelte';
 import { buildRelicDomain } from '../../scripts/data/domain/relic';

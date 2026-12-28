@@ -1,19 +1,22 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   export let characterAccent: string | undefined = undefined;
   import GameText from '$lib/components/shared/GameText.svelte';
   import type { SkillCombatMeta } from '$lib/domain/types';
   import { getLocale } from '$lib/paraglide/runtime.js';
   import * as m from '$lib/paraglide/messages.js';
 
+  const gameLabels = useGameLabels();
+
   export let meta: SkillCombatMeta;
 
   const formatNumber = (value: number) =>
     new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 10 }).format(value);
   const formatDelta = (value: number) => `${value > 0 ? '+' : ''}${formatNumber(value)}`;
-  const stanceLabels = {
-    single: m.skill_stance_single(),
-    aoe: m.skill_stance_aoe(),
-    blast: m.skill_stance_blast()
+  $: stanceLabels = {
+    single: $gameLabels.terms.singleTarget,
+    aoe: $gameLabels.terms.aoe,
+    blast: $gameLabels.terms.blast
   } as const;
   $: stanceDisplay = (meta.stanceDisplay ?? []).filter(
     (stance) => Number.isFinite(stance.value) && stance.value > 0
@@ -34,25 +37,25 @@
   >
     {#if meta.specialResource}<div data-combat-meta="special-resource">
         <dt style:color={characterAccent ? 'var(--character-accent)' : undefined}>
-          {m.skill_cost()}
+          {$gameLabels.terms.abilityCost}
         </dt>
         <dd><GameText text={meta.specialResource} /></dd>
       </div>{/if}
     {#if meta.battlePointDelta !== undefined}<div data-combat-meta="battle-point">
         <dt style:color={characterAccent ? 'var(--character-accent)' : undefined}>
-          {m.skill_point()}
+          {$gameLabels.terms.skillPoints}
         </dt>
         <dd>{formatDelta(meta.battlePointDelta)}</dd>
       </div>{/if}
     {#if meta.energyGain !== undefined}<div data-combat-meta="energy-gain">
         <dt style:color={characterAccent ? 'var(--character-accent)' : undefined}>
-          {m.skill_energy_regen()}
+          {$gameLabels.terms.energyRegeneration}
         </dt>
         <dd>{formatNumber(meta.energyGain)}</dd>
       </div>{/if}
     {#if hasStanceDisplay}<div data-combat-meta="toughness-damage">
         <dt style:color={characterAccent ? 'var(--character-accent)' : undefined}>
-          {m.skill_toughness_damage()}
+          {$gameLabels.terms.toughnessReduction}
         </dt>
         <dd class="stance-display">
           {#each stanceDisplay as stance (stance.type)}
@@ -63,7 +66,7 @@
         </dd>
       </div>{:else if meta.toughnessDamage !== undefined}<div data-combat-meta="toughness-damage">
         <dt style:color={characterAccent ? 'var(--character-accent)' : undefined}>
-          {m.skill_toughness_damage()}
+          {$gameLabels.terms.toughnessReduction}
         </dt>
         <dd>{formatNumber(meta.toughnessDamage)}</dd>
       </div>{/if}

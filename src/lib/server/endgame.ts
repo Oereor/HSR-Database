@@ -29,7 +29,7 @@ import {
   type EndgameOccurrenceShard,
   type SearchLocale
 } from '$lib/domain/search-index';
-import { getManifest, getSearchIndex } from '$lib/server/generated';
+import { getGameLabels, getManifest, getSearchIndex } from '$lib/server/generated';
 import {
   getEndgameModeCopy,
   getEndgamePeriodPresentation,
@@ -163,13 +163,14 @@ export async function getEndgameMode(
   mode: EndgameMode,
   locale: SearchLocale
 ): Promise<EndgameModeView> {
+  const { endgameModes } = await getGameLabels(locale);
   return Object.assign(
     buildModeView(
       mode,
       (await getEndgameDataset(mode, locale)).groups,
-      getEndgamePeriodPresentation(locale)
+      getEndgamePeriodPresentation(locale, endgameModes)
     ),
-    getEndgameModeCopy(mode, locale)
+    getEndgameModeCopy(mode, locale, endgameModes)
   );
 }
 
@@ -206,17 +207,19 @@ async function buildResolvedGroupView(
           }
         }
       }
+  const { endgameModes } = await getGameLabels(locale);
   const references = new Map<string, EndgameEnemyReference>();
   await Promise.all(
     [...referencedEnemies.entries()].map(async ([key, { monsterId, templateId }]) =>
       references.set(key, await getEnemyReference(monsterId, templateId, locale))
     )
   );
-  return Object.assign(
-    buildGroupView(group, periods, references, getEndgamePeriodPresentation(locale), now),
-    {
-      modeLabel: getEndgameModeCopy(group.mode, locale).label
-    }
+  return buildGroupView(
+    group,
+    periods,
+    references,
+    getEndgamePeriodPresentation(locale, endgameModes),
+    now
   );
 }
 
@@ -231,7 +234,8 @@ export async function getEndgameGroup(
   const pending = getEndgameDataset(mode, locale).then(async (dataset) => {
     const group = dataset.groups.find((candidate) => candidate.groupId === groupId);
     if (!group) return undefined;
-    const presentation = getEndgamePeriodPresentation(locale);
+    const { endgameModes } = await getGameLabels(locale);
+    const presentation = getEndgamePeriodPresentation(locale, endgameModes);
     const now = Date.now();
     const periods = buildModeView(mode, dataset.groups, presentation, now).periods;
     return buildResolvedGroupView(group, periods, locale, now);
@@ -343,6 +347,8 @@ export async function getEndgameOccurrenceShard(
     if (!item) throw new Error(`Endgame locator 无法解析：${endgameOccurrenceLocatorKey(locator)}`);
     occurrences[item.key] = item;
   }
+  const { endgameModes } = await getGameLabels(locale);
+  const presentation = getEndgamePeriodPresentation(locale, endgameModes);
   return {
     schemaVersion: 4,
     locale,
@@ -351,7 +357,7 @@ export async function getEndgameOccurrenceShard(
       const group = sourceGroups.get(key)!;
       return {
         mode: group.mode,
-        period: buildPeriodMetadata(group, getEndgamePeriodPresentation(locale))
+        period: buildPeriodMetadata(group, presentation)
       };
     }),
     occurrences

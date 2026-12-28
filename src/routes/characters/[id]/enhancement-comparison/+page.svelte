@@ -27,12 +27,12 @@
   });
 
   const filters = ['all', ...COMPARISON_CATEGORIES] as const;
-  const filterLabels = {
-    all: m.enhancement_comparison_all,
-    skills: m.detail_skills,
-    traces: m.detail_traces,
-    eidolons: m.detail_eidolons
-  };
+  let filterLabels = $derived({
+    all: m.enhancement_comparison_all({}, { locale: data.locale }),
+    skills: m.detail_skills({}, { locale: data.locale }),
+    traces: data.gameLabels.terms.traces,
+    eidolons: data.gameLabels.terms.eidolons
+  });
   let locale = $derived(data.locale);
   let comparison = $derived(data.comparison);
   let filter = $derived(
@@ -118,7 +118,7 @@
     >
       {#each filters as category}
         <Tabs.Trigger value={category} data-comparison-filter={category} variant="underline">
-          {filterLabels[category]({}, { locale })}
+          {filterLabels[category]}
         </Tabs.Trigger>
       {/each}
     </Tabs.List>

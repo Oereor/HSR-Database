@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { readFile } from 'node:fs/promises';
 import { expect, it, vi } from 'vitest';
 import { buildEndgameOccurrenceShards } from '../../scripts/data/endgame-occurrence-shards';
@@ -30,7 +31,8 @@ it('builds schedule-only shards identically across the AS boundary', async () =>
     datasets,
     enemies: [enemy],
     targets: [target],
-    presentation: getLocaleProjectionPolicy('en').endgameView
+    presentation: getLocaleProjectionPolicy('en', syntheticGameLabels('en').endgameModes)
+      .endgameView
   };
   const clock = vi.spyOn(Date, 'now');
   let before, after;

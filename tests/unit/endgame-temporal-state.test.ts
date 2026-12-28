@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import type { EndgameModeDataset, MocGroup } from '../../src/lib/domain/endgame';
@@ -22,7 +23,10 @@ describe('Endgame runtime temporal presentation', () => {
       const dataset = JSON.parse(
         await readFile(`src/lib/generated/views/${locale}/endgame/as.json`, 'utf8')
       ) as EndgameModeDataset;
-      const presentation = getEndgamePeriodPresentation(locale);
+      const presentation = getEndgamePeriodPresentation(
+        locale,
+        syntheticGameLabels(locale).endgameModes
+      );
       const previous = buildModeView('as', dataset.groups, presentation, before);
       const original = structuredClone(previous);
       expect(previous.recommendedGroupId).toBe(3020);

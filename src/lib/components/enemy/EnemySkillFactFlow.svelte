@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { GameLabels } from '$lib/domain/game-labels';
+  import type { PageGameLabels } from '$lib/domain/game-labels';
   import { useGameLabels } from '$lib/i18n/game-labels';
   import GameText from '$lib/components/shared/GameText.svelte';
   import type { DecimalString } from '$lib/domain/endgame';
@@ -101,9 +101,9 @@
     });
   }
 
-  function energyLabel(operation: 'recovery' | 'reduction' | 'set') {
+  function energyLabel(operation: 'recovery' | 'reduction' | 'set', labels: PageGameLabels) {
+    if (operation === 'recovery') return labels.terms.energyRegeneration;
     return {
-      recovery: m.enemy_skill_energy_recovery,
       reduction: m.enemy_skill_energy_reduction,
       set: m.enemy_resource_energy_set
     }[operation]();
@@ -154,15 +154,14 @@
     'critical-damage': 'CriticalDamage',
     'effect-resistance': 'StatusResistance'
   } as const satisfies Partial<
-    Record<EnemyStatusProperty['property'], keyof GameLabels['properties']>
+    Record<EnemyStatusProperty['property'], keyof PageGameLabels['properties']>
   >;
-  type Labels = GameLabels | undefined;
 
   function resourcePresentation(
     fact: EnemySkillResourceFact,
+    labels: PageGameLabels,
     display: EnemyResourceReading = { fact, target: fact.target },
-    showTarget = true,
-    labels?: GameLabels
+    showTarget = true
   ) {
     let qualifier: string | undefined =
       showTarget && fact.kind !== 'skill-points' ? targetLabels[display.target]() : undefined;
@@ -206,7 +205,7 @@
         value = amountText(fact.amount);
         break;
       case 'energy':
-        label = energyLabel(fact.operation);
+        label = energyLabel(fact.operation, labels);
         value =
           fact.unit === 'points'
             ? formatExactDecimal(fact.value)
@@ -235,7 +234,7 @@
         value = formatEnemySkillPercent(fact.ratio);
         qualifier = fact.element
           ? m.enemy_skill_dot_element_target({
-              element: labels?.elements[fact.element] ?? elementLabels[fact.element]()
+              element: labels.elements[fact.element]
             })
           : m.enemy_skill_dot_target();
         break;
@@ -259,9 +258,7 @@
       value = [
         ...new Set([
           value,
-          ...display.alternatives.map(
-            (other) => resourcePresentation(other, undefined, true, labels).value
-          )
+          ...display.alternatives.map((other) => resourcePresentation(other, labels).value)
         ])
       ].join(' / ');
     }
@@ -300,35 +297,25 @@
     );
   }
 
-  const elementLabels = {
-    Physical: m.enemy_status_element_physical,
-    Fire: m.enemy_status_element_fire,
-    Ice: m.enemy_status_element_ice,
-    Lightning: m.enemy_status_element_lightning,
-    Wind: m.enemy_status_element_wind,
-    Quantum: m.enemy_status_element_quantum,
-    Imaginary: m.enemy_status_element_imaginary
-  } satisfies Record<ElementType, () => string>;
-  const propertyLabels = {
-    attack: m.enemy_status_attack,
-    defence: m.enemy_status_defence,
-    speed: m.enemy_status_speed,
-    'max-hp': m.enemy_status_max_hp,
+  const sitePropertyLabels = {
     'damage-dealt': m.enemy_status_damage_dealt,
     'damage-taken': m.enemy_status_damage_taken,
     'damage-reduction': m.enemy_status_damage_reduction,
-    resistance: m.enemy_status_resistance,
-    'critical-rate': m.enemy_status_critical_rate,
-    'critical-damage': m.enemy_status_critical_damage,
-    'effect-resistance': m.enemy_status_effect_resistance
-  } satisfies Record<EnemyStatusProperty['property'], () => string>;
-
-  const periodicNames: Partial<Record<ElementType, () => string>> = {
-    Lightning: m.enemy_status_shock,
-    Wind: m.enemy_status_wind_shear,
-    Fire: m.enemy_status_burn,
-    Physical: m.enemy_status_bleed
+    resistance: m.enemy_status_resistance
   };
+  const periodicNames: Partial<Record<ElementType, 'shock' | 'windShear' | 'burn' | 'bleed'>> = {
+    Lightning: 'shock',
+    Wind: 'windShear',
+    Fire: 'burn',
+    Physical: 'bleed'
+  };
+
+  function statusPropertyLabel(property: EnemyStatusProperty['property'], labels: PageGameLabels) {
+    if (property === 'max-hp') return labels.terms.maxHp;
+    if (property in officialProperties)
+      return labels.properties[officialProperties[property as keyof typeof officialProperties]];
+    return sitePropertyLabels[property as keyof typeof sitePropertyLabels]();
+  }
 
   const periodicScalings = {
     'applier-attack': m.enemy_status_damage_basis,
@@ -387,13 +374,15 @@
   function statusPresentation(
     effect: EnemyStatusEffect,
     showConditionName: boolean,
-    labels: Labels
+    labels: PageGameLabels
   ) {
+    const firstTick = effect.periodicDamage?.[0];
+    const periodicName = firstTick && periodicNames[firstTick.element];
     const name =
       effect.name ??
       (effect.kind === 'mind-control'
-        ? m.enemy_status_mind_control()
-        : effect.periodicDamage?.[0] && periodicNames[effect.periodicDamage[0].element]?.());
+        ? labels.terms.dominated
+        : periodicName && labels.terms[periodicName]);
     const resources = presentEnemySkillResources(effect.resources ?? []);
     const firstResource = resources[0]?.target;
     const hasOtherReadings =
@@ -427,17 +416,11 @@
       : target;
     const readings = (effect.properties ?? []).map((property) => {
       const { element, unit, value } = property;
-      const propertyCode = (
-        officialProperties as Partial<
-          Record<EnemyStatusProperty['property'], keyof GameLabels['properties']>
-        >
-      )[property.property];
       const noun = element
         ? m.enemy_status_element_resistance({
-            element: labels?.elements[element] ?? elementLabels[element]()
+            element: labels.elements[element]
           })
-        : ((propertyCode && labels?.properties[propertyCode]) ??
-          propertyLabels[property.property]());
+        : statusPropertyLabel(property.property, labels);
       const lower = value.startsWith('-');
       let label = lower
         ? m.enemy_status_property_decrease({ property: noun })
@@ -470,7 +453,7 @@
             previous?.target === entry.target && previous.timing === entry.timing
               ? { ...entry, timing: undefined }
               : entry;
-          const reading = resourcePresentation(entry.fact, display, showTarget, labels);
+          const reading = resourcePresentation(entry.fact, labels, display, showTarget);
           return { ...reading, kind: entry.fact.kind, resource: entry.fact };
         }),
         ...(effect.baseChance === undefined
@@ -508,7 +491,7 @@
 
   function view(
     group: Exclude<EnemySkillFactGroup, { kind: 'status-effect' }>,
-    labels: Labels
+    labels: PageGameLabels
   ): FactView {
     switch (group.kind) {
       case 'damage':
@@ -613,7 +596,7 @@
           ? m.enemy_skill_energy_max_ratio({ percent: SLOT }).split(SLOT)
           : [];
         return {
-          label: energyLabel(group.operation),
+          label: energyLabel(group.operation, labels),
           readings: [
             {
               target: group.target,
@@ -680,16 +663,11 @@
         };
       }
       case 'resource': {
-        const { label, ...reading } = resourcePresentation(
-          group.fact,
-          {
-            fact: group.fact,
-            target: group.fact.target,
-            alternatives: group.alternatives
-          },
-          true,
-          labels
-        );
+        const { label, ...reading } = resourcePresentation(group.fact, labels, {
+          fact: group.fact,
+          target: group.fact.target,
+          alternatives: group.alternatives
+        });
         return { label, readings: [reading] };
       }
     }

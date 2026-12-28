@@ -1,11 +1,13 @@
 import { ENEMY_COMMON_MODIFIER_PATHS } from './enemy-skill-modifiers.js';
 import { TRAINING_TABLE_NAMES } from './training-sources.js';
+import { gameLabelSourceTables } from './projection/game-labels.js';
 import { characterLdSourceNames } from './character-sources.js';
 import { RATING_V2_TABLE_NAMES } from '../../src/lib/relic-score/v2/source-identity.js';
 
 export const DATA_GENERATION_TABLE_NAMES = [
   ...RATING_V2_TABLE_NAMES,
   ...TRAINING_TABLE_NAMES,
+  ...gameLabelSourceTables,
   'AvatarConfig',
   'AvatarConfigEnhanced',
   'AvatarEnhancedSkill',
@@ -14,24 +16,19 @@ export const DATA_GENERATION_TABLE_NAMES = [
   'AvatarEnhancedHintConfig',
   'AvatarEnhancedSeason',
   'AvatarUltraSkillConfig',
-  'AvatarStatusConfig',
   'MultiplePathAvatarConfig',
   'ItemConfigAvatar',
   'AvatarBaseType',
-  'DamageType',
-  'AvatarSkillConfig',
   'AvatarSkillLink',
   'AvatarSpecialSkillTree',
   'AvatarGlobalBuffConfig',
   'AvatarSeriesSkill',
   'AvatarExRankConfig',
   'AvatarServantConfig',
-  'AvatarServantSkillConfig',
   'AvatarServantSkillLink',
   'AvatarSkillTreeConfig',
   'AvatarRankConfig',
   'AvatarPromotionConfig',
-  'AvatarPropertyConfig',
   'EquipmentConfig',
   'ItemConfigEquipment',
   'EquipmentSkillConfig',
@@ -40,7 +37,6 @@ export const DATA_GENERATION_TABLE_NAMES = [
   'RelicSetSkillConfig',
   'RelicConfig',
   'RelicDataInfo',
-  'RelicBaseType',
   'RelicMainAffixConfig',
   'RelicSubAffixConfig',
   'AvatarEquipRecommend',

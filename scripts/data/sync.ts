@@ -778,9 +778,9 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
     const withVariants = <T extends object>(project: (resolver: typeof runtime.text) => T) =>
       projectWithTrailblazerText(runtime.text, variantResolver, project);
     const siteMessages = siteMessageCatalogs[config.siteMessageLocale];
-    const projectionPolicy = getLocaleProjectionPolicy(config.locale);
     const gameLabels = projectGameLabels(tables, runtime.text);
     assertGameLabels(gameLabels, config.locale);
+    const projectionPolicy = getLocaleProjectionPolicy(config.locale, gameLabels.endgameModes);
     const relicProperties: RelicProperty[] = relicPropertyDefinitions.map(
       ({ nameSource, ...definition }) => ({
         ...definition,
@@ -798,10 +798,7 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
           slotLabels: gameLabels.relicSlots,
           locale: config.locale,
           resolver,
-          categoryLabels: {
-            cavern: siteMessages.relic_category_cavern,
-            planar: siteMessages.relic_category_planar
-          },
+          categoryLabels: gameLabels.relicCategories,
           unavailableEffectDescription: siteMessages.relic_effect_description_unavailable,
           formatEffectSummary: (required, description) =>
             siteMessages.relic_effect_summary
@@ -830,7 +827,7 @@ export async function syncData(candidate?: string, dataRoot?: string): Promise<D
           locale: config.locale,
           resolver,
           extraEffectsById,
-          skillCategoryLabels: projectionPolicy.skillCategoryLabels,
+          skillCategoryLabels: gameLabels.skillCategories,
           onSkillTagDiagnostic: (diagnostic) => {
             skillTagDiagnostics.set(JSON.stringify(diagnostic), diagnostic);
             if (diagnostic.effectCode && !isKnownSkillEffect(diagnostic.effectCode))

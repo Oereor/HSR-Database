@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { describe, expect, it } from 'vitest';
 import {
   getNavigationItems,
@@ -7,7 +8,7 @@ import {
 import { canonicalHref, localizedHref, trailingSlashHref } from '../../src/lib/i18n/routing';
 
 type NavigationId = ReturnType<typeof getNavigationItems>[number]['id'];
-const zhItems = localizedNavigationItems('zh-CN');
+const zhItems = localizedNavigationItems('zh-CN', syntheticGameLabels('zh-CN').terms);
 const item = (id: NavigationId) => zhItems.find((entry) => entry.id === id)!;
 const requiredRoutes = {
   overview: '/',
@@ -21,7 +22,7 @@ const requiredRoutes = {
 
 describe('全局导航配置', () => {
   it('保留必需入口、唯一 identity、locale 对应关系与 canonical href', () => {
-    const enItems = localizedNavigationItems('en');
+    const enItems = localizedNavigationItems('en', syntheticGameLabels('en').terms);
     const byLocale = { 'zh-CN': zhItems, en: enItems } as const;
 
     for (const items of Object.values(byLocale)) {
@@ -35,6 +36,10 @@ describe('全局导航配置', () => {
     }
 
     expect(enItems.map(({ id }) => id).sort()).toEqual(zhItems.map(({ id }) => id).sort());
+    expect(item('endgame').label).toBe(syntheticGameLabels('zh-CN').terms.treasuresLightward);
+    expect(enItems.find(({ id }) => id === 'endgame')?.label).toBe(
+      syntheticGameLabels('en').terms.treasuresLightward
+    );
     const enById = new Map(enItems.map((entry) => [entry.id, entry]));
     for (const [id, route] of Object.entries(requiredRoutes)) {
       const zhEntry = item(id as keyof typeof requiredRoutes);

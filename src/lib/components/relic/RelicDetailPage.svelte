@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Badge } from '$lib/components/ui/badge';
   import * as Card from '$lib/components/ui/card';
   import { Separator } from '$lib/components/ui/separator';
@@ -10,6 +11,8 @@
   import { getRelicSetIconUrl } from '$lib/data/visual-assets';
   import { m } from '$lib/paraglide/messages.js';
   import type { RelicSet } from '$lib/domain/types';
+
+  const gameLabels = useGameLabels();
 
   export let detail: RelicSet;
   export let singular: string;
@@ -52,7 +55,7 @@
       class="detail-profile-hero__inspection relic-effects-panel"
       aria-labelledby="relic-effects"
     >
-      <SectionHeading level={1} id="relic-effects">{m.relic_effects()}</SectionHeading>
+      <SectionHeading level={1} id="relic-effects">{$gameLabels.terms.setEffect}</SectionHeading>
       {#if detail.effects.length}
         <div class="relic-effect-list grid min-w-0 gap-4" data-effect-count={detail.effects.length}>
           {#each detail.effects as effect, index (effect.required)}

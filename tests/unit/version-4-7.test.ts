@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { beforeAll, expect, it } from 'vitest';
 import { loadCharacterDomainTables } from '../../scripts/data/character-sources';
 import {
@@ -11,7 +12,6 @@ import {
   type TextResolver
 } from '../../scripts/data/localization';
 import { projectCharacterView } from '../../scripts/data/projection/character';
-import { getLocaleProjectionPolicy } from '../../scripts/data/projection/policy';
 import { resolveDataRoot } from '../../scripts/data/paths';
 import {
   resolvePlayerExEidolonState,
@@ -33,13 +33,12 @@ beforeAll(async () => {
       await loadTextMap(root, code)
     );
     resolvers.set(locale, resolver);
-    const policy = getLocaleProjectionPolicy(locale);
     const context = {
       locale,
       resolver,
       extraEffectsById: new Map(build.extraEffects.map((effect) => [effect.id, effect])),
       charactersById: new Map(build.characters.map((character) => [character.id, character])),
-      skillCategoryLabels: policy.skillCategoryLabels
+      skillCategoryLabels: syntheticGameLabels(locale).skillCategories
     };
     views.set(
       locale,

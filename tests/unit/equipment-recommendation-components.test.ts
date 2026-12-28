@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { afterEach, expect, it } from 'vitest';
 import BuildGuideSection from '../../src/lib/components/character/BuildGuideSection.svelte';
 import { resolveEquipmentRecommendation } from '../../src/lib/domain/equipment-recommendation-view';

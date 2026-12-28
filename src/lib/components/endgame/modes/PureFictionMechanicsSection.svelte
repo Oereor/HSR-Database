@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import type { EndgameMechanicView, PureFictionCacophonyView } from '$lib/domain/endgame-view';
   import MechanicSectionCard from '../mechanics/MechanicSectionCard.svelte';
   import PureFictionCacophonySection from './PureFictionCacophonySection.svelte';
-  import { m } from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
 
   export let fixedMechanics: EndgameMechanicView[] = [];
   export let cacophony: PureFictionCacophonyView | undefined = undefined;
@@ -23,7 +25,7 @@
     data-endgame-mechanics="battle-will"
   >
     <MechanicSectionCard
-      title={m.endgame_battle_will()}
+      title={$gameLabels.terms.gritMechanics}
       content={battleWillContent}
       headingLevel={2}
     />

@@ -1,4 +1,4 @@
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { afterEach, describe, expect, it } from 'vitest';
 import PlayerRelicScoreSummary from '../../src/lib/components/player/PlayerRelicScoreSummary.svelte';
 import PlayerRelicCard from '../../src/lib/components/player/PlayerRelicCard.svelte';
