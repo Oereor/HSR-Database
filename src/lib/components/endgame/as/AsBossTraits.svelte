@@ -12,7 +12,7 @@
 <section class="as-boss-traits min-w-0" data-endgame-mechanics="boss-traits">
   <SectionHeading level={2} headingLevel={4}>{m.endgame_boss_traits()}</SectionHeading>
   <div
-    class="as-boss-traits__list [&_.enemy-extra-effects__body]:bg-muted/20 grid min-w-0 gap-4 [&_.effect-explanations]:mt-3 [&_.effect-explanations]:max-w-[72ch] [&_.endgame-mechanic-entry__title]:text-sm [&_.endgame-mechanic-entry>p]:max-w-[72ch] [&_.enemy-extra-effects__body]:px-4 [&_.enemy-extra-effects__body]:py-3"
+    class="as-boss-traits__list [&_.enemy-extra-effects__body]:bg-muted/20 grid min-w-0 gap-4 [&_.effect-explanations]:mt-3 [&_.endgame-mechanic-entry__title]:text-sm [&_.enemy-extra-effects__body]:px-4 [&_.enemy-extra-effects__body]:py-3"
     data-as-boss-traits
   >
     {#each traits as trait, index (trait.order)}

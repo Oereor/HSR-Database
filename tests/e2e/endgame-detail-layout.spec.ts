@@ -95,3 +95,27 @@ for (const prefix of ['', '/en']) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const locale of ['zh-CN', 'en'] as const) {
+  test(`AS boss traits use their available width (${locale})`, async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1700, height: 950 });
+    const prefix = locale === 'en' ? '/en' : '';
+    await page.goto(`${prefix}/endgame/as/3020/?encounter=30204`);
+    const traits = page.locator('[data-as-boss-traits]');
+    for (const selector of ['.endgame-mechanic-entry > p', '[data-stage-effect-explanations]']) {
+      const body = traits.locator(selector).first();
+      await expect(body).toBeVisible();
+      await expect(body).toHaveCSS('max-width', 'none');
+      const width = await body.evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        const parent = el.closest('[data-as-boss-traits]')!.getBoundingClientRect();
+        return { rightGap: parent.right - bounds.right, overflow: el.scrollWidth - el.clientWidth };
+      });
+      expect(Math.abs(width.rightGap)).toBeLessThanOrEqual(1);
+      expect(width.overflow).toBeLessThanOrEqual(1);
+    }
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+      .toBeLessThanOrEqual(1);
+  });
+}
