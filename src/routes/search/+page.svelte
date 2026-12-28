@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Empty from '$lib/components/ui/empty';
   import { m } from '$lib/paraglide/messages.js';
   import { afterNavigate, goto } from '$app/navigation';
@@ -26,6 +27,8 @@
   import { useTrailblazerPreference } from '$lib/client/trailblazer-preference';
   import { staticCharacterSearchEntry } from '$lib/search/character-search';
   import { normalizeSearchIdQuery } from '$lib/search/normalization';
+
+  const gameLabels = useGameLabels();
 
   export let data: PageData;
   const trailblazer = useTrailblazerPreference().state;
@@ -98,13 +101,16 @@
 
 <svelte:head>
   <title>{formatDocumentTitle(m.search_hero_title())}</title>
-  <meta name="description" content={m.search_meta_description()} />
+  <meta
+    name="description"
+    content={m.search_meta_description($gameLabels.terms, { locale: data.locale })}
+  />
 </svelte:head>
 
 <OverviewHero
   eyebrow={m.search_eyebrow()}
   title={m.search_hero_title()}
-  description={m.search_hero_description()}
+  description={m.search_hero_description($gameLabels.terms, { locale: data.locale })}
 />
 
 <div class="search-page-control mb-10">
@@ -122,7 +128,7 @@
     {#if characters.length}
       <section class="search-result-section" aria-labelledby="search-results-characters">
         <SectionHeading level={1} id="search-results-characters"
-          >{m.search_results_characters()}</SectionHeading
+          >{$gameLabels.terms.characters}</SectionHeading
         >
         <OverviewGrid variant="character">
           {#each characters.slice(0, limits.characters) as result (result.id)}
@@ -145,7 +151,7 @@
     {#if results.lightCones.length}
       <section class="search-result-section" aria-labelledby="search-results-light-cones">
         <SectionHeading level={1} id="search-results-light-cones"
-          >{m.search_results_light_cones()}</SectionHeading
+          >{$gameLabels.terms.lightCones}</SectionHeading
         >
         <OverviewGrid>
           {#each results.lightCones.slice(0, limits.lightCones) as result (result.id)}
@@ -167,7 +173,7 @@
     {#if results.relics.length}
       <section class="search-result-section" aria-labelledby="search-results-relics">
         <SectionHeading level={1} id="search-results-relics"
-          >{m.search_results_relics()}</SectionHeading
+          >{$gameLabels.terms.relics}</SectionHeading
         >
         <OverviewGrid variant="compact">
           {#each results.relics.slice(0, limits.relics) as result (result.id)}
@@ -207,7 +213,7 @@
     {#if hasEndgame}
       <section class="search-result-section" aria-labelledby="search-results-endgame">
         <SectionHeading level={1} id="search-results-endgame"
-          >{m.search_results_endgame()}</SectionHeading
+          >{$gameLabels.terms.treasuresLightward}</SectionHeading
         >
         <EndgameSearchResults
           results={results.endgame}
@@ -223,7 +229,7 @@
     {/if}
     {#if endgameUnavailable}
       <p class="search-data-unavailable text-muted-foreground m-0 text-center" role="status">
-        {m.search_endgame_unavailable()}
+        {m.search_endgame_unavailable({ endgame: $gameLabels.terms.treasuresLightward })}
       </p>
     {/if}
   </div>

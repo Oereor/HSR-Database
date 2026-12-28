@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +25,12 @@ describe('Endgame local navigation presentation', () => {
   it('MoC 生成 01–12 并保留 query route', async () => {
     const view = await groupView('moc', 1034);
     if (view.mode !== 'moc') throw new Error('MoC view mode 不匹配');
-    const navigation = buildMocLocalNavigation(view.encounters, '5312');
+    const navigation = buildMocLocalNavigation(
+      view.encounters,
+      '5312',
+      syntheticGameLabels().endgameModes.moc,
+      'zh-CN'
+    );
     expect(navigation.sections[0].items.map((item) => item.label)).toEqual([
       '01',
       '02',
@@ -51,8 +57,18 @@ describe('Endgame local navigation presentation', () => {
     const shadow = await groupView('as', 3020);
     if (pureFiction.mode !== 'pf' || shadow.mode !== 'as')
       throw new Error('Endgame view mode 不匹配');
-    const pfNavigation = buildPureFictionLocalNavigation(pureFiction.encounters, '20254');
-    const asNavigation = buildApocalypticShadowLocalNavigation(shadow.encounters, '30204');
+    const pfNavigation = buildPureFictionLocalNavigation(
+      pureFiction.encounters,
+      '20254',
+      syntheticGameLabels().endgameModes.pf,
+      'zh-CN'
+    );
+    const asNavigation = buildApocalypticShadowLocalNavigation(
+      shadow.encounters,
+      '30204',
+      syntheticGameLabels().endgameModes.as,
+      'zh-CN'
+    );
     for (const navigation of [pfNavigation, asNavigation]) {
       expect(navigation.sections[0].items.map((item) => item.id)).toHaveLength(4);
       navigation.sections[0].items.forEach((item, index) =>
@@ -66,7 +82,12 @@ describe('Endgame local navigation presentation', () => {
   it('AA 保留骑士与王棋分组以及 normal/hard ownership', async () => {
     const view = await groupView('aa', 8);
     if (view.mode !== 'aa') throw new Error('AA view mode 不匹配');
-    const navigation = buildAnomalyArbitrationLocalNavigation(view.encounters, '804:hard');
+    const navigation = buildAnomalyArbitrationLocalNavigation(
+      view.encounters,
+      '804:hard',
+      syntheticGameLabels().endgameModes.aa,
+      'zh-CN'
+    );
     expect(navigation.sections.every((section) => section.label.trim() !== '')).toBe(true);
     expect(navigation.sections.map((section) => section.items.length)).toEqual([3, 2]);
     expect(navigation.sections[0].items.map((item) => item.id)).toEqual(

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   export let characterAccent: string | undefined = undefined;
   import * as Dialog from '$lib/components/ui/dialog';
   import { Badge } from '$lib/components/ui/badge';
@@ -10,6 +11,8 @@
   import type { CatalogEntry, CharacterSpecialEffectEntry } from '$lib/domain/types';
   import * as m from '$lib/paraglide/messages.js';
   import type { Locale } from '$lib/paraglide/runtime.js';
+
+  const gameLabels = useGameLabels();
 
   export let open = false;
   export let entries: CharacterSpecialEffectEntry[] = [];
@@ -24,11 +27,13 @@
   export let onClosed: () => void = () => undefined;
 
   const titleByOwner: Partial<Record<string, typeof m.special_effect_title>> = {
-    '1415': m.special_effect_title_cyrene,
     '1510': m.special_effect_title_himeko,
     '1511': m.special_effect_title_aha
   };
-  $: title = (titleByOwner[ownerCharacterId] ?? m.special_effect_title)({}, { locale });
+  $: title =
+    ownerCharacterId === '1415'
+      ? $gameLabels.terms.cyreneOde
+      : (titleByOwner[ownerCharacterId] ?? m.special_effect_title)({}, { locale });
 
   function changeOpen(next: boolean) {
     if (!next && open) onRequestClose();

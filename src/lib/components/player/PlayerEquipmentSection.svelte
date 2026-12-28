@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { onMount } from 'svelte';
   import SectionHeading from '$lib/components/shared/SectionHeading.svelte';
   import type { EquipmentRecommendationView } from '$lib/domain/equipment-recommendation-view';
@@ -20,6 +21,8 @@
   import PlayerLightConeCard from './PlayerLightConeCard.svelte';
   import PlayerRelicCard from './PlayerRelicCard.svelte';
   import PlayerRelicScoreSummary from './PlayerRelicScoreSummary.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let character: PlayerCharacter;
   export let recommendation: EquipmentRecommendationView | undefined = undefined;
@@ -86,12 +89,17 @@
     <p class="data-placeholder" aria-live="polite">{m.player_equipment_loading()}</p>
   {:else}
     <div class="grid min-w-0 gap-4">
-      <SectionHeading level={2}>{m.player_equipment_light_cone()}</SectionHeading>
+      <SectionHeading level={2}
+        >{m.player_equipment_light_cone(
+          { lightCone: $gameLabels.terms.lightCone },
+          { locale }
+        )}</SectionHeading
+      >
       <PlayerLightConeCard view={lightCone!} {locale} {characterPath} details={lightConeDetails} />
     </div>
 
     <div class="mt-3 grid min-w-0 gap-4">
-      <SectionHeading level={2}>{m.player_equipment_relics()}</SectionHeading>
+      <SectionHeading level={2}>{$gameLabels.terms.relics}</SectionHeading>
       {#if character.relicScore}
         <PlayerRelicScoreSummary score={character.relicScore.build} />
       {/if}

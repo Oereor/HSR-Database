@@ -102,7 +102,7 @@
             class="text-muted-foreground m-0 px-2 py-1.5 text-xs"
             data-player-relic-main-unavailable
           >
-            — {m.player_equipment_main_affix_unknown()}
+            — {m.player_equipment_main_affix_unknown({ mainStat: $gameLabels.terms.mainStat })}
           </p>
         {/if}
       </Card.Content>

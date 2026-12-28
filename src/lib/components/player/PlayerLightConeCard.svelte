@@ -33,8 +33,14 @@
   $: ({ equipment, metadata } = view);
   $: label = equipment
     ? (metadata?.name ??
-      m.player_equipment_unknown_light_cone({ id: equipment.lightConeId }, { locale }))
-    : m.player_equipment_light_cone_unequipped({}, { locale });
+      m.player_equipment_unknown_light_cone(
+        { id: equipment.lightConeId, lightCone: $gameLabels.terms.lightCone },
+        { locale }
+      ))
+    : m.player_equipment_light_cone_unequipped(
+        { lightCone: $gameLabels.terms.lightCone },
+        { locale }
+      );
   $: detailHref =
     equipment && metadata
       ? localizedHref(
@@ -44,15 +50,18 @@
       : undefined;
 
   const stats = [
-    ['hp', 'MaxHP', m.common_hp],
-    ['attack', 'Attack', m.common_attack],
-    ['defence', 'Defence', m.common_defence]
+    ['hp', 'MaxHP'],
+    ['attack', 'Attack'],
+    ['defence', 'Defence']
   ] as const;
 </script>
 
 {#snippet rankBadge(rank: number)}
   <Badge data-player-light-cone-rank={rank}>
-    {m.player_equipment_superimposition({ rank }, { locale })}
+    {m.player_equipment_superimposition(
+      { rank, superimposition: $gameLabels.terms.superimposition },
+      { locale }
+    )}
   </Badge>
 {/snippet}
 
@@ -116,10 +125,10 @@
           class="col-span-full grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-x-3 gap-y-2 @min-[35rem]:col-auto @min-[52rem]:grid-cols-[repeat(3,minmax(0,8.5rem))] [&_.inspection-stat-label]:gap-1 [&_dd]:text-left [&_dt_[data-slot=separator]]:hidden [&>div]:min-h-0 [&>div]:grid-cols-1 [&>div]:gap-1 [&>div]:py-0"
           data-player-light-cone-stats
         >
-          {#each stats as [key, property, statLabel] (key)}
+          {#each stats as [key, property] (key)}
             <StatRow
               data-base-stat={key}
-              label={$gameLabels?.properties[property] ?? statLabel({}, { locale })}
+              label={$gameLabels.properties[property]}
               value={formatBaseStat(values[key])}
               iconUrl={getCharacterDetailIconUrl(data?.baseStats.iconKeys?.[key])}
               tone="scaling"
@@ -170,7 +179,12 @@
           <DescriptionText tokens={resolved.effectTokens} />
         </p>
       {:else}
-        <p class="data-placeholder">{m.superimposition_description_unavailable({}, { locale })}</p>
+        <p class="data-placeholder">
+          {m.superimposition_description_unavailable(
+            { superimposition: $gameLabels.terms.superimposition },
+            { locale }
+          )}
+        </p>
       {/if}
     </div>
   </div>

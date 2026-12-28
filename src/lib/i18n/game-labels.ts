@@ -1,14 +1,15 @@
 import { getContext, setContext } from 'svelte';
-import { readable, writable, type Readable } from 'svelte/store';
-import type { GameLabels } from '$lib/domain/game-labels';
+import { writable, type Readable } from 'svelte/store';
+import type { PageGameLabels } from '$lib/domain/game-labels';
 
-const key = Symbol('game labels');
-const unset = readable<GameLabels | undefined>(undefined);
+export const gameLabelsContext = Symbol('game labels');
 
-export function provideGameLabels(initial: GameLabels) {
-  return setContext(key, writable(initial));
+export function provideGameLabels(initial: PageGameLabels) {
+  return setContext(gameLabelsContext, writable(initial));
 }
 
-export function useGameLabels(): Readable<GameLabels | undefined> {
-  return getContext<Readable<GameLabels>>(key) ?? unset;
+export function useGameLabels(): Readable<PageGameLabels> {
+  const labels = getContext<Readable<PageGameLabels> | undefined>(gameLabelsContext);
+  if (!labels) throw new Error('GameLabels context is missing');
+  return labels;
 }

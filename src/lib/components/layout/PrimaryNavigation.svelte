@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import MonochromeIcon from '$lib/components/shared/MonochromeIcon.svelte';
   import * as Sidebar from '$lib/components/ui/sidebar';
   import { m } from '$lib/paraglide/messages.js';
@@ -6,7 +8,8 @@
   import { isNavigationItemActive, localizedNavigationItems } from '$lib/navigation';
   export let pathname: string;
   export let onSelect: (() => void) | undefined = undefined;
-  const navigationItems = localizedNavigationItems();
+  const gameLabels = useGameLabels();
+  $: navigationItems = localizedNavigationItems(getLocale(), $gameLabels.terms);
 </script>
 
 <nav class="primary-navigation" aria-label={m.navigation_primary_aria()}>

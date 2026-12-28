@@ -1,3 +1,4 @@
+import type { GameLabels } from '../../../src/lib/domain/game-labels.js';
 import { assertGameLabels } from '../projection/game-labels.js';
 import { readSignatures, validateSignatures } from '../signatures.js';
 import {
@@ -42,7 +43,8 @@ import type {
 } from '../../../src/lib/domain/training/types.js';
 import type { DataManifest, GeneratedArtifactMetadata } from '../../../src/lib/domain/types.js';
 import type { EndgameDatasetByMode, EndgameMode } from '../../../src/lib/domain/endgame.js';
-import { ENDGAME_MODES } from '../../../src/lib/domain/endgame-view.js';
+import { getEndgamePeriodPresentation } from '../../../src/lib/i18n/endgame.js';
+import { buildPeriodMetadata, ENDGAME_MODES } from '../../../src/lib/domain/endgame-view.js';
 import {
   GLOBAL_SEARCH_SCHEMA_VERSION,
   type EndgameOccurrenceShard
@@ -313,6 +315,7 @@ export async function validateBuildInputs(
     manifest.generatedLocales.map((locale) => [locale, {}])
   ) as Record<Locale, Partial<Record<EndgameMode, EndgameDatasetByMode[EndgameMode]>>>;
   const enemyDetails = new Map<Locale, Enemy[]>();
+  const gameLabels = new Map<Locale, GameLabels>();
   const enemyCatalogs = new Map<Locale, EnemyCatalogEntry[]>();
   const searchTargets = new Map<Locale, string[]>();
   const enemySearchDocuments = new Map<Locale, Map<string, Record<string, unknown>>>();
@@ -536,8 +539,10 @@ export async function validateBuildInputs(
           if (category === 'enemies') enemyCatalogs.set(locale, value as EnemyCatalogEntry[]);
           return;
         }
-        if (/^views\/(zh-CN|en)\/catalogs\/game-labels\.json$/.test(logicalPath)) {
+        const labelsMatch = logicalPath.match(/^views\/(zh-CN|en)\/catalogs\/game-labels\.json$/);
+        if (labelsMatch) {
           assertGameLabels(value, logicalPath);
+          gameLabels.set(labelsMatch[1] as Locale, value);
           return;
         }
         const propertyMatch = logicalPath.match(
@@ -811,11 +816,14 @@ export async function validateBuildInputs(
     }
     if (ENDGAME_MODES.some((mode) => !datasets[mode]))
       throw new Error(`${locale} Endgame build inputs are incomplete`);
+    const labels = gameLabels.get(locale);
+    if (!labels) throw new Error(`${locale} GameLabels build input is missing`);
     validateEnemyOccurrenceProjection(
       locale,
       datasets as EndgameDatasetByMode,
       enemyDetails.get(locale) ?? [],
-      enemyOccurrences[locale]
+      enemyOccurrences[locale],
+      labels.endgameModes
     );
     const inventory = buildGeneratedRouteInventory(
       manifest.routes,
@@ -846,6 +854,10 @@ export async function validateBuildInputs(
       new Map(enemy.monsters.map(({ monsterId, name }) => [monsterId, name]))
     ])
   );
+  const englishPresentation = getEndgamePeriodPresentation(
+    'en',
+    gameLabels.get('en')!.endgameModes
+  );
   for (const [targetId, shard] of englishShards) {
     if (!isRecord(shard.occurrences)) throw new Error(`Invalid English Endgame shard ${targetId}`);
     for (const { occurrence } of Object.values(shard.occurrences)) {
@@ -862,8 +874,9 @@ export async function validateBuildInputs(
     }
     for (const { mode, period } of shard.periods) {
       const group = endgame.en[mode]!.groups.find(({ groupId }) => groupId === period.groupId);
+      if (!group || period.name !== buildPeriodMetadata(group, englishPresentation).name)
+        throw new Error(`English Endgame occurrence shard period name is invalid: ${targetId}`);
       if (
-        !group ||
         'status' in period ||
         Boolean(period.schedule) !== Boolean(group.schedule) ||
         period.schedule?.begin !== group.schedule?.begin ||

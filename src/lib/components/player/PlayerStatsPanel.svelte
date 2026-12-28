@@ -23,8 +23,7 @@
   export let controlId: string;
 
   $: groupedStats = groupPlayerStats(stats, properties, {
-    elation_dmg:
-      $gameLabels?.properties.ElationDamageAddedRatio ?? m.player_character_stat_elation()
+    elation_dmg: $gameLabels.properties.ElationDamageAddedRatio
   });
   $: statColumns = [
     { id: 'primary', items: groupedStats.primary },

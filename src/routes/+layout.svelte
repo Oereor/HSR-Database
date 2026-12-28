@@ -9,6 +9,7 @@
   import Navigator from '$lib/components/layout/Navigator.svelte';
   import { getBrandIconUrl } from '$lib/data/visual-assets';
   import { localeCounterpartHref, trailingSlashHref } from '$lib/i18n/routing';
+  import { provideGameLabels } from '$lib/i18n/game-labels';
   import { m } from '$lib/paraglide/messages.js';
   import { siteName } from '$lib/site';
   import ChangelogModal from '$lib/components/layout/ChangelogModal.svelte';
@@ -21,6 +22,8 @@
   import { staticTrailblazerText, trailblazerGender } from '$lib/domain/trailblazer';
 
   export let data;
+  const gameLabels = provideGameLabels(data.gameLabels);
+  $: gameLabels.set(data.gameLabels);
   const faviconUrl = getBrandIconUrl('train-party');
   let changelogModal: ChangelogModal;
   let appReady = false;
@@ -48,6 +51,7 @@
     routeId: $page.route.id,
     params: $page.params,
     locale: data.locale,
+    labels: data.gameLabels,
     data: { ...breadcrumbData, detail: breadcrumbDetail },
     status: $page.status,
     comparisonBaseForm:

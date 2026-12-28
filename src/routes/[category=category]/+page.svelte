@@ -8,17 +8,9 @@
 </script>
 
 {#if data.category === 'characters'}
-  <CharacterCatalogPage
-    entries={data.entries}
-    title={m.characters_title()}
-    description={m.characters_description()}
-  />
+  <CharacterCatalogPage entries={data.entries} />
 {:else if data.category === 'light-cones'}
-  <LightConeCatalogPage
-    entries={data.entries}
-    title={m.light_cones_title()}
-    description={m.light_cones_description()}
-  />
+  <LightConeCatalogPage entries={data.entries} />
 {:else if data.category === 'enemies'}
   <EnemyCatalogPage
     entries={data.entries}
@@ -27,9 +19,5 @@
     enemyPortraits={data.enemyPortraits}
   />
 {:else}
-  <RelicCatalogPage
-    entries={data.entries}
-    title={m.relics_title()}
-    description={m.relics_description()}
-  />
+  <RelicCatalogPage entries={data.entries} />
 {/if}

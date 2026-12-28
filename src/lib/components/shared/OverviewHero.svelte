@@ -2,8 +2,8 @@
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
   import { m } from '$lib/paraglide/messages.js';
   export let eyebrow: string = m.overview_eyebrow();
-  export let title: string = m.characters_title();
-  export let description: string = m.characters_description();
+  export let title: string;
+  export let description: string;
   export let countLabel = '';
   export let artwork: Array<{ id: string; url: string }> = [];
 </script>

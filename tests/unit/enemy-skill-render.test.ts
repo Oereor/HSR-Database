@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import EnemySkillDetail from '../../src/lib/components/enemy/EnemySkillDetail.svelte';
 import EnemySkillSelector from '../../src/lib/components/enemy/EnemySkillSelector.svelte';
 import type { EnemySkillView } from '../../src/lib/domain/enemy-view';

@@ -27,7 +27,7 @@
   export let data: PageData;
   const trailblazer = useTrailblazerPreference().state;
   $: newCharacters = staticCharacterEntries(data.newCharacters, $trailblazer.gender);
-  $: directoryItems = localizedNavigationItems(data.locale).filter(
+  $: directoryItems = localizedNavigationItems(data.locale, data.gameLabels.terms).filter(
     (item) => item.id === 'player' || item.id === 'endgame'
   );
   $: characterArt = selectHomepageArtwork(
@@ -40,18 +40,27 @@
   );
   $: version = data.siteVersion.gameVersion ?? data.homepage.gameVersion;
   $: name = siteName(data.locale);
+  $: directoryTerms = {
+    characters: data.gameLabels.terms.characters,
+    lightCones: data.gameLabels.terms.lightCones,
+    relics: data.gameLabels.terms.relics,
+    endgame: data.gameLabels.terms.treasuresLightward
+  };
 </script>
 
 <svelte:head>
   <title>{name}</title>
   <meta
     name="description"
-    content={m.home_meta_description({ siteName: name }, { locale: data.locale })}
+    content={m.home_meta_description(
+      { siteName: name, ...directoryTerms },
+      { locale: data.locale }
+    )}
   />
   <meta property="og:title" content={name} />
   <meta
     property="og:description"
-    content={m.home_og_description({ siteName: name }, { locale: data.locale })}
+    content={m.home_og_description({ siteName: name, ...directoryTerms }, { locale: data.locale })}
   />
 </svelte:head>
 
@@ -118,7 +127,10 @@
           <HomepageSection
             compact
             id="new-characters"
-            title={m.home_new_characters({ version })}
+            title={m.home_new_characters(
+              { version, characters: directoryTerms.characters },
+              { locale: data.locale }
+            )}
             href={localizedHref('/characters')}
             total={newCharacters.length}
             shown={Math.min(newCharacters.length, 6)}
@@ -135,7 +147,10 @@
           <HomepageSection
             compact
             id="new-light-cones"
-            title={m.home_new_light_cones({ version })}
+            title={m.home_new_light_cones(
+              { version, lightCones: directoryTerms.lightCones },
+              { locale: data.locale }
+            )}
             href={localizedHref('/light-cones')}
             total={data.newLightCones.length}
             shown={Math.min(data.newLightCones.length, 6)}
@@ -153,7 +168,10 @@
       <HomepageSection
         compact
         id="new-relics"
-        title={m.home_new_relics({ version })}
+        title={m.home_new_relics(
+          { version, relics: directoryTerms.relics },
+          { locale: data.locale }
+        )}
         href={localizedHref('/relics')}
         total={data.newRelics.length}
         shown={Math.min(data.newRelics.length, 4)}

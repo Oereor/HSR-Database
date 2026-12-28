@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import LevelSlider from '$lib/components/shared/LevelSlider.svelte';
   import GameText from '$lib/components/shared/GameText.svelte';
   import DescriptionText from '$lib/components/shared/DescriptionText.svelte';
   import type { LightConePassiveSkill } from '$lib/domain/types';
   import * as m from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
 
   export let passive: LightConePassiveSkill;
   export let lightConeId: string;
@@ -23,7 +27,10 @@
   {#if selected}
     {#if effect.levels.length > 1}<LevelSlider
         id={`superimposition-level-${lightConeId}`}
-        label={m.superimposition_level()}
+        label={m.superimposition_level(
+          { superimposition: $gameLabels.terms.superimposition },
+          { locale: getLocale() }
+        )}
         bind:value={selectedIndex}
         min={0}
         max={maxIndex}
@@ -37,7 +44,10 @@
       {#if selected.descriptionTokens.length}<p class="levelled-description">
           <DescriptionText tokens={selected.descriptionTokens} />
         </p>{:else}<p class="data-placeholder">
-          {m.superimposition_description_unavailable()}
+          {m.superimposition_description_unavailable(
+            { superimposition: $gameLabels.terms.superimposition },
+            { locale: getLocale() }
+          )}
         </p>{/if}
     </div>
   {:else}

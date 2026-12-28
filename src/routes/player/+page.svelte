@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Empty from '$lib/components/ui/empty';
   import * as Alert from '$lib/components/ui/alert';
   import { Spinner } from '$lib/components/ui/spinner';
@@ -25,6 +26,8 @@
   } from '$lib/player/resolve';
   import { formatDocumentTitle } from '$lib/site';
   import { onDestroy, onMount } from 'svelte';
+
+  const gameLabels = useGameLabels();
 
   export let data;
 
@@ -147,7 +150,10 @@
 
 <svelte:head>
   <title>{formatDocumentTitle(m.player_title())}</title>
-  <meta name="description" content={m.player_meta_description()} />
+  <meta
+    name="description"
+    content={m.player_meta_description({ companions: $gameLabels.terms.starfaringCompanions })}
+  />
 </svelte:head>
 
 <header class="player-page__heading mb-6 max-w-[760px]">
@@ -205,7 +211,7 @@
 
   <section class="player-characters mt-8 min-w-0" aria-labelledby="player-support-characters">
     <SectionHeading level={1} id="player-support-characters">
-      {m.player_support_characters()}
+      {$gameLabels.terms.supportCharacter}
     </SectionHeading>
 
     {#if supportCharacters.length}
@@ -229,14 +235,18 @@
       </OverviewGrid>
     {:else}
       <Empty.Root class="player-characters__empty border p-4 md:p-4"
-        ><Empty.Description>{m.player_support_characters_empty()}</Empty.Description></Empty.Root
+        ><Empty.Description
+          >{m.player_support_characters_empty({
+            supportCharacter: $gameLabels.terms.supportCharacter
+          })}</Empty.Description
+        ></Empty.Root
       >
     {/if}
   </section>
 
   <section class="player-characters mt-8 min-w-0" aria-labelledby="player-companion-characters">
     <SectionHeading level={1} id="player-companion-characters">
-      {m.player_companion_characters()}
+      {$gameLabels.terms.starfaringCompanions}
     </SectionHeading>
 
     {#if companionCharacters.length}
@@ -260,7 +270,11 @@
       </OverviewGrid>
     {:else}
       <Empty.Root class="player-characters__empty border p-4 md:p-4"
-        ><Empty.Description>{m.player_companion_characters_empty()}</Empty.Description></Empty.Root
+        ><Empty.Description
+          >{m.player_companion_characters_empty({
+            companions: $gameLabels.terms.starfaringCompanions
+          })}</Empty.Description
+        ></Empty.Root
       >
     {/if}
   </section>

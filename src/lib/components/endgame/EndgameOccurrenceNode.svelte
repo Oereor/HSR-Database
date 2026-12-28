@@ -1,13 +1,15 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { OccurrenceNodeGroup } from '$lib/domain/endgame-positions';
   import { endgameEncounterHref } from '$lib/domain/endgame-navigation';
-  import { getEndgameModeCopy } from '$lib/i18n/endgame';
   import { localizedHref } from '$lib/i18n/routing';
   import { m } from '$lib/paraglide/messages.js';
   import type { Locale } from '$lib/paraglide/runtime.js';
   import GameText from '$lib/components/shared/GameText.svelte';
   import EndgameEnemyGrid from './EndgameEnemyGrid.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let node: OccurrenceNodeGroup;
   export let locale: Locale;
@@ -19,7 +21,7 @@
     locale
   );
   $: segments = [
-    { kind: 'mode', text: showMode ? getEndgameModeCopy(node.mode, locale).label : undefined },
+    { kind: 'mode', text: showMode ? $gameLabels.endgameModes[node.mode] : undefined },
     { kind: 'period', text: node.period.name },
     { kind: 'encounter', text: node.encounterLabel },
     {

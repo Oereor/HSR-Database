@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { Component } from 'svelte';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import TooltipHost from '../fixtures/TooltipHost.svelte';
 import {
   createSkillPreviewControls,

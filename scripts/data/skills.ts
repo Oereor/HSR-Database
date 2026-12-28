@@ -39,21 +39,6 @@ const categoryOrder: SkillCategory[] = [
   'technique'
 ];
 
-export const SKILL_CATEGORY_LABELS: Record<
-  Exclude<SkillCategory, 'aeonic-authority' | 'innate-trace'>,
-  string
-> = {
-  basic: '普攻',
-  skill: '战技',
-  ultimate: '终结技',
-  talent: '天赋',
-  technique: '秘技',
-  'memosprite-skill': '忆灵技',
-  'memosprite-talent': '忆灵天赋',
-  'elation-skill': '欢愉技',
-  assist: '助战技'
-};
-
 export function classifyAvatarSkill(row: StructuredSkillFields): SkillCategory | undefined {
   switch (String(row.AttackType ?? '')) {
     case 'Normal':

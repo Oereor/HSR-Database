@@ -1,5 +1,9 @@
 <script lang="ts">
   import './slider.css';
+  import { provideGameLabels } from '$lib/i18n/game-labels';
+  import { syntheticGameLabels } from '../../helpers/game-label-fixture';
+
+  provideGameLabels(syntheticGameLabels());
   import EndgameEnemyCard from '$lib/components/endgame/EndgameEnemyCard.svelte';
   import EndgameModeNav from '$lib/components/endgame/EndgameModeNav.svelte';
   import type { DecimalString } from '$lib/domain/endgame';

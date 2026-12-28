@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import { Separator } from '$lib/components/ui/separator';
   import { browser } from '$app/environment';
@@ -98,6 +99,8 @@
     createCharacterPreviewControls,
     updateCharacterPreviewLevel
   } from '$lib/domain/character-preview';
+
+  const gameLabels = useGameLabels();
 
   export let detail: any;
   export let category: string;
@@ -242,8 +245,8 @@
   $: characterSectionNavItems = [
     { id: 'stats', label: m.detail_stats() },
     { id: 'skills', label: m.detail_skills() },
-    { id: 'traces', label: m.detail_traces() },
-    { id: 'eidolons', label: m.detail_eidolons() },
+    { id: 'traces', label: $gameLabels.terms.traces },
+    { id: 'eidolons', label: $gameLabels.terms.eidolons },
     ...(activePlayerCharacter
       ? [{ id: 'equipment', label: m.player_equipment_title() }]
       : trailblazerPreference && (equipmentRecommendation || teamRecommendations)
@@ -754,14 +757,14 @@
             {#if hasEnhancedProfile}
               <div class="enhancement-actions">
                 <div class="enhancement-control">
-                  <span>{m.detail_enhancement()}</span>
+                  <span>{$gameLabels.terms.novaflare}</span>
                   <Switch
                     class="enhancement-switch"
                     checked={enhancedEnabled}
                     onCheckedChange={() => {
                       void toggleEnhanced();
                     }}
-                    aria-label={m.detail_enhancement()}
+                    aria-label={$gameLabels.terms.novaflare}
                   />
                   <strong>
                     {enhancedEnabled ? m.detail_enhanced_after() : m.detail_enhanced_before()}
@@ -793,7 +796,7 @@
       <aside
         id="stats"
         class="detail-profile-hero__inspection section-nav-target hero-basic-data-pane"
-        aria-label={m.detail_stats_aria()}
+        aria-label={m.detail_stats_aria({ baseStats: $gameLabels.terms.baseStats })}
       >
         {#if playerContextState === 'loading'}
           <p class="data-placeholder" aria-live="polite">{m.player_character_loading()}</p>
@@ -813,7 +816,8 @@
             specialEnergyValue={characterSpecialEnergyValue(
               detail.id,
               activeProfile.energy,
-              $page.data.locale
+              $page.data.locale,
+              $gameLabels.terms
             )}
             level={characterPreviewLevel}
             onLevelChange={(level) => (characterPreviewLevel = level)}
@@ -872,13 +876,19 @@
       <aside
         id="stats"
         class="detail-profile-hero__inspection hero-basic-data-pane section-nav-target"
-        aria-label={m.detail_light_cone_stats_aria()}
+        aria-label={m.detail_light_cone_stats_aria({
+          baseStats: $gameLabels.terms.baseStats,
+          superimposition: $gameLabels.terms.superimposition
+        })}
       >
         {#key lightConeInitialStateKey}
           <BaseStatsPanel
             progression={detail.baseStats}
             controlId={`light-cone-level-${detail.id}`}
-            controlLabel={m.detail_light_cone_level()}
+            controlLabel={m.detail_light_cone_level(
+              { lightCone: $gameLabels.terms.lightCone },
+              { locale: $page.data.locale }
+            )}
             showPromotion
             level={lightConeLevel}
             onLevelChange={(level) => (lightConeLevel = level)}
@@ -888,7 +898,12 @@
               passive={detail.passive}
               lightConeId={detail.id}
               initialRank={lightConeInitialRank}
-            />{:else}<p class="data-placeholder">{m.detail_superimposition_unavailable()}</p>{/if}
+            />{:else}<p class="data-placeholder">
+              {m.detail_superimposition_unavailable(
+                { superimposition: $gameLabels.terms.superimposition },
+                { locale: $page.data.locale }
+              )}
+            </p>{/if}
         {/key}
       </aside>
     </header>
@@ -926,7 +941,7 @@
         </div>{:else}<p class="data-placeholder">{m.detail_skills_unavailable()}</p>{/if}
     </section>
     <section id="traces" class="detail-section section-nav-target">
-      <SectionHeading level={1}>{m.detail_traces()}</SectionHeading>
+      <SectionHeading level={1}>{$gameLabels.terms.traces}</SectionHeading>
       {#if activePlayerCharacter}
         <PlayerTracePanel
           character={activePlayerCharacter}
@@ -941,11 +956,14 @@
           traces={activeProfile.traces}
           characterAccent={getElementColor(detail.element)}
         />{:else}<p class="data-placeholder">
-          {m.detail_traces_unavailable()}
+          {m.detail_traces_unavailable(
+            { traces: $gameLabels.terms.traces },
+            { locale: $page.data.locale }
+          )}
         </p>{/if}
     </section>
     <section id="eidolons" class="detail-section section-nav-target">
-      <SectionHeading level={1}>{m.detail_eidolons()}</SectionHeading>
+      <SectionHeading level={1}>{$gameLabels.terms.eidolons}</SectionHeading>
       {#if activeProfile.eidolons.length}<div class="grid grid-cols-1 gap-4">
           {#each activeProfile.eidolons as rank (rank.id)}<EidolonCard
               eidolon={rank}
@@ -966,7 +984,12 @@
               playerStateSource={activation?.source}
             />
           {/each}
-        </div>{:else}<p class="data-placeholder">{m.detail_eidolons_unavailable()}</p>{/if}
+        </div>{:else}<p class="data-placeholder">
+          {m.detail_eidolons_unavailable(
+            { eidolons: $gameLabels.terms.eidolons },
+            { locale: $page.data.locale }
+          )}
+        </p>{/if}
     </section>
   {/key}
   {#if activePlayerCharacter}

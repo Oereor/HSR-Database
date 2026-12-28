@@ -21,6 +21,7 @@ import {
 
 const root = path.resolve('src', 'lib', 'generated');
 const staticGeneratedRoot = path.resolve('static', 'generated');
+const gameLabelsCache = new Map<SearchLocale, Promise<GameLabels>>();
 const searchIndexCache = new Map<string, Promise<GlobalSearchIndex>>();
 
 async function readJson<T>(locale: SearchLocale, ...segments: string[]): Promise<T> {
@@ -67,8 +68,15 @@ export const getEnemyDetailArtifact = (locale: SearchLocale, templateId: string)
   readJson<Enemy>(locale, 'details', 'enemies', `${templateId}.json`);
 export const getRelicCatalog = (locale: SearchLocale) =>
   readJson<RelicCatalogEntry[]>(locale, 'catalogs', 'relics.json');
-export const getGameLabels = (locale: SearchLocale) =>
-  readJson<GameLabels>(locale, 'catalogs', 'game-labels.json');
+export function getGameLabels(locale: SearchLocale): Promise<GameLabels> {
+  if (!import.meta.env.PROD) return readJson<GameLabels>(locale, 'catalogs', 'game-labels.json');
+  let labels = gameLabelsCache.get(locale);
+  if (!labels) {
+    labels = readJson<GameLabels>(locale, 'catalogs', 'game-labels.json');
+    gameLabelsCache.set(locale, labels);
+  }
+  return labels;
+}
 export const getRelicProperties = (locale: SearchLocale) =>
   readJson<RelicProperty[]>(locale, 'catalogs', 'relic-properties.json');
 export const getDetail = (locale: SearchLocale, category: CategorySlug, id: string) =>

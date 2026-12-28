@@ -1,4 +1,4 @@
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { afterEach, describe, expect, it } from 'vitest';
 import AssetImage from '../../src/lib/components/shared/AssetImage.svelte';
 import DetailArtwork from '../../src/lib/components/shared/DetailArtwork.svelte';

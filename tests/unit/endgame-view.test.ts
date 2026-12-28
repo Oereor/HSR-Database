@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -220,19 +221,33 @@ describe('Endgame 赛期回退与推荐', () => {
     ['as', 123],
     ['aa', 123]
   ] as const)('%s 使用 locale-aware 缺名回退并保留 canonical ID', (mode, groupId) => {
-    const chinese = getEndgamePeriodFallbackName(mode, groupId, 'zh-CN');
-    const english = getEndgamePeriodFallbackName(mode, groupId, 'en');
+    const chinese = getEndgamePeriodFallbackName(
+      mode,
+      groupId,
+      'zh-CN',
+      syntheticGameLabels('zh-CN').endgameModes
+    );
+    const english = getEndgamePeriodFallbackName(
+      mode,
+      groupId,
+      'en',
+      syntheticGameLabels('en').endgameModes
+    );
     expect(chinese).toContain(String(groupId));
     expect(english).toContain(String(groupId));
-    expect(chinese).not.toBe(mode);
+    expect(chinese).toContain(syntheticGameLabels('zh-CN').endgameModes[mode]);
     expect(english).not.toBe(mode);
   });
 
   it('正式名称始终优先于 presentation fallback', () => {
     const named = mocGroup(1034, { name: '扫除风暴' });
-    expect(buildPeriodView(named, Date.now(), getEndgamePeriodPresentation('zh-CN')).name).toBe(
-      '扫除风暴'
-    );
+    expect(
+      buildPeriodView(
+        named,
+        Date.now(),
+        getEndgamePeriodPresentation('zh-CN', syntheticGameLabels('zh-CN').endgameModes)
+      ).name
+    ).toBe('扫除风暴');
   });
 
   it('真实 MoC 通过普通 pipeline 解析、分类和推荐 1034/1035', async () => {
@@ -253,8 +268,20 @@ describe('Endgame 赛期回退与推荐', () => {
     expect(group1035.encounters).toHaveLength(12);
     expect(buildPeriodView(group1034, now).status).toBe('current');
     expect(buildPeriodView(group1035, now).status).toBe('upcoming');
-    expect(buildPeriodView(group1035, now).name).toBe(
-      group1035.name ?? getEndgamePeriodFallbackName('moc', 1035, 'zh-CN')
+    expect(
+      buildPeriodView(
+        group1035,
+        now,
+        getEndgamePeriodPresentation('zh-CN', syntheticGameLabels('zh-CN').endgameModes)
+      ).name
+    ).toBe(
+      group1035.name ??
+        getEndgamePeriodFallbackName(
+          'moc',
+          1035,
+          'zh-CN',
+          syntheticGameLabels('zh-CN').endgameModes
+        )
     );
     expect(recommendedGroupId(moc.groups, now)).toBe(1034);
   });

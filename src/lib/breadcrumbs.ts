@@ -2,6 +2,8 @@ import {
   ENHANCEMENT_COMPARISON_ROUTE_ID,
   enhancementCharacterPath
 } from './domain/enhancement-comparison';
+import type { EndgameMode } from './domain/endgame';
+import type { PageGameLabels } from './domain/game-labels';
 import { gameTextToPlain } from './domain/game-text';
 import { localizedNavigationItems } from './navigation';
 import { canonicalHref, localizedHref } from './i18n/routing';
@@ -19,14 +21,15 @@ export interface BreadcrumbData {
   detail?:
     | (WithTrailblazerText & { id: string; name: string })
     | { template: Pick<Enemy['template'], 'monsterTemplateId' | 'name'> };
-  mode?: { mode: string; label: string };
-  group?: { mode: string; modeLabel: string; period: { groupId: number; name: string } };
+  mode?: { mode: EndgameMode };
+  group?: { mode: EndgameMode; period: { groupId: number; name: string } };
 }
 
 export function resolveBreadcrumbs({
   routeId,
   params,
   locale,
+  labels,
   data,
   status = 200,
   comparisonBaseForm = false
@@ -34,6 +37,7 @@ export function resolveBreadcrumbs({
   routeId: string | null;
   params: Record<string, string | undefined>;
   locale: Locale;
+  labels: Pick<PageGameLabels, 'terms' | 'endgameModes'>;
   data: BreadcrumbData;
   status?: number;
   comparisonBaseForm?: boolean;
@@ -57,12 +61,14 @@ export function resolveBreadcrumbs({
   } else if (routeId === '/player') {
     add(m.navigation_player({}, { locale }));
   } else if (routeId === ENHANCEMENT_COMPARISON_ROUTE_ID) {
-    add(m.navigation_characters({}, { locale }), '/characters');
+    add(labels.terms.characters, '/characters');
     if (data.detail && 'id' in data.detail && data.detail.id === params.id)
       add(data.detail.name, enhancementCharacterPath(data.detail.id, comparisonBaseForm));
     add(m.enhancement_comparison_title({}, { locale }));
   } else if (routeId.startsWith('/[category=category]')) {
-    const category = localizedNavigationItems(locale).find((item) => item.id === params.category);
+    const category = localizedNavigationItems(locale, labels.terms).find(
+      (item) => item.id === params.category
+    );
     if (category) {
       add(category.label, category.href);
       const { detail } = data;
@@ -76,21 +82,21 @@ export function resolveBreadcrumbs({
       }
     }
   } else if (routeId === '/endgame' || routeId.startsWith('/endgame/')) {
-    add(m.navigation_endgame({}, { locale }), '/endgame');
+    add(labels.terms.treasuresLightward, '/endgame');
     if (
       routeId.endsWith('/[groupId]') &&
       data.group &&
       data.group.mode === params.mode &&
       String(data.group.period.groupId) === params.groupId
     ) {
-      add(data.group.modeLabel, `/endgame/${params.mode}`);
+      add(labels.endgameModes[data.group.mode], `/endgame/${params.mode}`);
       add(data.group.period.name);
     } else if (
       routeId.endsWith('/[mode=endgameMode]') &&
       data.mode &&
       data.mode.mode === params.mode
     ) {
-      add(data.mode.label);
+      add(labels.endgameModes[data.mode.mode]);
     }
   }
   delete items[items.length - 1].href;

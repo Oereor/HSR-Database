@@ -4,7 +4,7 @@
   import { Separator } from '$lib/components/ui/separator';
   import type { EquipmentRecommendationView } from '$lib/domain/equipment-recommendation-view';
   import { localizedHref } from '$lib/i18n/routing';
-  import { relicCategoryLabel } from '$lib/i18n/product';
+  import { getLocale } from '$lib/paraglide/runtime.js';
   import { m } from '$lib/paraglide/messages.js';
   import { getLightConePreviewUrl, getRelicSetIconUrl } from '$lib/data/visual-assets';
   import CompactEntityCard from '../shared/CompactEntityCard.svelte';
@@ -46,7 +46,12 @@
 
   {#if recommendation}
     <div class="equipment-recommendation__group">
-      <SectionHeading level={2}>{m.equipment_light_cones()}</SectionHeading>
+      <SectionHeading level={2}
+        >{m.equipment_light_cones(
+          { lightCones: $gameLabels.terms.lightCones },
+          { locale: getLocale() }
+        )}</SectionHeading
+      >
       <div class="compact-entity-grid">
         {#each recommendation.lightCones as lightCone (lightCone.id)}
           <CompactEntityCard
@@ -71,7 +76,7 @@
     </div>
 
     <div class="equipment-recommendation__group">
-      <SectionHeading level={2}>{relicCategoryLabel('cavern')}</SectionHeading>
+      <SectionHeading level={2}>{$gameLabels.relicCategories.cavern}</SectionHeading>
       <div class="compact-entity-grid">
         {#each recommendation.cavernSets as relicSet (relicSet.id)}
           <CompactEntityCard
@@ -79,13 +84,13 @@
             imageUrl={getRelicSetIconUrl(relicSet.id)}
           >
             <svelte:fragment slot="title"><GameText text={relicSet.name} /></svelte:fragment>
-            <svelte:fragment slot="secondary">{relicCategoryLabel('cavern')}</svelte:fragment>
+            <svelte:fragment slot="secondary">{$gameLabels.relicCategories.cavern}</svelte:fragment>
           </CompactEntityCard>
         {/each}
       </div>
     </div>
     <div class="equipment-recommendation__group">
-      <SectionHeading level={2}>{relicCategoryLabel('planar')}</SectionHeading>
+      <SectionHeading level={2}>{$gameLabels.relicCategories.planar}</SectionHeading>
       <div class="compact-entity-grid">
         {#each recommendation.planarSets as relicSet (relicSet.id)}
           <CompactEntityCard
@@ -93,7 +98,7 @@
             imageUrl={getRelicSetIconUrl(relicSet.id)}
           >
             <svelte:fragment slot="title"><GameText text={relicSet.name} /></svelte:fragment>
-            <svelte:fragment slot="secondary">{relicCategoryLabel('planar')}</svelte:fragment>
+            <svelte:fragment slot="secondary">{$gameLabels.relicCategories.planar}</svelte:fragment>
           </CompactEntityCard>
         {/each}
       </div>
@@ -123,7 +128,9 @@
         </Card.Content>
         <Separator />
         <Card.Content class="recommendation-substats flex flex-col gap-3 px-4">
-          <h4 class="text-muted-foreground m-0 text-sm font-semibold">{m.equipment_substats()}</h4>
+          <h4 class="text-muted-foreground m-0 text-sm font-semibold">
+            {m.equipment_substats({ stats: $gameLabels.terms.subsidiaryStats })}
+          </h4>
           <div class="flex flex-wrap gap-2">
             {#each recommendation.subStats as property (property.propertyType)}
               <RelicPropertyToken {property} chip />

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import AssetImage from '$lib/components/shared/AssetImage.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import type { PlayerProfile } from '$lib/player/contract';
+
+  const gameLabels = useGameLabels();
 
   export let profile: PlayerProfile;
   export let avatarUrl: string | null = null;
@@ -44,11 +47,11 @@
             class="player-hero__metadata [&_dt]:text-muted-foreground m-0 flex min-w-0 flex-wrap gap-x-4 gap-y-2 [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-sm [&_dd]:font-medium [&_dd]:wrap-anywhere [&_dd]:tabular-nums [&_dt]:text-xs [&>div]:flex [&>div]:min-w-0 [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-2"
           >
             <div>
-              <dt>{m.player_trailblaze_level()}</dt>
+              <dt>{$gameLabels.terms.trailblazeLevel}</dt>
               <dd>{profile.level}</dd>
             </div>
             <div>
-              <dt>{m.player_equilibrium_level()}</dt>
+              <dt>{$gameLabels.terms.equilibriumLevel}</dt>
               <dd>{profile.worldLevel}</dd>
             </div>
             <div class="player-hero__signature w-full">
@@ -67,15 +70,15 @@
         class="player-hero__counts [&_dt]:text-muted-foreground [&_dd]:text-primary m-0 grid min-w-0 grid-cols-3 gap-3 [&_dd]:m-0 [&_dd]:mt-1 [&_dd]:text-2xl [&_dd]:leading-tight [&_dd]:font-bold [&_dd]:wrap-anywhere [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:leading-snug [&_dt]:font-medium [&_dt]:wrap-anywhere [&>div]:min-w-0 [&>div]:text-center"
       >
         <div>
-          <dt>{m.player_characters()}</dt>
+          <dt>{$gameLabels.terms.characters}</dt>
           <dd>{displayCount(profile.characterCount)}</dd>
         </div>
         <div>
-          <dt>{m.player_light_cones()}</dt>
+          <dt>{$gameLabels.terms.lightCones}</dt>
           <dd>{displayCount(profile.lightConeCount)}</dd>
         </div>
         <div>
-          <dt>{m.player_achievements()}</dt>
+          <dt>{$gameLabels.terms.achievements}</dt>
           <dd>{displayCount(profile.achievementCount)}</dd>
         </div>
       </dl>

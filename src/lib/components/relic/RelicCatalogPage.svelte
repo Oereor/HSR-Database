@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Button } from '$lib/components/ui/button';
   import { m } from '$lib/paraglide/messages.js';
   import { localizedHref, trailingSlashHref } from '$lib/i18n/routing';
@@ -24,11 +26,12 @@
   import OverviewSearch from '../shared/OverviewSearch.svelte';
   import OverviewToolbar from '../shared/OverviewToolbar.svelte';
   import RelicOverviewCard from './RelicOverviewCard.svelte';
-  import { relicCategoryLabel } from '$lib/i18n/product';
+
+  const gameLabels = useGameLabels();
 
   export let entries: CatalogEntry[] = [];
-  export let title: string = m.relics_title();
-  export let description: string = m.relics_description();
+  export let title: string | undefined = undefined;
+  export let description: string | undefined = undefined;
 
   let draftQuery = '';
   let synchronizedQuery: string | undefined;
@@ -65,8 +68,8 @@
   $: visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const relicCategoryOptions: Array<{ value: RelicSetCategory; label: string }> = [
-    { value: 'cavern', label: relicCategoryLabel('cavern') },
-    { value: 'planar', label: relicCategoryLabel('planar') }
+    { value: 'cavern', label: $gameLabels.relicCategories.cavern },
+    { value: 'planar', label: $gameLabels.relicCategories.planar }
   ];
 
   function relicEntry(entry: CatalogEntry): RelicCatalogEntry {
@@ -138,17 +141,27 @@
 
 <OverviewHero
   eyebrow={m.relics_eyebrow()}
-  {title}
-  {description}
-  countLabel={m.relics_count({ count: relics.length })}
+  title={title ?? $gameLabels.terms.relics}
+  description={description ??
+    m.relics_description({ relicSet: $gameLabels.terms.relicSet }, { locale: getLocale() })}
+  countLabel={m.relics_count(
+    { count: relics.length, relics: $gameLabels.terms.relics },
+    { locale: getLocale() }
+  )}
   artwork={heroArtwork}
 />
 
-<section class="overview-controls mb-6 grid gap-5" aria-label={m.relics_controls_aria()}>
+<section
+  class="overview-controls mb-6 grid gap-5"
+  aria-label={m.relics_controls_aria({ relics: $gameLabels.terms.relics }, { locale: getLocale() })}
+>
   <OverviewSearch
     id="relic-search-input"
     bind:value={draftQuery}
-    placeholder={m.relics_search_placeholder()}
+    placeholder={m.relics_search_placeholder(
+      { relicSet: $gameLabels.terms.relicSet },
+      { locale: getLocale() }
+    )}
     onSubmit={submitQuery}
   />
 
@@ -156,7 +169,7 @@
     <FilterGroup
       id="relic-category"
       multiple={false}
-      label={m.filter_relic_category()}
+      label={m.filter_relic_category({ relics: $gameLabels.terms.relics }, { locale: getLocale() })}
       options={relicCategoryOptions}
       selected={selectedCategories}
       onToggle={selectCategory}

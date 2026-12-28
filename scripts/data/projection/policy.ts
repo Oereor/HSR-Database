@@ -2,12 +2,11 @@ import {
   ENDGAME_MISSING_VALUE,
   type EndgameViewPresentation
 } from '../../../src/lib/domain/endgame-view.js';
-import { getEndgamePeriodFallbackName } from '../../../src/lib/i18n/endgame.js';
+import { getEndgamePeriodPresentation } from '../../../src/lib/i18n/endgame.js';
+import type { GameLabels } from '../../../src/lib/domain/game-labels.js';
 import type { Locale } from '../locale-registry.js';
-import type { SKILL_CATEGORY_LABELS } from '../skills.js';
 
 export interface LocaleProjectionPolicy {
-  skillCategoryLabels: typeof SKILL_CATEGORY_LABELS;
   elementLabels: Record<string, string>;
   specialResistanceLabels: Record<string, string>;
   enemyName: (id: string) => string;
@@ -27,19 +26,13 @@ const common = {
   }
 };
 
-export const LOCALE_PROJECTION_POLICIES: Record<Locale, LocaleProjectionPolicy> = {
+const LOCALE_PROJECTION_POLICIES: Record<
+  Locale,
+  Omit<LocaleProjectionPolicy, 'endgameView'> & {
+    endgameView: Pick<EndgameViewPresentation, 'unknownEnemy' | 'unavailable'>;
+  }
+> = {
   'zh-CN': {
-    skillCategoryLabels: {
-      basic: '普攻',
-      skill: '战技',
-      ultimate: '终结技',
-      talent: '天赋',
-      technique: '秘技',
-      'memosprite-skill': '忆灵技',
-      'memosprite-talent': '忆灵天赋',
-      'elation-skill': '欢愉技',
-      assist: '助战技'
-    },
     elementLabels: {
       Physical: '物理',
       Fire: '火',
@@ -62,22 +55,10 @@ export const LOCALE_PROJECTION_POLICIES: Record<Locale, LocaleProjectionPolicy> 
     skillName: (id) => `技能 ${id}`,
     endgameView: {
       unknownEnemy: '未知敌方单位',
-      unavailable: ENDGAME_MISSING_VALUE,
-      groupName: (mode, groupId) => getEndgamePeriodFallbackName(mode, groupId, 'zh-CN')
+      unavailable: ENDGAME_MISSING_VALUE
     }
   },
   en: {
-    skillCategoryLabels: {
-      basic: 'Basic ATK',
-      skill: 'Skill',
-      ultimate: 'Ultimate',
-      talent: 'Talent',
-      technique: 'Technique',
-      'memosprite-skill': 'Memosprite Skill',
-      'memosprite-talent': 'Memosprite Talent',
-      'elation-skill': 'Elation Skill',
-      assist: 'Assist Skill'
-    },
     ...common,
     specialResistanceLabels: {
       STAT_CTRL: 'Crowd Control RES',
@@ -92,12 +73,18 @@ export const LOCALE_PROJECTION_POLICIES: Record<Locale, LocaleProjectionPolicy> 
     skillName: (id) => `Skill ${id}`,
     endgameView: {
       unknownEnemy: 'Unknown enemy',
-      unavailable: ENDGAME_MISSING_VALUE,
-      groupName: (mode, groupId) => getEndgamePeriodFallbackName(mode, groupId, 'en')
+      unavailable: ENDGAME_MISSING_VALUE
     }
   }
 };
 
-export function getLocaleProjectionPolicy(locale: Locale): LocaleProjectionPolicy {
-  return LOCALE_PROJECTION_POLICIES[locale];
+export function getLocaleProjectionPolicy(
+  locale: Locale,
+  labels: GameLabels['endgameModes']
+): LocaleProjectionPolicy {
+  const policy = LOCALE_PROJECTION_POLICIES[locale];
+  return {
+    ...policy,
+    endgameView: { ...policy.endgameView, ...getEndgamePeriodPresentation(locale, labels) }
+  };
 }

@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -19,7 +20,11 @@ import {
   projectCharacterSkillTag,
   type CharacterSkillTagDiagnostic
 } from '../../scripts/data/projection/character-skill-tag.js';
-import { assertGameLabels, projectGameLabels } from '../../scripts/data/projection/game-labels.js';
+import {
+  assertGameLabels,
+  gameLabelSourceTables,
+  projectGameLabels
+} from '../../scripts/data/projection/game-labels.js';
 import { projectStatusName } from '../../scripts/data/projection/enemy.js';
 import { readTable } from '../../scripts/data/raw.js';
 import {
@@ -86,7 +91,12 @@ it.each([
       { locale, textMapCode },
       { '1': 'Fixture', '2': category, [support]: label }
     );
-    const context = { locale, resolver, extraEffectsById: new Map() };
+    const context = {
+      locale,
+      resolver,
+      extraEffectsById: new Map(),
+      skillCategoryLabels: syntheticGameLabels(locale).skillCategories
+    };
     const [card] = projectCharacter(domain, context).profiles.base.skillCards;
     expect(card).toMatchObject({
       category: 'skill',
@@ -101,7 +111,7 @@ it.each([
     expect(
       projectCharacter(synthetic, {
         ...context,
-        skillCategoryLabels: { skill: 'Combined fixture' }
+        skillCategoryLabels: { ...context.skillCategoryLabels, skill: 'Combined fixture' }
       }).profiles.base.skillCards[0].displayLabel
     ).toBe('Combined fixture');
   }
@@ -154,6 +164,19 @@ it('distinguishes absent fields, empty values and unknown SkillTag hashes', asyn
 
 it('updates dictionary labels and status-based names with the same source references', async () => {
   const tables = {
+    ...Object.fromEntries(
+      await Promise.all(
+        gameLabelSourceTables.map(async (table) => [
+          table,
+          await readTable(resolveDataRoot(), table)
+        ])
+      )
+    ),
+    GuideChallengeTab: [
+      { GuideType: 'ChallengeStory', Name: { Hash: '18446744073709551614' } },
+      { GuideType: 'ChallengeBoss', Name: { Hash: '18446744073709551613' } },
+      { GuideType: 'ChallengePeak', Name: { Hash: '18446744073709551612' } }
+    ],
     RelicBaseType: gameLabelRelicSlots.map((Type) => ({ Type, BaseTypeText: { Hash: '1' } })),
     DamageType: gameLabelElements.map((ID) => ({
       ID: ID === 'Lightning' ? 'Thunder' : ID,
@@ -164,32 +187,56 @@ it('updates dictionary labels and status-based names with the same source refere
       PropertyName: { Hash: '3' }
     }))
   };
-  for (const version of ['original', 'revised']) {
-    const resolver = await createTextResolver(
-      { locale: 'en', textMapCode: 'EN' },
-      {
-        '1': version + ' slot',
-        '2': version + ' element',
-        '3': version + ' property',
-        '4': version + ' resource',
-        '5': version + ' status'
+  for (const [locale, textMapCode] of [
+    ['en', 'EN'],
+    ['zh-CN', 'CHS']
+  ] as const) {
+    const values: Record<string, string> = {
+      '1': locale + ' slot',
+      '2': locale + ' element',
+      '3': locale + ' property',
+      '4': locale + ' resource',
+      '5': locale + ' status',
+      '18446744073709551614': locale + ' replacement mode'
+    };
+    const textMap = new Proxy(values, {
+      get(target, key) {
+        return typeof key === 'string' && /^\d+$/.test(key)
+          ? (target[key] ?? (key === '6' ? undefined : `${locale} ${key}`))
+          : Reflect.get(target, key);
       }
-    );
+    });
+    const resolver = await createTextResolver({ locale, textMapCode }, textMap);
     const labels = projectGameLabels(tables, resolver);
-    assertGameLabels(labels, version);
-    expect(new Set(Object.values(labels.relicSlots))).toEqual(new Set([version + ' slot']));
-    expect(new Set(Object.values(labels.elements))).toEqual(new Set([version + ' element']));
-    expect(new Set(Object.values(labels.properties))).toEqual(new Set([version + ' property']));
+    assertGameLabels(labels, locale);
+    expect(labels.endgameModes.pf).toBe(locale + ' replacement mode');
+    expect(new Set(Object.values(labels.relicSlots))).toEqual(new Set([locale + ' slot']));
+    expect(new Set(Object.values(labels.elements))).toEqual(new Set([locale + ' element']));
+    expect(new Set(Object.values(labels.properties))).toEqual(new Set([locale + ' property']));
     expect(projectSpecialEnergyName({ id: '100140810', nameSource: source('4') }, resolver)).toBe(
-      version + ' resource'
+      locale + ' resource'
     );
     const statuses = {
       resolver,
       extraEffectsById: new Map(),
       statusNamesById: new Map([['1', source('5')]])
     };
-    expect(projectStatusName('1', statuses)).toBe(version + ' status');
+    expect(projectStatusName('1', statuses)).toBe(locale + ' status');
     expect(projectStatusName('2', statuses)).toBe('');
+    expect(() =>
+      projectSpecialEnergyName({ id: '100140810', nameSource: source('6') }, resolver)
+    ).toThrow(/localization missing/);
+    expect(() => projectGameLabels({ ...tables, GuideChallengeTab: [] }, resolver)).toThrow(
+      /GuideChallengeTab.*localization absent/
+    );
+    expect(resolver.getLocalizationHealth().entries).toContainEqual(
+      expect.objectContaining({
+        status: 'missing',
+        locale,
+        source: { entity: 'AvatarStatusConfig', id: '100140810', field: 'StatusName' },
+        disposition: expect.objectContaining({ requirement: 'required', fallbackUsed: false })
+      })
+    );
     expect(resolver.getLocalizationHealth().entries).toContainEqual(
       expect.objectContaining({
         status: 'absent',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { m } from '../../src/lib/paraglide/messages.js';
 import AsBossDossier from '../../src/lib/components/endgame/as/AsBossDossier.svelte';
 import EndgameWaveLayout from '../../src/lib/components/endgame/EndgameWaveLayout.svelte';

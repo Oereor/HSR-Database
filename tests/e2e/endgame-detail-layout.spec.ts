@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readGameLabels } from '../helpers/game-labels';
 
 for (const prefix of ['', '/en']) {
   test(`endgame responsive details ${prefix || 'zh-CN'}`, async ({ page, isMobile }) => {
@@ -102,6 +103,9 @@ for (const locale of ['zh-CN', 'en'] as const) {
     const prefix = locale === 'en' ? '/en' : '';
     await page.goto(`${prefix}/endgame/as/3020/?encounter=30204`);
     const traits = page.locator('[data-as-boss-traits]');
+    await expect(traits.first().locator('..').getByRole('heading', { level: 4 })).toHaveText(
+      readGameLabels(locale).terms.bossTrait
+    );
     for (const selector of ['.endgame-mechanic-entry > p', '[data-stage-effect-explanations]']) {
       const body = traits.locator(selector).first();
       await expect(body).toBeVisible();

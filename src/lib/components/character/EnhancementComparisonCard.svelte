@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import CharacterDetailIcon from '$lib/components/character/CharacterDetailIcon.svelte';
   import DescriptionText from '$lib/components/shared/DescriptionText.svelte';
@@ -12,6 +13,8 @@
   import { m } from '$lib/paraglide/messages.js';
   import type { Locale } from '$lib/paraglide/runtime.js';
   import EnhancementDiffText from './EnhancementDiffText.svelte';
+
+  const gameLabels = useGameLabels();
 
   let {
     item,
@@ -57,8 +60,8 @@
     if (item.category === 'skills') return item.label;
     if (item.category === 'eidolons') return m.eidolon_rank({ rank: item.rank }, { locale });
     return item.traceType === 'ability'
-      ? m.enhancement_comparison_ability_trace({}, { locale })
-      : m.enhancement_comparison_stat_trace({}, { locale });
+      ? $gameLabels.terms.bonusAbility
+      : $gameLabels.terms.statBonus;
   });
   let diff = $derived.by(() => {
     const before = beforeSide?.description;

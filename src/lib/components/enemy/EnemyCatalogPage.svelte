@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Button } from '$lib/components/ui/button';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
@@ -28,6 +29,8 @@
   import OverviewPagination from '../shared/OverviewPagination.svelte';
   import OverviewSearch from '../shared/OverviewSearch.svelte';
   import OverviewToolbar from '../shared/OverviewToolbar.svelte';
+
+  const gameLabels = useGameLabels();
 
   export let entries: CatalogEntry[] = [];
   export let title: string = m.enemies_title();
@@ -178,7 +181,7 @@
     />
     <FilterGroup
       id="enemy-weakness"
-      label={m.filter_enemy_weakness()}
+      label={$gameLabels.terms.weaknessTypes}
       iconKind="element"
       options={weaknessOptions}
       selected={filterState.weaknesses}
@@ -186,7 +189,7 @@
     />
     <FilterGroup
       id="enemy-camp"
-      label={m.filter_enemy_camp({}, { locale: getLocale() })}
+      label={$gameLabels.terms.faction}
       allLabel={m.filter_enemy_camp_all({}, { locale: getLocale() })}
       options={campOptions}
       selected={filterState.camps}

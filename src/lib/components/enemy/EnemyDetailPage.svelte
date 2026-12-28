@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import * as Card from '$lib/components/ui/card';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
@@ -29,6 +30,8 @@
   } from '$lib/domain/enemy-view';
   import * as m from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime.js';
+
+  const gameLabels = useGameLabels();
 
   export let detail: EnemyDetailPageData;
 
@@ -171,7 +174,7 @@
     data-battle-columns={selectedMonster.specialResistances.length ? '3' : '2'}
   >
     <section class="enemy-battle-column enemy-battle-column--stats">
-      <h3>{m.enemy_base_stats()}</h3>
+      <h3>{$gameLabels.terms.baseStats}</h3>
       <div class="stat-level-control">
         <LevelSlider
           id={`enemy-level-${detail.template.monsterTemplateId}`}

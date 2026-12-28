@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import EndgameSeasonCard from '../../src/lib/components/endgame/EndgameSeasonCard.svelte';
 import EndgameOverviewCard from '../../src/lib/components/endgame/EndgameOverviewCard.svelte';
 import { ENDGAME_MODES } from '../../src/lib/domain/endgame-view';

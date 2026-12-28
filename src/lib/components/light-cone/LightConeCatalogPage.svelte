@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Button } from '$lib/components/ui/button';
   import { m } from '$lib/paraglide/messages.js';
   import { localizedHref, trailingSlashHref } from '$lib/i18n/routing';
@@ -25,9 +27,11 @@
   import OverviewSearch from '../shared/OverviewSearch.svelte';
   import OverviewToolbar from '../shared/OverviewToolbar.svelte';
 
+  const gameLabels = useGameLabels();
+
   export let entries: CatalogEntry[] = [];
-  export let title: string = m.light_cones_title();
-  export let description: string = m.light_cones_description();
+  export let title: string | undefined = undefined;
+  export let description: string | undefined = undefined;
 
   let draftQuery = '';
   let synchronizedQuery: string | undefined;
@@ -129,24 +133,40 @@
 
 <OverviewHero
   eyebrow={m.light_cones_eyebrow()}
-  {title}
-  {description}
-  countLabel={m.light_cones_count({ count: entries.length })}
+  title={title ?? $gameLabels.terms.lightCones}
+  description={description ??
+    m.light_cones_description(
+      { lightCones: $gameLabels.terms.lightCones },
+      { locale: getLocale() }
+    )}
+  countLabel={m.light_cones_count(
+    { count: entries.length, lightCones: $gameLabels.terms.lightCones },
+    { locale: getLocale() }
+  )}
   artwork={heroArtwork}
 />
 
-<section class="overview-controls mb-6 grid gap-5" aria-label={m.light_cones_controls_aria()}>
+<section
+  class="overview-controls mb-6 grid gap-5"
+  aria-label={m.light_cones_controls_aria(
+    { lightCones: $gameLabels.terms.lightCones },
+    { locale: getLocale() }
+  )}
+>
   <OverviewSearch
     id="light-cone-search-input"
     bind:value={draftQuery}
-    placeholder={m.light_cones_search_placeholder()}
+    placeholder={m.light_cones_search_placeholder(
+      { lightCones: $gameLabels.terms.lightCones },
+      { locale: getLocale() }
+    )}
     onSubmit={submitQuery}
   />
 
   <div class="overview-filters grid gap-4">
     <FilterGroup
       id="light-cone-path"
-      label={m.filter_path()}
+      label={$gameLabels.terms.path}
       iconKind="path"
       options={options('path', 'pathName')}
       selected={filterState.paths}
@@ -154,7 +174,7 @@
     />
     <FilterGroup
       id="light-cone-rarity"
-      label={m.filter_rarity()}
+      label={$gameLabels.terms.rarity}
       presentation="rarity"
       options={options('rarity')}
       selected={filterState.rarities}

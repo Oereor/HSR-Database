@@ -11,17 +11,12 @@ import type {
   Trace,
   Eidolon,
   ExEidolon,
-  DescriptionToken,
-  SkillCategory
+  DescriptionToken
 } from '../../../src/lib/domain/types.js';
+import type { GameLabels } from '../../../src/lib/domain/game-labels.js';
 import type { TextResolver } from '../localization.js';
 import { avatarNameTextContext, resolveAvatarName } from '../character-names.js';
-import {
-  buildSkillCards,
-  buildSkillVariant,
-  type SkillVariantInput,
-  SKILL_CATEGORY_LABELS
-} from '../skills.js';
+import { buildSkillCards, buildSkillVariant, type SkillVariantInput } from '../skills.js';
 import { normalizeSkillCombatMeta } from '../skill-combat.js';
 import {
   projectCharacterSkillTag,
@@ -87,7 +82,7 @@ export interface CharacterProjectionContext {
   resolver: TextResolver;
   extraEffectsById: ReadonlyMap<string, NeutralExtraEffect>;
   nickname?: string;
-  skillCategoryLabels?: Partial<typeof SKILL_CATEGORY_LABELS>;
+  skillCategoryLabels: GameLabels['skillCategories'];
   onSkillTagDiagnostic?: (diagnostic: CharacterSkillTagDiagnostic) => void;
 }
 
@@ -95,13 +90,6 @@ const textContext = (domain: CharacterDomain, context: CharacterProjectionContex
   gender: domain.gender,
   nickname: context.nickname
 });
-
-function categoryLabel(context: CharacterProjectionContext, category: SkillCategory): string {
-  const options = { locale: context.locale };
-  if (category === 'aeonic-authority') return m.skill_category_aeonic_authority({}, options);
-  if (category === 'innate-trace') return m.skill_category_innate_trace({}, options);
-  return context.skillCategoryLabels?.[category] ?? SKILL_CATEGORY_LABELS[category];
-}
 
 function projectExtraEffects(
   domain: CharacterDomain,
@@ -254,33 +242,12 @@ function projectSkillVariant(
 export function projectSpecialEnergyName(
   status: NonNullable<CharacterDomain['profiles']['base']['energy']['resourceStatus']>,
   resolver: TextResolver
-): string | undefined {
-  const provenance = {
-    table: 'AvatarStatusConfig',
-    entity: 'special-energy',
-    id: status.id,
+): string {
+  return requiredText(resolver, status.nameSource, {
+    domain: 'AvatarStatusConfig',
+    entityId: status.id,
     field: 'StatusName'
-  };
-  const diagnosticDisposition = {
-    requirement: 'optional',
-    visibility: 'emitted',
-    fallbackUsed: true,
-    productRouteReachability: 'reachable'
-  } as const;
-  if (!status.nameSource) {
-    resolver.recordAbsent(provenance, diagnosticDisposition);
-    return undefined;
-  }
-  const result = resolver.projectGameText(status.nameSource, {
-    provenance,
-    diagnosticDisposition,
-    requireVisibleText: true
   });
-  if (result.status === 'available') return result.value.text;
-  if (result.status === 'missing' || result.status === 'empty') return undefined;
-  throw new Error(
-    `[AvatarStatusConfig.${status.id}.StatusName] ${resolver.locale} ${result.status}`
-  );
 }
 
 function projectProfile(
@@ -323,7 +290,7 @@ function projectProfile(
       )?.type;
       if (type?.trim()) return type;
     }
-    return categoryLabel(context, category);
+    return context.skillCategoryLabels[category];
   });
   const skillCards = cards.map((card) => {
     const cardSources = card.variants.flatMap((variant) => {

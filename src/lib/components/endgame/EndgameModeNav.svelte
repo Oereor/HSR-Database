@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { buttonVariants } from '$lib/components/ui/button';
   import { cn } from '$lib/utils.js';
   import { onMount } from 'svelte';
@@ -6,8 +7,9 @@
   import type { EndgameMode } from '$lib/domain/endgame';
   import EndgameModeIcon from './EndgameModeIcon.svelte';
   import { localizedHref } from '$lib/i18n/routing';
-  import { getEndgameModeCopy } from '$lib/i18n/endgame';
   import { m } from '$lib/paraglide/messages.js';
+
+  const gameLabels = useGameLabels();
 
   export let activeMode: EndgameMode | undefined = undefined;
 
@@ -25,7 +27,7 @@
 >
   <nav
     class="endgame-mode-switcher__island bg-card border-border pointer-events-auto flex w-full max-w-full min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto overscroll-x-contain rounded-lg border p-1 sm:w-max [&::-webkit-scrollbar]:hidden"
-    aria-label={m.endgame_mode_switcher_aria()}
+    aria-label={m.endgame_mode_switcher_aria({ endgame: $gameLabels.terms.treasuresLightward })}
     bind:this={navigation}
   >
     {#each ENDGAME_MODES as mode}
@@ -42,7 +44,7 @@
           class="endgame-mode-switcher__icon grid shrink-0 text-2xl opacity-60 group-hover/mode:opacity-100 group-aria-[current=page]/mode:opacity-100"
           ><EndgameModeIcon {mode} /></span
         >
-        <strong class="text-sm leading-tight font-medium">{getEndgameModeCopy(mode).label}</strong>
+        <strong class="text-sm leading-tight font-medium">{$gameLabels.endgameModes[mode]}</strong>
       </a>
     {/each}
   </nav>

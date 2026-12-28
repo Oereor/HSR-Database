@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getLocale } from '$lib/paraglide/runtime.js';
+  import { useGameLabels } from '$lib/i18n/game-labels';
   import { Button } from '$lib/components/ui/button';
   import { m } from '$lib/paraglide/messages.js';
   import { localizedHref, trailingSlashHref } from '$lib/i18n/routing';
@@ -27,9 +29,11 @@
   import { useTrailblazerPreference } from '$lib/client/trailblazer-preference';
   import { isVisibleStaticCharacter } from '$lib/domain/trailblazer';
 
+  const gameLabels = useGameLabels();
+
   export let entries: CatalogEntry[] = [];
-  export let title: string = m.characters_title();
-  export let description: string = m.characters_description();
+  export let title: string | undefined = undefined;
+  export let description: string | undefined = undefined;
   const trailblazer = useTrailblazerPreference().state;
 
   let draftQuery = '';
@@ -141,24 +145,37 @@
 
 <OverviewHero
   eyebrow={m.characters_eyebrow()}
-  {title}
-  {description}
-  countLabel={m.characters_count({ count: entries.length })}
+  title={title ?? $gameLabels.terms.characters}
+  description={description ??
+    m.characters_description({ characters: $gameLabels.terms.characters }, { locale: getLocale() })}
+  countLabel={m.characters_count(
+    { count: entries.length, characters: $gameLabels.terms.characters },
+    { locale: getLocale() }
+  )}
   artwork={heroArtwork}
 />
 
-<section class="overview-controls mb-6 grid gap-5" aria-label={m.characters_controls_aria()}>
+<section
+  class="overview-controls mb-6 grid gap-5"
+  aria-label={m.characters_controls_aria(
+    { characters: $gameLabels.terms.characters },
+    { locale: getLocale() }
+  )}
+>
   <OverviewSearch
     id="character-search-input"
     bind:value={draftQuery}
-    placeholder={m.characters_search_placeholder()}
+    placeholder={m.characters_search_placeholder(
+      { characters: $gameLabels.terms.characters },
+      { locale: getLocale() }
+    )}
     onSubmit={submitQuery}
   />
 
   <div class="overview-filters grid gap-4">
     <FilterGroup
       id="character-path"
-      label={m.filter_path()}
+      label={$gameLabels.terms.path}
       iconKind="path"
       options={options('path', 'pathName')}
       selected={filterState.paths}
@@ -166,7 +183,7 @@
     />
     <FilterGroup
       id="character-element"
-      label={m.filter_element()}
+      label={$gameLabels.terms.combatTypes}
       iconKind="element"
       options={options('element', 'elementName')}
       selected={filterState.elements}
@@ -174,7 +191,7 @@
     />
     <FilterGroup
       id="character-rarity"
-      label={m.filter_rarity()}
+      label={$gameLabels.terms.rarity}
       presentation="rarity"
       options={options('rarity')}
       selected={filterState.rarities}

@@ -113,15 +113,15 @@
         class="endgame-enemy__stats [&_dt]:text-muted-foreground m-0 grid gap-2 text-xs [&_dd]:m-0 [&_dd]:flex [&_dd]:min-w-0 [&_dd]:flex-wrap [&_dd]:items-center [&_dd]:justify-end [&_dd]:gap-1 [&_dd]:text-right [&_dt]:leading-relaxed [&_strong]:text-sm [&_strong]:leading-relaxed [&_strong]:wrap-anywhere [&_strong]:tabular-nums [&>div]:grid [&>div]:min-w-0 [&>div]:grid-cols-[3.85rem_minmax(0,1fr)] [&>div]:items-start [&>div]:gap-2"
       >
         <div>
-          <dt>{$gameLabels?.properties.MaxHP ?? m.common_hp()}</dt>
+          <dt>{$gameLabels.properties.MaxHP}</dt>
           <dd><HpDisplay hp={occurrence.hp} /></dd>
         </div>
         <div class="endgame-enemy__stat--short">
-          <dt>{$gameLabels?.properties.Speed ?? m.common_speed()}</dt>
+          <dt>{$gameLabels.properties.Speed}</dt>
           <dd><strong data-endgame-speed>{occurrence.speed.rounded}</strong></dd>
         </div>
         <div class="endgame-enemy__stat--short">
-          <dt>{m.endgame_enemy_toughness()}</dt>
+          <dt>{$gameLabels.terms.toughness}</dt>
           <dd>
             <strong data-endgame-toughness>
               {occurrence.toughness
@@ -134,12 +134,12 @@
           </dd>
         </div>
         <div class="endgame-enemy__weakness-row">
-          <dt>{m.endgame_enemy_weaknesses()}</dt>
+          <dt>{$gameLabels.terms.weaknessTypes}</dt>
           <dd>
             {#if occurrence.weaknesses.length}
               <div
                 class="endgame-weaknesses flex min-w-0 flex-wrap items-center justify-end gap-2"
-                aria-label={m.endgame_enemy_weaknesses()}
+                aria-label={$gameLabels.terms.weaknessTypes}
               >
                 {#each occurrence.weaknesses as weakness}
                   <SemanticIconLabel

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render } from 'svelte/server';
+import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { readFileSync } from 'node:fs';
 import TraceEntryContent from '../../src/lib/components/character/TraceEntryContent.svelte';
 import EidolonCard from '../../src/lib/components/character/EidolonCard.svelte';

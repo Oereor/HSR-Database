@@ -21,17 +21,9 @@
     value === undefined ? '-' : formatRatioPercentage(value);
 
   $: rows = [
-    ['hp', $gameLabels?.properties.BaseHP ?? m.enemy_base_hp(), numeric(baseStats.hp)],
-    [
-      'attack',
-      $gameLabels?.properties.BaseAttack ?? m.enemy_base_attack(),
-      numeric(baseStats.attack)
-    ],
-    [
-      'defence',
-      $gameLabels?.properties.BaseDefence ?? m.enemy_base_defence(),
-      numeric(baseStats.defence)
-    ],
+    ['hp', $gameLabels.properties.BaseHP, numeric(baseStats.hp)],
+    ['attack', $gameLabels.properties.BaseAttack, numeric(baseStats.attack)],
+    ['defence', $gameLabels.properties.BaseDefence, numeric(baseStats.defence)],
     ['speed', m.common_base_speed(), numeric(baseStats.speed)],
     ['toughness', m.enemy_base_toughness(), toughness(baseStats.stance)],
     ['critical-damage', m.enemy_base_critical_damage(), percentage(baseStats.criticalDamage)],

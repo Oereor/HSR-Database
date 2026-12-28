@@ -1,3 +1,4 @@
+import { syntheticGameLabels } from '../helpers/game-label-fixture';
 import { describe, expect, it, vi } from 'vitest';
 import { occurrenceLabelCheck } from '../../scripts/data/validation/enemy-occurrences';
 import { buildEnemyOccurrenceShards } from '../../scripts/data/enemy-occurrences';
@@ -116,7 +117,8 @@ function project(datasets: EndgameDatasetByMode, locale: 'zh-CN' | 'en' = 'zh-CN
   return buildEnemyOccurrenceShards({
     datasets,
     locale,
-    presentation: getLocaleProjectionPolicy(locale).endgameView,
+    presentation: getLocaleProjectionPolicy(locale, syntheticGameLabels(locale).endgameModes)
+      .endgameView,
     enemies: ['1', '2', '3'].map((monsterTemplateId) => ({
       template: { monsterTemplateId, rank: 'rank' },
       monsters: ['1', '2', '3'].map((i) => ({
@@ -263,13 +265,17 @@ describe('reverse lookup by concrete MonsterID', () => {
   it('invalidates cached labels independently of upstream game data', () => {
     const { datasets } = fixture([enemy(11)]);
     const shard = project(datasets)[1];
-    const check = () => {
+    const check = (gameLabels = syntheticGameLabels('zh-CN')) => {
       const labels = occurrenceLabelCheck();
       labels.onArtifact('views/zh-CN/enemy-occurrences/1', shard);
       labels.onArtifact('views/zh-CN/endgame/moc.json', datasets.moc);
+      labels.onArtifact('views/zh-CN/catalogs/game-labels.json', gameLabels);
       return labels.matches();
     };
     expect(check()).toBe(true);
+    const changed = syntheticGameLabels('zh-CN');
+    changed.endgameModes.moc = 'changed mode label';
+    expect(check(changed)).toBe(false);
     shard.encounters['moc:9']['101'].label += ' stale';
     expect(check()).toBe(false);
   });
