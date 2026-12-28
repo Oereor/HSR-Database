@@ -40,7 +40,7 @@ export function getNavigationItems(locale: Locale, labels: GameLabels['terms']) 
     {
       id: 'enemies',
       href: '/enemies',
-      label: m.navigation_enemies({}, { locale }),
+      label: labels.enemyCreatures,
       iconKey: 'enemies'
     },
     {

@@ -39,6 +39,7 @@ export const gameLabelTerms = [
   'lightCones',
   'lightCone',
   'relics',
+  'enemyCreatures',
   'relicSet',
   'traces',
   'eidolons',

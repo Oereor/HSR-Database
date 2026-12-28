@@ -44,6 +44,7 @@
     characters: data.gameLabels.terms.characters,
     lightCones: data.gameLabels.terms.lightCones,
     relics: data.gameLabels.terms.relics,
+    enemyCreatures: data.gameLabels.terms.enemyCreatures,
     endgame: data.gameLabels.terms.treasuresLightward
   };
 </script>
@@ -188,7 +189,10 @@
   {/if}
   <HomepageSection
     id="new-enemies"
-    title={m.home_new_enemies({ version })}
+    title={m.home_new_enemies(
+      { version, enemyCreatures: directoryTerms.enemyCreatures },
+      { locale: data.locale }
+    )}
     href={localizedHref('/enemies')}
     total={data.homepage.additions.enemies.length}
     shown={data.newEnemies.length}

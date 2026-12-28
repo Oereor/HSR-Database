@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { m } from '$lib/paraglide/messages.js';
   import CharacterCatalogPage from '$lib/components/character/CharacterCatalogPage.svelte';
   import EnemyCatalogPage from '$lib/components/enemy/EnemyCatalogPage.svelte';
   import LightConeCatalogPage from '$lib/components/light-cone/LightConeCatalogPage.svelte';
@@ -12,12 +11,7 @@
 {:else if data.category === 'light-cones'}
   <LightConeCatalogPage entries={data.entries} />
 {:else if data.category === 'enemies'}
-  <EnemyCatalogPage
-    entries={data.entries}
-    title={m.navigation_enemies()}
-    description={m.enemies_description()}
-    enemyPortraits={data.enemyPortraits}
-  />
+  <EnemyCatalogPage entries={data.entries} enemyPortraits={data.enemyPortraits} />
 {:else}
   <RelicCatalogPage entries={data.entries} />
 {/if}

@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+import { readGameLabels } from '../helpers/game-labels';
+
+for (const locale of ['zh-CN', 'en'] as const) {
+  test(`enemy catalog name follows the official label (${locale})`, async ({ page, isMobile }) => {
+    const prefix = locale === 'en' ? '/en' : '';
+    const catalog = `${prefix}/enemies/`;
+    const label = readGameLabels(locale).terms.enemyCreatures;
+    await page.goto(catalog);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(label);
+    await expect(page.locator('.global-breadcrumb [aria-current="page"]')).toHaveText(label);
+    if (!isMobile) {
+      await expect(page.locator(`.primary-navigation a[href="${catalog}"]`)).toHaveAttribute(
+        'aria-label',
+        label
+      );
+    }
+    await page.goto(`${prefix}/search/?q=1002015`);
+    await expect(page.locator('#search-results-enemies')).toHaveText(label);
+  });
+}
+
 test('敌人目录使用本地立绘、default Monster 弱点和归一化类型筛选', async ({ page }) => {
   await page.goto('/enemies/?sort=id');
   const heroArtwork = page.locator('.overview-hero__artwork img');

@@ -195,7 +195,7 @@
     {#if results.enemies.length}
       <section class="search-result-section" aria-labelledby="search-results-enemies">
         <SectionHeading level={1} id="search-results-enemies"
-          >{m.search_results_enemies()}</SectionHeading
+          >{$gameLabels.terms.enemyCreatures}</SectionHeading
         >
         <OverviewGrid>
           {#each results.enemies.slice(0, limits.enemies) as { entry, variant } (entry.id)}
@@ -245,6 +245,11 @@
 {:else}
   <section class="search-start py-12 text-center [&_p]:mb-0">
     <h2>{m.search_start_title()}</h2>
-    <p>{m.search_start_description()}</p>
+    <p>
+      {m.search_start_description(
+        { enemyCreatures: $gameLabels.terms.enemyCreatures },
+        { locale: data.locale }
+      )}
+    </p>
   </section>
 {/if}

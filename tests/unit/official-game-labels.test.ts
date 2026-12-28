@@ -172,6 +172,10 @@ it('updates dictionary labels and status-based names with the same source refere
         ])
       )
     ),
+    AtlasConfig: [
+      { ID: 1, Name: { Hash: '1' } },
+      { ID: 2, Name: { Hash: '18446744073709551611' } }
+    ],
     GuideChallengeTab: [
       { GuideType: 'ChallengeStory', Name: { Hash: '18446744073709551614' } },
       { GuideType: 'ChallengeBoss', Name: { Hash: '18446744073709551613' } },
@@ -197,7 +201,8 @@ it('updates dictionary labels and status-based names with the same source refere
       '3': locale + ' property',
       '4': locale + ' resource',
       '5': locale + ' status',
-      '18446744073709551614': locale + ' replacement mode'
+      '18446744073709551614': locale + ' replacement mode',
+      '18446744073709551611': locale + ' atlas label'
     };
     const textMap = new Proxy(values, {
       get(target, key) {
@@ -210,6 +215,7 @@ it('updates dictionary labels and status-based names with the same source refere
     const labels = projectGameLabels(tables, resolver);
     assertGameLabels(labels, locale);
     expect(labels.endgameModes.pf).toBe(locale + ' replacement mode');
+    expect(labels.terms.enemyCreatures).toBe(locale + ' atlas label');
     expect(new Set(Object.values(labels.relicSlots))).toEqual(new Set([locale + ' slot']));
     expect(new Set(Object.values(labels.elements))).toEqual(new Set([locale + ' element']));
     expect(new Set(Object.values(labels.properties))).toEqual(new Set([locale + ' property']));
@@ -228,6 +234,17 @@ it('updates dictionary labels and status-based names with the same source refere
     ).toThrow(/localization missing/);
     expect(() => projectGameLabels({ ...tables, GuideChallengeTab: [] }, resolver)).toThrow(
       /GuideChallengeTab.*localization absent/
+    );
+    expect(() =>
+      projectGameLabels({ ...tables, AtlasConfig: [{ ID: 2, Name: { Hash: '6' } }] }, resolver)
+    ).toThrow(/AtlasConfig\.2\.Name.*localization missing/);
+    expect(resolver.getLocalizationHealth().entries).toContainEqual(
+      expect.objectContaining({
+        status: 'missing',
+        locale,
+        source: { entity: 'AtlasConfig', id: '2', field: 'Name' },
+        disposition: expect.objectContaining({ requirement: 'required', fallbackUsed: false })
+      })
     );
     expect(resolver.getLocalizationHealth().entries).toContainEqual(
       expect.objectContaining({
