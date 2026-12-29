@@ -4,6 +4,7 @@
     AnomalyArbitrationEncounterView,
     AnomalyArbitrationJudgmentQuadrantView
   } from '$lib/domain/endgame-view';
+  import EndgameNodeHeading from '../EndgameNodeHeading.svelte';
   import EndgameWaveLayout from '../EndgameWaveLayout.svelte';
   import BuffOptionGroup from '../mechanics/BuffOptionGroup.svelte';
   import MechanicSectionCard from '../mechanics/MechanicSectionCard.svelte';
@@ -15,6 +16,7 @@
   export let encounter: AnomalyArbitrationEncounterView;
   export let judgmentQuadrant: AnomalyArbitrationJudgmentQuadrantView | undefined = undefined;
 
+  $: battle = encounter.battles[0];
   $: traitContent = {
     kind: 'segments' as const,
     items: encounter.traits.map((trait) => ({
@@ -26,6 +28,12 @@
 </script>
 
 <div class="aa-detail grid min-w-0 gap-6 min-[521px]:gap-8" data-aa-stage-detail>
+  {#if battle}
+    <div class="[&>.section-heading-shared]:mb-0">
+      <EndgameNodeHeading {battle} encounterTitle={encounter.label} />
+    </div>
+  {/if}
+
   {#if encounter.traits.length}
     <section class="aa-detail__traits" data-endgame-mechanics="chess-traits">
       <MechanicSectionCard

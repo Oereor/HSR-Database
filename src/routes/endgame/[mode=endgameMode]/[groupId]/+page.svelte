@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { createEndgameClock } from '$lib/client/endgame-clock';
   import { afterNavigate } from '$app/navigation';
   import GameText from '$lib/components/shared/GameText.svelte';
@@ -12,11 +12,15 @@
   import EndgameNodeSection from '$lib/components/endgame/EndgameNodeSection.svelte';
   import MocMechanicsSection from '$lib/components/endgame/modes/MocMechanicsSection.svelte';
   import PureFictionDetailContent from '$lib/components/endgame/modes/PureFictionDetailContent.svelte';
+  import ChallengeObjectivesSection from '$lib/components/endgame/mechanics/ChallengeObjectivesSection.svelte';
   import {
     buildAnomalyArbitrationLocalNavigation,
     buildApocalypticShadowLocalNavigation,
     buildMocLocalNavigation,
-    buildPureFictionLocalNavigation
+    buildPureFictionLocalNavigation,
+    endgameBattleAnchorId,
+    endgameBattleSlotFromHash,
+    endgameEncounterHref
   } from '$lib/domain/endgame-navigation';
   import { refreshEndgamePeriod, type EndgameGroupView } from '$lib/domain/endgame-view';
   import { formatDocumentTitle } from '$lib/site';
@@ -34,27 +38,70 @@
     group: EndgameGroupView,
     selectedId: string,
     locale: typeof data.locale,
-    label: string
+    label: string,
+    slot: number | undefined
   ) {
-    if (group.mode === 'moc')
-      return buildMocLocalNavigation(group.encounters, selectedId, label, locale);
-    if (group.mode === 'pf')
-      return buildPureFictionLocalNavigation(group.encounters, selectedId, label, locale);
-    if (group.mode === 'as')
-      return buildApocalypticShadowLocalNavigation(group.encounters, selectedId, label, locale);
-    return buildAnomalyArbitrationLocalNavigation(group.encounters, selectedId, label, locale);
+    const navigation =
+      group.mode === 'moc'
+        ? buildMocLocalNavigation(group.encounters, selectedId, label, locale)
+        : group.mode === 'pf'
+          ? buildPureFictionLocalNavigation(group.encounters, selectedId, label, locale)
+          : group.mode === 'as'
+            ? buildApocalypticShadowLocalNavigation(group.encounters, selectedId, label, locale)
+            : buildAnomalyArbitrationLocalNavigation(group.encounters, selectedId, label, locale);
+    if (group.mode === 'aa' || slot === undefined) return navigation;
+    const anchored = new Set(
+      group.encounters
+        .filter(({ battles }) => battles.some((battle) => battle.slot === slot))
+        .map(({ id }) => id)
+    );
+    if (!anchored.has(selectedId)) return navigation;
+    for (const { items } of navigation.sections)
+      for (const item of items)
+        if (anchored.has(item.id)) item.href = endgameEncounterHref(item.id, slot);
+    return navigation;
   }
 
   let requestedEncounter: string | null = null;
-  afterNavigate(() => {
-    requestedEncounter = new URL(window.location.href).searchParams.get('encounter');
-  });
+  let requestedSlot: number | undefined;
+  let mainContent: HTMLDivElement | undefined;
+  let navigationSequence = 0;
+
+  async function restoreEncounterLocation() {
+    const sequence = ++navigationSequence;
+    const url = new URL(window.location.href);
+    const encounter = url.searchParams.get('encounter');
+    const slot = endgameBattleSlotFromHash(url.hash);
+    requestedEncounter = encounter;
+    requestedSlot = slot;
+    if (slot === undefined) return;
+
+    // The prerendered and previously selected encounters can both contain this slot ID.
+    await tick();
+    // Let native and router history scroll restoration finish before targeting the new DOM.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    if (
+      sequence !== navigationSequence ||
+      url.href !== window.location.href ||
+      !mainContent?.isConnected ||
+      !selectedEncounter ||
+      selectedEncounter.mode === 'aa' ||
+      (encounter !== null && selectedEncounter.id !== encounter) ||
+      !selectedEncounter.battles.some((battle) => battle.slot === slot)
+    )
+      return;
+    mainContent.querySelector(`#${endgameBattleAnchorId(slot)}`)?.scrollIntoView();
+  }
+
+  afterNavigate(() => void restoreEncounterLocation());
   $: selectedEncounter =
     data.group.encounters.find((encounter) => encounter.id === requestedEncounter) ??
     data.group.encounters.find((encounter) => encounter.id === data.group.defaultEncounterId) ??
     data.group.encounters[0];
   $: localNavigation = selectedEncounter
-    ? buildLocalNavigation(data.group, selectedEncounter.id, data.locale, modeLabel)
+    ? buildLocalNavigation(data.group, selectedEncounter.id, data.locale, modeLabel, requestedSlot)
     : undefined;
   $: judgmentQuadrant =
     data.group.mode === 'aa' &&
@@ -63,6 +110,8 @@
       ? data.group.judgmentQuadrant
       : undefined;
 </script>
+
+<svelte:window on:hashchange={restoreEncounterLocation} />
 
 <svelte:head>
   <title>{formatDocumentTitle(`${data.group.period.name} · ${modeLabel}`)}</title>
@@ -83,7 +132,7 @@
     class="endgame-content-layout grid grid-cols-[136px_minmax(0,1fr)] items-start gap-6 [@media(max-width:1080px)]:grid-cols-1 [@media(max-width:1080px)]:gap-4"
   >
     <EndgameLocalNav navigation={localNavigation} />
-    <div class="endgame-main-content @container/endgame-main min-w-0">
+    <div bind:this={mainContent} class="endgame-main-content @container/endgame-main min-w-0">
       {#if data.group.mode === 'aa' && selectedEncounter.mode === 'aa'}
         <AnomalyArbitrationDetailContent encounter={selectedEncounter} {judgmentQuadrant} />
       {:else if data.group.mode === 'pf' && selectedEncounter.mode === 'pf'}
@@ -113,6 +162,7 @@
           {/each}
         </div>
       {/if}
+      <ChallengeObjectivesSection objectives={selectedEncounter.challengeObjectives} />
     </div>
   </div>
 {:else}

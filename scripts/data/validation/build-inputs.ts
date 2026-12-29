@@ -11,6 +11,7 @@ import {
 } from '../../../src/lib/domain/enemy-occurrences.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../../src/lib/domain/endgame.js';
 import { assertSummonArtifacts } from './endgame-summons.js';
+import { assertEndgameObjectives } from './endgame-objectives.js';
 import type { Character, LightCone } from '../../../src/lib/domain/types.js';
 import type { EnhancementComparison } from '../../../src/lib/domain/enhancement-comparison.js';
 import {
@@ -137,6 +138,7 @@ function assertEndgamePlacements(groups: unknown[], label: string, mode: Endgame
     if (group.mode !== mode) throw new Error(`${label} ${groupAt} has invalid mode`);
     for (const encounter of records(group.encounters, `${groupAt}.encounters`)) {
       const encounterAt = `${groupAt} encounter=${encounter.id ?? encounter.configId}`;
+      assertEndgameObjectives(encounter.challengeObjectives, mode, `${label} ${encounterAt}`);
       for (const battle of records(encounter.battles, `${encounterAt}.battles`)) {
         const battleAt = `${encounterAt} slot=${battle.slot}`;
         for (const stage of records(battle.stages, `${battleAt}.stages`)) {

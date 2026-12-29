@@ -98,7 +98,7 @@ function fixture(enemies: EnemyOccurrence[]) {
     id: '101',
     configId: 101,
     variant: 'floor' as const,
-    battles: [{ slot: 1, stages: [stage] }]
+    battles: [{ slot: 1, recommendedElements: [], stages: [stage] }]
   };
   const datasets: EndgameDatasetByMode = {
     moc: {
@@ -206,7 +206,12 @@ describe('reverse lookup by concrete MonsterID', () => {
         mode: 'pf',
         groupId: 1,
         battleWillMechanics: [],
-        encounters: [{ ...encounter, battles: [{ slot: 1, stages: [spawn(declared)] }] }]
+        encounters: [
+          {
+            ...encounter,
+            battles: [{ slot: 1, recommendedElements: [], stages: [spawn(declared)] }]
+          }
+        ]
       }
     ];
     datasets.aa.groups = [
@@ -217,7 +222,13 @@ describe('reverse lookup by concrete MonsterID', () => {
           {
             ...encounter,
             traits: [],
-            battles: [{ slot: 1, stages: [spawn(enemy(11, [target({ status: 'shared' })]))] }]
+            battles: [
+              {
+                slot: 1,
+                recommendedElements: [],
+                stages: [spawn(enemy(11, [target({ status: 'shared' })]))]
+              }
+            ]
           }
         ]
       }

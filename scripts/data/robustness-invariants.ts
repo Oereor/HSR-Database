@@ -1,6 +1,8 @@
+import { isElementType } from '../../src/lib/domain/elements.js';
 import { ENDGAME_SCHEMA_VERSION } from '../../src/lib/domain/endgame.js';
 import { enemyDetailHref } from '../../src/lib/domain/enemy-view.js';
 import { assertEnemyArtifact, assertEnemyConsumerClosure } from './validation/enemies.js';
+import { assertEndgameObjectives } from './validation/endgame-objectives.js';
 import type {
   BaseStatProgression,
   CatalogEntry,
@@ -490,6 +492,20 @@ function validateEndgame(
             )
           );
         encounterIds.add(encounter.id);
+        try {
+          assertEndgameObjectives(
+            encounter.challengeObjectives,
+            mode,
+            `${groupPath} encounter=${encounter.id}`
+          );
+        } catch (error) {
+          issues.push(
+            issue('error', 'endgame', 'challenge-objectives', String(error), {
+              entityId: encounter.id,
+              path: groupPath
+            })
+          );
+        }
         const slots = new Set<number>();
         for (const battle of encounter.battles) {
           if (!positive(battle.slot) || slots.has(battle.slot))
@@ -506,6 +522,24 @@ function validateEndgame(
               )
             );
           slots.add(battle.slot);
+          if (
+            !Array.isArray(battle.recommendedElements) ||
+            !battle.recommendedElements.every(
+              (element) => typeof element === 'string' && isElementType(element)
+            )
+          )
+            issues.push(
+              issue(
+                'error',
+                'endgame',
+                'recommended-elements',
+                'battle slot must contain an array of canonical element codes',
+                {
+                  entityId: encounter.id,
+                  path: `${groupPath} encounter=${encounter.id} slot=${battle.slot}`
+                }
+              )
+            );
           const stageIds = new Set<number>();
           for (const stage of battle.stages) {
             const stagePath = `${groupPath} encounter=${encounter.id} slot=${battle.slot} stage=${stage.stageId}`;

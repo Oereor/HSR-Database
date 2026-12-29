@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { EndgameBattleSlotView } from '$lib/domain/endgame-view';
+  import { endgameBattleAnchorId } from '$lib/domain/endgame-navigation';
   import EndgameNodeHeading from './EndgameNodeHeading.svelte';
   import EndgameWaveLayout from './EndgameWaveLayout.svelte';
   import {
@@ -17,9 +18,9 @@
 
 <section
   class="endgame-node-section min-w-0 scroll-mt-[var(--anchor-offset)]"
-  id={`battle-${battle.slot}`}
+  id={endgameBattleAnchorId(battle.slot)}
   data-battle-slot={battle.slot}
 >
-  <EndgameNodeHeading slot={battle.slot} />
+  <EndgameNodeHeading {battle} />
   <EndgameWaveLayout {groups} policy={waveLayout} {enemyVariant} />
 </section>

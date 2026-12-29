@@ -440,7 +440,6 @@
   "endgame_summon_description": "战斗中可能出现的召唤目标。",
   "endgame_summon_shared_hp": "共享生命值",
   "endgame_summon_close": "关闭召唤目标",
-  "endgame_current_period": "当前赛期",
   "endgame_no_period": "暂无赛期",
   "endgame_period_count": "{count} 个赛期",
   "endgame_season_id": "赛期 ID {id}",

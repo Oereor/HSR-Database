@@ -37,6 +37,7 @@ export interface OccurrenceNodeGroup {
   encounterId: string;
   encounterLabel?: string;
   battleSlot: number;
+  anchorSlot?: number;
   node?: number;
   positions: EncounterPosition[];
 }
@@ -133,6 +134,7 @@ export function groupOccurrenceNodes(seasons: OccurrenceSeason[]): OccurrenceNod
       period,
       encounterId,
       battleSlot,
+      anchorSlot: mode !== 'aa' && info?.waveCountsBySlot[battleSlot] ? battleSlot : undefined,
       encounterLabel: info?.label,
       node: !info || Object.keys(info.waveCountsBySlot).length > 1 ? battleSlot : undefined,
       positions: groupPositions(enemies, info)

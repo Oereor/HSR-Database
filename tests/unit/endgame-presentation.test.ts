@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { m } from '../../src/lib/paraglide/messages.js';
 import AsBossDossier from '../../src/lib/components/endgame/as/AsBossDossier.svelte';
+import EndgameNodeHeading from '../../src/lib/components/endgame/EndgameNodeHeading.svelte';
 import EndgameWaveLayout from '../../src/lib/components/endgame/EndgameWaveLayout.svelte';
 import EndgameEnemyCard from '../../src/lib/components/endgame/EndgameEnemyCard.svelte';
 import EndgameOverviewCard from '../../src/lib/components/endgame/EndgameOverviewCard.svelte';
 import BuffOptionGroup from '../../src/lib/components/endgame/mechanics/BuffOptionGroup.svelte';
 import MechanicSectionCard from '../../src/lib/components/endgame/mechanics/MechanicSectionCard.svelte';
+import ChallengeObjectivesSection from '../../src/lib/components/endgame/mechanics/ChallengeObjectivesSection.svelte';
 import AnomalyArbitrationDetailContent from '../../src/lib/components/endgame/modes/AnomalyArbitrationDetailContent.svelte';
 import {
   buildEndgameWaveGroups,
@@ -65,6 +67,7 @@ function arbitrationEncounter(
     battles: [
       {
         slot: 1,
+        recommendedElements: [],
         stages: [
           {
             key: 'stage-aa',
@@ -94,9 +97,18 @@ const judgmentQuadrant: AnomalyArbitrationJudgmentQuadrantView = {
 };
 
 describe('Endgame presentation', () => {
+  it('omits recommendation metadata for an empty element list', () => {
+    const { body } = render(EndgameNodeHeading, {
+      props: { battle: { slot: 1, recommendedElements: [], stages: [] } }
+    });
+    expect(body).toContain('<h3');
+    expect(body).not.toContain('data-endgame-recommended-elements');
+  });
+
   it('flattens legacy stages into ordered wave groups while preserving each stage level', () => {
     const battle: EndgameBattleSlotView = {
       slot: 1,
+      recommendedElements: [],
       stages: [
         {
           key: 'stage-a',
@@ -178,6 +190,7 @@ describe('MechanicSectionCard', () => {
     ).toHaveLength(count);
     expect(body.match(/<h3/g) ?? []).toHaveLength(count);
     expect(body).toContain('data-mechanic-tone="buff"');
+    expect(body).toContain('border-l-2');
     expect(body).not.toContain('undefined');
   });
 
@@ -196,7 +209,17 @@ describe('MechanicSectionCard', () => {
     expect(body).toContain('synthetic debuff description');
     expect(body).toContain('mechanic-section-card--debuff');
     expect(body).toContain('data-mechanic-tone="debuff"');
+    expect(body).toContain('border-l-2');
     expect(body).not.toContain('mechanic-section-card__segment');
+  });
+});
+
+describe('ChallengeObjectivesSection', () => {
+  it('omits the entire section for an empty objective list', () => {
+    const { body } = render(ChallengeObjectivesSection, {
+      props: { objectives: { main: [] } }
+    });
+    expect(body).not.toContain('data-endgame-challenge-objectives');
   });
 });
 

@@ -17,7 +17,7 @@
   export let showMode: boolean;
 
   $: href = localizedHref(
-    `/endgame/${node.mode}/${node.period.groupId}/${endgameEncounterHref(node.encounterId)}`,
+    `/endgame/${node.mode}/${node.period.groupId}/${endgameEncounterHref(node.encounterId, node.anchorSlot)}`,
     locale
   );
   $: segments = [

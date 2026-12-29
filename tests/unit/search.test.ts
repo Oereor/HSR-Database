@@ -146,6 +146,7 @@ it.each([
     ]);
     const [position] = node.positions;
     expect([node.node, position.stage, position.wave]).toEqual(labels);
+    expect(node.anchorSlot).toBe(mode === 'aa' ? undefined : 2);
     expect(position.directCards).toEqual([enemy]);
   }
 );

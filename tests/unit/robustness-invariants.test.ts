@@ -77,6 +77,7 @@ function datasets(): EndgameDatasetByMode {
             battles: [
               {
                 slot: 1,
+                recommendedElements: [],
                 stages: [
                   {
                     eventId: 1,

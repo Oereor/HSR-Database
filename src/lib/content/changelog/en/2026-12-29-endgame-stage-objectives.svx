@@ -1,0 +1,7 @@
+---
+title: 'Treasures Lightward stage details and navigation'
+---
+
+- Stage details now show the game's challenge goals, including the separate Starward Mode requirements and the goals for each Anomaly Arbitration encounter.
+- Enemy appearances in search and enemy details link directly to the relevant battle node where available.
+- Overview cards show the selected period's actual status and update as periods begin or end.

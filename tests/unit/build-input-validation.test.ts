@@ -72,6 +72,7 @@ function stageFixture(waveModel: EndgameWaveModel) {
     battles: [
       {
         slot: 1,
+        recommendedElements: [],
         stages: [
           {
             eventId: 1,

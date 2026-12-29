@@ -42,8 +42,13 @@ for (const prefix of ['', '/en']) {
       const newPeriod = page.locator(`a[href="${newHref}"][data-endgame-season-card]`);
       const heroStatus = page.locator('.endgame-season-hero .endgame-inline-status');
 
-      if (route === 'overview') await expect(card).toHaveAttribute('href', oldHref);
-      else if (route === 'mode') {
+      if (route === 'overview') {
+        await expect(card).toHaveAttribute('href', oldHref);
+        await expect(card.locator('[data-endgame-overview-status]')).toHaveAttribute(
+          'data-endgame-overview-status',
+          'current'
+        );
+      } else if (route === 'mode') {
         await expect(oldPeriod).toHaveAttribute('data-endgame-season-card', 'current');
         await expect(newPeriod).toHaveAttribute('data-endgame-season-card', 'upcoming');
       } else if (route === 'search') {
@@ -58,8 +63,13 @@ for (const prefix of ['', '/en']) {
         if (frame === page.mainFrame()) navigations += 1;
       });
       await page.clock.runFor(1_000);
-      if (route === 'overview') await expect(card).toHaveAttribute('href', newHref);
-      else if (route === 'mode') {
+      if (route === 'overview') {
+        await expect(card).toHaveAttribute('href', newHref);
+        await expect(card.locator('[data-endgame-overview-status]')).toHaveAttribute(
+          'data-endgame-overview-status',
+          'current'
+        );
+      } else if (route === 'mode') {
         await expect(oldPeriod).toHaveAttribute('data-endgame-season-card', 'historical');
         await expect(newPeriod).toHaveAttribute('data-endgame-season-card', 'current');
       } else if (route === 'search') {
@@ -78,6 +88,32 @@ for (const prefix of ['', '/en']) {
       ).toBeLessThanOrEqual(1);
     });
   }
+
+  test(`${prefix || 'zh-CN'} overview shows upcoming, historical and unknown statuses`, async ({
+    page
+  }) => {
+    await installClock(page, new Date('2024-01-08T03:59:59+08:00'));
+    await openReady(page, `${prefix}/endgame/`);
+    const pf = page.locator('[data-endgame-overview-card="pf"]');
+    const status = pf.locator('[data-endgame-overview-status]');
+    const aa = page.locator('[data-endgame-overview-card="aa"]');
+    await expect(aa.locator('[data-endgame-overview-status]')).toHaveAttribute(
+      'data-endgame-overview-status',
+      'unknown'
+    );
+    await expect(aa.locator('[data-endgame-overview-date]')).toHaveCount(0);
+    await expect(pf).toHaveAttribute('href', `${prefix}/endgame/pf/2001/`);
+    await expect(status).toHaveAttribute('data-endgame-overview-status', 'upcoming');
+    await page.clock.runFor(1_000);
+    await expect(status).toHaveAttribute('data-endgame-overview-status', 'current');
+    await page.clock.setSystemTime(new Date('2027-02-22T03:59:59+08:00'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(pf).toHaveAttribute('href', `${prefix}/endgame/pf/2029/`);
+    await expect(status).toHaveAttribute('data-endgame-overview-status', 'current');
+    await page.clock.runFor(1_000);
+    await expect(status).toHaveAttribute('data-endgame-overview-status', 'historical');
+    await expect(pf).toHaveAttribute('href', `${prefix}/endgame/pf/2029/`);
+  });
 
   test(`${prefix || 'zh-CN'} navigation and restored page use the current clock`, async ({
     page

@@ -110,7 +110,7 @@ test('Endgame 搜索单个命中直接靠左排列并保留实际波次', async 
   await expect(card).toBeVisible();
   await expect(season.locator('h3 a')).toHaveAttribute(
     'href',
-    `/endgame/pf/${locator.groupId}/?encounter=${locator.encounterId}`
+    `/endgame/pf/${locator.groupId}/?encounter=${locator.encounterId}#battle-${locator.battleSlot}`
   );
   const position = season.locator('[data-occurrence-position]');
   await expect(position).toHaveAttribute('data-occurrence-wave', String(order.wave + 1));
@@ -311,7 +311,13 @@ test('Endgame overview 四张模式卡片直达各自展示的推荐赛期', asy
     const period = view.periods.find(({ groupId }) => groupId === view.recommendedGroupId)!;
     const card = page.locator(`[data-endgame-overview-card="${view.mode}"]`);
     await expect(card).toContainText(period.name);
-    await expect(card).toContainText(period.dateLabel);
+    await expect(card.locator('[data-endgame-overview-status]')).toHaveAttribute(
+      'data-endgame-overview-status',
+      period.status
+    );
+    const date = card.locator('[data-endgame-overview-date]');
+    if (period.status === 'unknown') await expect(date).toHaveCount(0);
+    else await expect(date).toHaveText(period.dateLabel);
     await expect(card).toHaveAttribute('href', `/endgame/${view.mode}/${period.groupId}/`);
   }
   await expect(page.locator('[data-endgame-overview-card="moc"]')).toContainText(
@@ -320,7 +326,6 @@ test('Endgame overview 四张模式卡片直达各自展示的推荐赛期', asy
   await expect(page.locator('[data-endgame-overview-card="pf"]')).toContainText(
     '2026/08/03 – 2026/09/14'
   );
-  await expect(page.locator('[data-endgame-overview-card="aa"]')).toContainText('-');
 });
 
 test('Endgame mode archive 按真实状态共享 Current、Upcoming、Unknown 与 History 布局', async ({
@@ -731,13 +736,9 @@ test('AA normal/hard 共用新详情组合，并在棋局特性与波次之间�
   await expect(detail).toHaveCount(1);
   expect(
     await detail
-      .locator(':scope > *')
+      .locator(':scope > [data-endgame-mechanics], :scope > [data-aa-waves]')
       .evaluateAll((sections) =>
-        sections.map(
-          (section) =>
-            section.getAttribute('data-endgame-mechanics') ??
-            (section.hasAttribute('data-aa-waves') ? 'waves' : null)
-        )
+        sections.map((section) => section.getAttribute('data-endgame-mechanics') ?? 'waves')
       )
   ).toEqual(['chess-traits', 'judgment-quadrant', 'waves']);
   await expect(quadrant).toHaveCount(1);
@@ -775,7 +776,7 @@ test('AA normal/hard 共用新详情组合，并在棋局特性与波次之间�
   await expect(page.getByRole('heading', { name: '挑衅', exact: true })).toBeVisible();
 });
 
-test('AA 骑士正文从 debuff 棋局特性进入共享波次，且不保留冗余 wrapper 标题', async ({ page }) => {
+test('AA 骑士关卡标题先于棋局特性与共享波次', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/endgame/aa/8/?encounter=801%3Apreliminary');
   const main = page.locator('.endgame-main-content');
@@ -789,14 +790,13 @@ test('AA 骑士正文从 debuff 棋局特性进入共享波次，且不保留冗
   await expect(singleTraits.getByRole('heading', { name: '挑衅', level: 3 })).toBeVisible();
   await expect(singleTraits.locator('[data-mechanic-tone="debuff"]')).toHaveCount(1);
   expect(await gridColumnCount(singleTraits.locator('[data-mechanic-section-segments]'))).toBe(1);
-  expect(
-    await main
-      .locator('h2, h3, h4')
+  await expect(
+    knight
+      .getByRole('heading', { level: 2 })
       .first()
-      .evaluate((heading) =>
-        heading.closest('[data-endgame-mechanics]')?.getAttribute('data-endgame-mechanics')
-      )
-  ).toBe('chess-traits');
+      .locator('..')
+      .locator('[data-endgame-recommended-elements]')
+  ).toBeVisible();
 
   await page.goto('/endgame/aa/8/?encounter=802%3Apreliminary');
   const traits = page.locator('[data-endgame-mechanics="chess-traits"]');

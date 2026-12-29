@@ -118,6 +118,18 @@ The generated detail contains the template, the default MonsterID, concrete reco
 
 The static detail route accepts a browser-side `?monster=<MonsterID>` selection and preserves it during locale navigation. Summons retain the exact target MonsterID in name, weaknesses and href. Endgame occurrence identity, calculation and search grouping continue to use their existing contracts. Display names, weaknesses and outbound detail links resolve the exact concrete Monster. Catalog cards use Template identity and the default Monster's weaknesses. Search inputs include locale-specific Monster labels and stable IDs.
 
+## Endgame recommended elements
+
+Endgame schema 31 and manifest schema 95 publish ordered `recommendedElements` on each battle slot. MoC, PF and AS use the ordinary MazeConfig damage types and the validated Tierce row for slot 3. AA uses the base `ChallengePeakConfig` row for each knight and the shared `BossLevelID` base row for both kings. The existing game label projection resolves the standalone recommendation heading and the element names from each pinned TextMap.
+
+## Endgame challenge objectives
+
+Endgame schema 32 and manifest schema 96 publish ordered encounter objectives. Each of MoC, PF and AS resolves its MazeConfig references against its mode-specific target table. MoC uses remaining Cycles and interprets an absent downed-character cap as zero. The attached Tierce row supplies star ratings through `OGEOMCGNNMP` and the Prismatic Star through `GNGENMHNLAH`. PF's `LDKPJPCMMAE` references the battle target table. Its pass threshold is checked against `IDBJENCBJHM`, and its rating thresholds are checked against the Tierce targets.
+
+AA uses `BattleTargetConfig` for `NormalTargetList` and `HardTarget`. Its cycle limits are maximum Cycles used. `ColorMedalTarget` is reported in the objective audit with its raw value. The pinned sources establish a color reward but leave its threshold unit and completion formula unresolved. Locale projections retain target identity for parity and omit unresolved text from the detail view. Missing and invalid sources appear under `challengeObjectives` in the data audit.
+
+Occurrence headings use the encounter's published slot inventory to link to `?encounter=<id>#battle-<slot>` in MoC, PF and AS. AA uses encounter-only links. The detail route restores the fragment after the selected encounter renders. Local encounter navigation keeps the fragment when the next encounter contains that slot.
+
 ## Endgame static phase HP
 
 Endgame period schedules resolve explicit `ScheduleDataID` and `GlobalScheduleID` foreign keys. A `GlobalScheduleID` searches only `ScheduleDataGlobal`; declaring both keys is an error. Missing or conflicting global boundaries produce structured audit warnings and leave the period schedule unknown. No date or boundary precedence is inferred from group IDs.
