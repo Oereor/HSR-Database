@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EdgeSmokeError } from '../../scripts/deployment/cloudflare-edge-smoke.js';
 import {
   assertConsistentBaseline,
   previewDeployment,
@@ -39,7 +40,7 @@ describe('Cloudflare version pair', () => {
       await publishPair(previous, release, operations, target);
       expect(operations.deploy).toHaveBeenNthCalledWith(1, 'player');
       expect(operations.deploy).toHaveBeenNthCalledWith(2, 'static');
-      expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(false);
+      expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(false, expect.any(Object));
       expect(operations.record).toHaveBeenLastCalledWith('Verified release', {
         ...release,
         versions: active
@@ -56,7 +57,7 @@ describe('Cloudflare version pair', () => {
     };
     await expect(publishPair(previous, release, operations)).rejects.toThrow('upload failed');
     expect(operations.rollback).toHaveBeenCalledExactlyOnceWith('player', previous.player.id);
-    expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(true);
+    expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(true, expect.any(Object));
     expect(active).toEqual(previous);
   });
 
@@ -81,8 +82,8 @@ describe('Cloudflare version pair', () => {
       if (!rollback) throw new Error('route smoke failed');
     });
     await expect(publishPair(previous, release, operations)).rejects.toThrow('route smoke failed');
-    expect(operations.smoke).toHaveBeenNthCalledWith(1, false);
-    expect(operations.smoke).toHaveBeenNthCalledWith(2, true);
+    expect(operations.smoke).toHaveBeenNthCalledWith(1, false, expect.any(Object));
+    expect(operations.smoke).toHaveBeenNthCalledWith(2, true, expect.any(Object));
     expect(active).toEqual(previous);
   });
 
@@ -144,7 +145,7 @@ describe('Preview bootstrap', () => {
     expect(operations.deploy).toHaveBeenNthCalledWith(1, 'static');
     expect(operations.deploy).toHaveBeenNthCalledWith(2, 'player');
     expect(operations.rollback).not.toHaveBeenCalled();
-    expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(false);
+    expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(false, expect.any(Object));
     expect(operations.record).toHaveBeenLastCalledWith('Verified release', {
       ...release,
       versions: active
@@ -202,7 +203,7 @@ describe('Preview bootstrap', () => {
       'route smoke failed'
     );
     expect(operations.rollback).not.toHaveBeenCalled();
-    expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(false);
+    expect(operations.smoke).toHaveBeenCalledExactlyOnceWith(false, expect.any(Object));
     expect(active).toEqual({
       player: { id: 'new-player', ...release },
       static: { id: 'new-static', ...release }
@@ -224,6 +225,99 @@ describe('Preview bootstrap', () => {
     active.player = previous.player;
     await expect(publishPair(baseline, release, operations, 'preview')).rejects.toThrow(
       'player active version changed'
+    );
+    expect(operations.deploy).not.toHaveBeenCalled();
+    expect(operations.rollback).not.toHaveBeenCalled();
+  });
+});
+
+describe('Cloudflare remote verification deadline', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('exhausts the publish budget, then gives rollback a fresh propagation window', async () => {
+    const { active, operations } = fixture();
+    const rollbackAttempts: number[] = [];
+    operations.smoke = vi.fn(async (rollback, budget) => {
+      if (!rollback) throw new EdgeSmokeError('missing immutable file (HTTP 404)', true);
+      rollbackAttempts.push(budget.remainingMs());
+      if (rollbackAttempts.length === 1) throw new EdgeSmokeError('stale rollback SHA', true);
+    });
+    const result = expect(publishPair(previous, release, operations)).rejects.toThrow(
+      /publish edge smoke exceeded its 120s deadline.*missing immutable file/
+    );
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(operations.rollback).not.toHaveBeenCalled();
+    await vi.runAllTimersAsync();
+    await result;
+
+    expect(rollbackAttempts).toEqual([120_000, 118_000]);
+    expect(operations.deploy).toHaveBeenCalledTimes(2);
+    expect(operations.rollback).toHaveBeenCalledTimes(2);
+    expect(operations.record).toHaveBeenLastCalledWith(
+      'Previous version pair restored and smoke tested',
+      previous
+    );
+    expect(active).toEqual(previous);
+  });
+
+  it('aborts an in-flight check at the deadline and reports an incomplete recovery', async () => {
+    const { operations, active } = fixture();
+    const phases: boolean[] = [];
+    operations.smoke = vi.fn((rollback, { signal }) => {
+      phases.push(rollback);
+      return new Promise<void>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    const result = expect(publishPair(previous, release, operations)).rejects.toThrow(
+      'recovery failed'
+    );
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(phases).toEqual([false, true]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    await result;
+
+    expect(operations.record).toHaveBeenLastCalledWith('Recovery incomplete', [
+      expect.stringContaining('rollback edge smoke exceeded its 120s deadline')
+    ]);
+    expect(active).toEqual(previous);
+    expect(phases).toEqual([false, true]);
+  });
+
+  it('stops retrying and leaves an external version in place if it appears during backoff', async () => {
+    const { active, operations } = fixture();
+    operations.smoke = vi.fn(async () => {
+      throw new EdgeSmokeError('stale version', true);
+    });
+    const result = expect(publishPair(previous, release, operations)).rejects.toThrow(
+      'recovery failed'
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    expect(operations.smoke).toHaveBeenCalledTimes(1);
+    active.static = { id: 'external-static', commit: 'c'.repeat(40) };
+    await vi.runAllTimersAsync();
+    await result;
+
+    expect(operations.smoke).toHaveBeenCalledTimes(1);
+    expect(operations.rollback).toHaveBeenCalledExactlyOnceWith('player', previous.player.id);
+    expect(active.static?.id).toBe('external-static');
+    expect(operations.record).toHaveBeenCalledWith(
+      'Release failed',
+      expect.stringContaining('active version changed')
+    );
+  });
+
+  it('halts Production before deployment when the old Static SHA is missing', async () => {
+    const baseline = { ...previous, static: { id: 'legacy-static' } };
+    const { operations } = fixture(baseline);
+    await expect(publishPair(baseline, release, operations)).rejects.toThrow(
+      /Static Worker version legacy-static has no trusted commit SHA/
     );
     expect(operations.deploy).not.toHaveBeenCalled();
     expect(operations.rollback).not.toHaveBeenCalled();

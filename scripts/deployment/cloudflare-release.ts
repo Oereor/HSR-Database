@@ -3,9 +3,16 @@ import { execFile } from 'node:child_process';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { unstable_readConfig } from 'wrangler';
+import {
+  probeStaticVersion,
+  retryEdgeSmoke,
+  smokeRequest,
+  type SmokeBudget
+} from './cloudflare-edge-smoke.js';
+import { playerRoutingSmoke } from './cloudflare-player-edge-smoke.js';
+import { staticSmoke } from './cloudflare-static-smoke.js';
 import { cloudflareTarget } from './cloudflare-static.js';
 
 const workers = ['player', 'static'] as const;
@@ -19,10 +26,10 @@ type Release = { commit: string; tag: string };
 type Deployment = { versions: { version_id: string; percentage: number }[] };
 
 interface ReleaseOperations {
-  current(worker: Worker): Promise<LiveVersion | null>;
+  current(worker: Worker, signal?: AbortSignal): Promise<LiveVersion | null>;
   deploy(worker: Worker): Promise<void>;
   rollback(worker: Worker, id: string): Promise<void>;
-  smoke(rollback: boolean): Promise<void>;
+  smoke(rollback: boolean, budget: SmokeBudget): Promise<void>;
   record(label: string, details: unknown): Promise<void>;
 }
 
@@ -38,28 +45,41 @@ const wrangler = path.join(
   path.dirname(require.resolve('wrangler/package.json')),
   'bin/wrangler.js'
 );
-const tsx = path.join(path.dirname(require.resolve('tsx/package.json')), 'dist/cli.mjs');
 
 async function command(
   entry: string,
   args: string[],
   timeout: number,
-  env = process.env
+  signal?: AbortSignal
 ): Promise<string> {
   const { stdout, stderr } = await exec(process.execPath, [entry, ...args], {
     timeout,
-    env,
+    signal,
     windowsHide: true
   });
   if (stderr) process.stderr.write(stderr);
   return stdout;
 }
 
-async function wranglerCommand(worker: Worker, target: Target, args: string[], timeout = 45_000) {
-  return command(wrangler, [...args, '--config', configs[worker], '--env', target], timeout);
+async function wranglerCommand(
+  worker: Worker,
+  target: Target,
+  args: string[],
+  timeout = 45_000,
+  signal?: AbortSignal
+) {
+  return command(
+    wrangler,
+    [...args, '--config', configs[worker], '--env', target],
+    timeout,
+    signal
+  );
 }
 
-export async function previewDeployment(worker: Worker): Promise<Deployment | null> {
+export async function previewDeployment(
+  worker: Worker,
+  signal?: AbortSignal
+): Promise<Deployment | null> {
   const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
   assert.ok(account && token, 'Preview deployment lookup requires Cloudflare credentials');
   const { name } = unstable_readConfig({ config: configs[worker], env: 'preview' });
@@ -67,10 +87,11 @@ export async function previewDeployment(worker: Worker): Promise<Deployment | nu
 
   // Wrangler's status output loses the HTTP status when the API returns an error.
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/workers/scripts/${encodeURIComponent(name)}/deployments`;
+  const timeout = AbortSignal.timeout(45_000);
   const response = await fetch(url, {
     headers: { Authorization: 'Bearer ' + token },
     redirect: 'error',
-    signal: AbortSignal.timeout(45_000)
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout
   });
   const body = (await response.json().catch((cause: unknown) => {
     throw new Error(`${name} deployment lookup returned invalid JSON (HTTP ${response.status})`, {
@@ -88,19 +109,29 @@ export async function previewDeployment(worker: Worker): Promise<Deployment | nu
 
   assert.ok(
     response.ok && body.success === true,
-    `${name} deployment lookup failed (HTTP ${response.status}): ${JSON.stringify(body.errors)}`
+    `${name} deployment lookup failed (HTTP ${response.status}): ${JSON.stringify(body.errors?.map(({ code }) => code))}`
   );
   const deployment = body.result?.deployments?.[0];
   assert.ok(deployment, `${name} has no active deployment`);
   return deployment;
 }
 
-async function activeVersion(worker: Worker, target: Target): Promise<LiveVersion | null> {
+async function activeVersion(
+  worker: Worker,
+  target: Target,
+  signal?: AbortSignal
+): Promise<LiveVersion | null> {
   const deployment =
     target === 'preview'
-      ? await previewDeployment(worker)
+      ? await previewDeployment(worker, signal)
       : (JSON.parse(
-          await wranglerCommand(worker, target, ['deployments', 'status', '--json'])
+          await wranglerCommand(
+            worker,
+            target,
+            ['deployments', 'status', '--json'],
+            undefined,
+            signal
+          )
         ) as Deployment);
   if (deployment === null) return null;
   const [traffic] = deployment.versions;
@@ -111,7 +142,13 @@ async function activeVersion(worker: Worker, target: Target): Promise<LiveVersio
     worker + ' must have one active version at 100% traffic: ' + JSON.stringify(deployment.versions)
   );
   const version = JSON.parse(
-    await wranglerCommand(worker, target, ['versions', 'view', traffic.version_id, '--json'])
+    await wranglerCommand(
+      worker,
+      target,
+      ['versions', 'view', traffic.version_id, '--json'],
+      undefined,
+      signal
+    )
   ) as { annotations?: Record<string, string> };
   const commit = version.annotations?.['workers/message'];
   const tag = version.annotations?.['workers/tag'];
@@ -127,9 +164,12 @@ function belongsToRelease(version: LiveVersion, release: Release): boolean {
 }
 
 async function currentPair(
-  operations: Pick<ReleaseOperations, 'current'>
+  operations: Pick<ReleaseOperations, 'current'>,
+  signal?: AbortSignal
 ): Promise<DeploymentState> {
-  const [player, site] = await Promise.all(workers.map((worker) => operations.current(worker)));
+  const [player, site] = await Promise.all(
+    workers.map((worker) => operations.current(worker, signal))
+  );
   return { player, static: site };
 }
 
@@ -150,8 +190,28 @@ export function assertConsistentBaseline({ player, static: site }: VersionPair) 
 }
 
 function validateBaseline(target: SiteTarget, previous: DeploymentState) {
-  if (hasVersionPair(previous)) assertConsistentBaseline(previous);
-  else assert.equal(target, 'preview', 'Production requires two active Worker versions');
+  if (!hasVersionPair(previous)) {
+    assert.equal(target, 'preview', 'Production requires two active Worker versions');
+    return;
+  }
+  assertConsistentBaseline(previous);
+  if (target === 'production')
+    assert.ok(
+      previous.static.commit && shaPattern.test(previous.static.commit),
+      `Production cannot verify rollback: Static Worker version ${previous.static.id} has no trusted commit SHA. Establish a verified baseline annotated with its full SHA before publishing.`
+    );
+}
+
+async function verifyPair(
+  operations: ReleaseOperations,
+  expected: DeploymentState,
+  rollback: boolean
+) {
+  await retryEdgeSmoke(rollback ? 'rollback' : 'publish', async (budget) => {
+    assertPair(await currentPair(operations, budget.signal), expected);
+    await operations.smoke(rollback, budget);
+    assertPair(await currentPair(operations, budget.signal), expected);
+  });
 }
 
 async function restoreVersion(
@@ -208,8 +268,7 @@ export async function publishPair(
       secondVersion && belongsToRelease(secondVersion, release),
       `${second} release is not active`
     );
-    await operations.smoke(false);
-    assertPair(await currentPair(operations), deployed);
+    await verifyPair(operations, deployed, false);
     await operations.record('Verified release', { ...release, versions: deployed });
   } catch (failure) {
     await operations.record('Release failed', String(failure));
@@ -240,8 +299,7 @@ export async function publishPair(
       const recovered = await currentPair(operations);
       await operations.record('Active versions after recovery attempt', recovered);
       assertPair(recovered, previous);
-      await operations.smoke(true);
-      assertPair(await currentPair(operations), previous);
+      await verifyPair(operations, previous, true);
     } catch (error) {
       recoveryErrors.push(error);
     }
@@ -280,35 +338,21 @@ async function deploy(worker: Worker, target: Target, release: Release) {
   process.stdout.write(output);
 }
 
-async function remoteSmoke(target: 'preview' | 'production', rollback: boolean, sha?: string) {
-  const origin =
-    target === 'preview' ? 'https://cf-preview.hsrarchive.cc' : 'https://hsrarchive.cc';
-  const staticArgs = [
-    'scripts/deployment/cloudflare-static-smoke.ts',
-    origin,
-    ...(target === 'preview' ? ['--preview'] : []),
-    ...(rollback ? ['--stable-only'] : []),
-    ...(sha ? ['--expected-sha=' + sha] : [])
-  ];
-  const playerArgs = [
-    'scripts/deployment/cloudflare-player-edge-smoke.ts',
-    origin,
-    '--routing-only'
-  ];
-  const env = { ...process.env };
-  delete env.CLOUDFLARE_API_TOKEN;
-  delete env.CLOUDFLARE_ACCOUNT_ID;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      for (const args of [staticArgs, playerArgs])
-        process.stdout.write(await command(tsx, args, 110_000, env));
-      return;
-    } catch (error) {
-      if (attempt === 3) throw error;
-      console.warn('[cloudflare] Edge smoke attempt ' + attempt + ' failed: ' + String(error));
-      await delay(5_000);
-    }
+export async function remoteSmoke(
+  origin: URL,
+  preview: boolean,
+  rollback: boolean,
+  budget: SmokeBudget,
+  sha?: string
+) {
+  const request = smokeRequest(origin, 15_000, budget);
+  if (sha) {
+    await probeStaticVersion(origin, sha, request);
+    console.log(`[cloudflare] Observed expected static SHA ${sha} before edge checks`);
   }
+  await staticSmoke(origin, { preview, stableOnly: rollback, budget });
+  await playerRoutingSmoke(origin, budget);
+  if (sha) await probeStaticVersion(origin, sha, request);
 }
 
 async function main() {
@@ -334,7 +378,7 @@ async function main() {
     target && (operation === 'snapshot' || operation === 'publish'),
     'Invalid release target'
   );
-  const current = (worker: Worker) => activeVersion(worker, target);
+  const current = (worker: Worker, signal?: AbortSignal) => activeVersion(worker, target, signal);
   if (operation === 'snapshot') {
     await record('Cloudflare ' + target + ' release', release);
     const previous = await currentPair({ current });
@@ -357,6 +401,9 @@ async function main() {
   };
   assert.equal(snapshot.target, target);
   assert.deepEqual(snapshot.release, release);
+  const origin = new URL(
+    target === 'preview' ? 'https://cf-preview.hsrarchive.cc' : 'https://hsrarchive.cc'
+  );
   await publishPair(
     snapshot.previous,
     release,
@@ -374,8 +421,14 @@ async function main() {
           ])
         );
       },
-      smoke: (rollback) =>
-        remoteSmoke(target, rollback, rollback ? snapshot.previous.static?.commit : commit),
+      smoke: (rollback, budget) =>
+        remoteSmoke(
+          origin,
+          target === 'preview',
+          rollback,
+          budget,
+          rollback ? snapshot.previous.static?.commit : commit
+        ),
       record
     },
     target
