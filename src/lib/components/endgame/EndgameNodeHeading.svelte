@@ -24,7 +24,7 @@
 {/snippet}
 
 {#if battle.recommendedElements.length}
-  <SectionHeading level={2} {headingLevel}>
+  <SectionHeading level={2} {headingLevel} inlineMeta>
     {@render title()}
     <span
       slot="meta"

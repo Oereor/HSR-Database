@@ -111,13 +111,25 @@ for (const locale of ['zh-CN', 'en'] as const) {
               heading.boundingBox(),
               row.boundingBox()
             ]);
-            if (isMobile) {
-              expect(rowBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height);
+            if (isMobile && rowBox!.y >= titleBox!.y + titleBox!.height) {
               expect(Math.abs(rowBox!.x - titleBox!.x)).toBeLessThanOrEqual(1);
             } else {
-              expect(rowBox!.x).toBeGreaterThanOrEqual(titleBox!.x + titleBox!.width);
-              expect(rowBox!.y).toBeLessThan(titleBox!.y + titleBox!.height);
+              const gap = rowBox!.x - (titleBox!.x + titleBox!.width);
+              expect(gap).toBeGreaterThan(0);
+              expect(gap).toBeLessThanOrEqual(20);
+              const titleCenter = titleBox!.y + titleBox!.height / 2;
+              const rowCenter = rowBox!.y + rowBox!.height / 2;
+              expect(Math.abs(titleCenter - rowCenter)).toBeLessThanOrEqual(1);
             }
+            const headingRow = heading.locator('..');
+            await headingRow.evaluate((element) => (element.style.width = '170px'));
+            const [narrowTitle, narrowRow] = await Promise.all([
+              heading.boundingBox(),
+              row.boundingBox()
+            ]);
+            expect(narrowRow!.y).toBeGreaterThanOrEqual(narrowTitle!.y + narrowTitle!.height);
+            expect(Math.abs(narrowRow!.x - narrowTitle!.x)).toBeLessThanOrEqual(1);
+            await headingRow.evaluate((element) => element.style.removeProperty('width'));
           }
         }
         expect(
