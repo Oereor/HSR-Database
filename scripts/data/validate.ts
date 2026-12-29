@@ -4,6 +4,7 @@ import { validateTrainingSemantics } from './validation/training.js';
 import { validateCharacterExtensionSemantics } from './validation/character-extensions.js';
 import { validatePhaseHpSemantics } from './validation/phase-hp.js';
 import { validateSummonSemantics } from './validation/endgame-summons.js';
+import { validateKnightChallengeObjectives } from './validation/endgame-objectives.js';
 import { normalizeEnemySkillKind, normalizeEnemySkillTag } from './enemy-skill-policy.js';
 import { createTextResolver } from './localization.js';
 import { parameterized, textSource } from './domain/shared.js';
@@ -1041,6 +1042,10 @@ const [zhProjection, enProjection, enSearchInputs] = await Promise.all([
   )
 ]);
 assertCrossLocaleStructuralParity(zhProjection, enProjection);
+await validateKnightChallengeObjectives(rawRoot, {
+  'zh-CN': zhProjection.endgame.datasets.aa,
+  en: enProjection.endgame.datasets.aa
+});
 
 for (const { locale, projection } of [
   { locale: 'zh-CN' as const, projection: zhProjection },

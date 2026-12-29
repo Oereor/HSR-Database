@@ -12,7 +12,7 @@
   const content = $derived.by((): MechanicSectionContent | undefined => {
     if (!objectives) return;
     const labels = $gameLabels.terms;
-    const { main, starward } = objectives;
+    const { main, clear, starward } = objectives;
     const lists: MechanicObjectiveList[] = [];
     if (starward?.clear)
       lists.push({ kind: 'clear', title: labels.clearTarget, items: [starward.clear] });
@@ -24,14 +24,19 @@
         title: labels.starwardPrismaticGoal,
         items: [starward.prismatic]
       });
-    if (!main.length && !lists.length) return;
+    if (!main.length && !clear && !lists.length) return;
     return {
       kind: 'objectives',
+      ...(clear ? { clear: { kind: 'clear', title: labels.clearTarget, items: [clear] } } : {}),
       ...(main.length
         ? {
             main: {
-              kind: 'main',
-              ...(lists.length ? { title: labels.regularMode } : {}),
+              kind: clear ? 'stars' : 'main',
+              ...(clear
+                ? { title: labels.starTarget }
+                : lists.length
+                  ? { title: labels.regularMode }
+                  : {}),
               items: main
             }
           }

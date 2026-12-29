@@ -15,6 +15,7 @@
       }
     | {
         kind: 'objectives';
+        clear?: MechanicObjectiveList;
         main?: MechanicObjectiveList;
         starward?: { title: string; lists: MechanicObjectiveList[] };
       };
@@ -105,6 +106,9 @@
         </div>
       {:else}
         <div class="grid gap-4">
+          {#if content.clear}
+            <div>{@render objectiveList(content.clear, headingLevel + 1)}</div>
+          {/if}
           {#if content.main}
             <div>{@render objectiveList(content.main, headingLevel + 1)}</div>
           {/if}

@@ -138,7 +138,12 @@ function assertEndgamePlacements(groups: unknown[], label: string, mode: Endgame
     if (group.mode !== mode) throw new Error(`${label} ${groupAt} has invalid mode`);
     for (const encounter of records(group.encounters, `${groupAt}.encounters`)) {
       const encounterAt = `${groupAt} encounter=${encounter.id ?? encounter.configId}`;
-      assertEndgameObjectives(encounter.challengeObjectives, mode, `${label} ${encounterAt}`);
+      assertEndgameObjectives(
+        encounter.challengeObjectives,
+        mode,
+        `${label} ${encounterAt}`,
+        encounter.variant
+      );
       for (const battle of records(encounter.battles, `${encounterAt}.battles`)) {
         const battleAt = `${encounterAt} slot=${battle.slot}`;
         for (const stage of records(battle.stages, `${battleAt}.stages`)) {

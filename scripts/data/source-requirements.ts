@@ -77,6 +77,7 @@ export const ENDGAME_TABLE_NAMES = [
   'ChallengePeakGroupConfig',
   'ChallengePeakConfig',
   'ChallengePeakBossConfig',
+  'ChallengePeakCommonConst',
   'BattleTargetConfig',
   'PlaneEvent',
   'StageConfig',

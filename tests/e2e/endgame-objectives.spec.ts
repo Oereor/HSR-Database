@@ -21,6 +21,73 @@ async function expectGoalsAtEnd(page: Page) {
 }
 
 for (const locale of ['zh-CN', 'en'] as const) {
+  test(`Knight clear objectives precede the three stars (${locale})`, async ({
+    page,
+    isMobile
+  }) => {
+    const prefix = locale === 'en' ? '/en' : '';
+    const labels = readGameLabels(locale).terms;
+    if (!isMobile) await page.setViewportSize({ width: 1600, height: 950 });
+    await page.goto(`${prefix}/endgame/aa/12/?encounter=1201%3Apreliminary`);
+    const goals = await expectGoalsAtEnd(page);
+    const lists = goals.locator('[data-endgame-objective-list]');
+    await expect(lists).toHaveCount(2);
+    await expect(lists.nth(0)).toHaveAttribute('data-endgame-objective-list', 'clear');
+    await expect(lists.nth(1)).toHaveAttribute('data-endgame-objective-list', 'stars');
+    await expect(goals.getByRole('heading', { level: 3 })).toHaveText([
+      labels.clearTarget,
+      labels.starTarget
+    ]);
+    const flag = lists
+      .nth(0)
+      .locator('[data-endgame-objective="BattleTargetConfig:3003"] svg.lucide-flag');
+    await expect(flag).toBeVisible();
+    await expect(flag).toHaveCSS('width', '16px');
+    await expect(flag).toHaveCSS('height', '16px');
+    await expect(lists.nth(0).getByRole('listitem')).toHaveCount(1);
+    const stars = lists.nth(1).getByRole('listitem');
+    await expect(stars).toHaveCount(3);
+    for (const [index, id] of [3001, 3002, 3000].entries()) {
+      const star = stars.nth(index);
+      await expect(star).toHaveAttribute('data-endgame-objective', `BattleTargetConfig:${id}`);
+      await expect(star.locator('svg.lucide-star')).toHaveCSS('fill', 'none');
+    }
+    expect(
+      await lists
+        .nth(1)
+        .evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(' ').length)
+    ).toBe(isMobile ? 1 : 3);
+    const card = goals.locator('[data-slot="card"]');
+    await expect(card).toHaveCSS(
+      'border-left-width',
+      await card.evaluate((node) => getComputedStyle(node).borderTopWidth)
+    );
+    await expect(card).toHaveCSS(
+      'border-left-color',
+      await card.evaluate((node) => getComputedStyle(node).borderTopColor)
+    );
+
+    for (const [variant, ids] of [
+      ['normal', [3003, 3004, 3005]],
+      ['hard', [3007]]
+    ] as const) {
+      await page.goto(`${prefix}/endgame/aa/12/?encounter=1204%3A${variant}`);
+      await expect(lists).toHaveCount(1);
+      await expect(lists.first()).toHaveAttribute('data-endgame-objective-list', 'main');
+      const goals = lists.first().getByRole('listitem');
+      await expect(goals).toHaveCount(ids.length);
+      for (const [index, id] of ids.entries()) {
+        await expect(goals.nth(index)).toHaveAttribute(
+          'data-endgame-objective',
+          `BattleTargetConfig:${id}`
+        );
+        await expect(goals.nth(index).locator('svg.lucide-star')).toBeVisible();
+      }
+    }
+  });
+}
+
+for (const locale of ['zh-CN', 'en'] as const) {
   for (const theme of ['light', 'dark'] as const) {
     test(`encounter objectives follow difficulty and layout (${locale}, ${theme})`, async ({
       page,

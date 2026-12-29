@@ -5,7 +5,7 @@ import type { NeutralTextSource } from './neutral';
 export type DecimalString = string & { readonly __decimalString: unique symbol };
 
 export type EndgameMode = 'moc' | 'pf' | 'as' | 'aa';
-export const ENDGAME_SCHEMA_VERSION = 32 as const;
+export const ENDGAME_SCHEMA_VERSION = 33 as const;
 
 export function supportsEndgameSummons(
   mode: EndgameMode,
@@ -323,17 +323,26 @@ export const challengeObjectiveTables = {
 export type EndgameObjectiveTable =
   (typeof challengeObjectiveTables)[keyof typeof challengeObjectiveTables] | 'BattleTargetConfig';
 
+export const knightClearTemplateId = 3003;
+export const knightClearThresholdSource = {
+  table: 'ChallengePeakCommonConst',
+  key: 'ChallengePeak_Mob_Turn_Limit',
+  field: 'Value.IntValue'
+} as const;
+
 export interface EndgameObjective {
   id: number;
   table: EndgameObjectiveTable;
   condition: 'rounds-left' | 'rounds-used' | 'downed-characters' | 'score';
   threshold: number;
+  thresholdSource?: typeof knightClearThresholdSource;
   textSource?: NeutralTextSource;
   text?: string;
 }
 
 export interface EndgameChallengeObjectives<T = EndgameObjective> {
   main: T[];
+  clear?: T;
   starward?: {
     stars: T[];
     clear?: T;

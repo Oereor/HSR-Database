@@ -1,12 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
-import { createEndgameObjectiveResolver } from '../../scripts/data/endgame-objectives.js';
+import {
+  createEndgameObjectiveResolver,
+  readKnightClearThreshold
+} from '../../scripts/data/endgame-objectives.js';
 import { projectChallengeObjectives } from '../../scripts/data/projection/endgame.js';
 import { assertEndgameObjectives } from '../../scripts/data/validation/endgame-objectives.js';
 import { createTextResolver } from '../../scripts/data/localization.js';
 import { getLocaleConfig } from '../../scripts/data/locale-registry.js';
 import { gameTextToPlain } from '../../src/lib/domain/game-text.js';
-import type { EndgameModeDataset } from '../../src/lib/domain/endgame.js';
+import {
+  knightClearThresholdSource,
+  type EndgameModeDataset
+} from '../../src/lib/domain/endgame.js';
 
 const wideHash = '12508471847671960592';
 const roundRow = {
@@ -115,6 +121,121 @@ describe('encounter challenge objectives', () => {
     expect(() => assertEndgameObjectives(projection, 'moc', 'fixture')).not.toThrow();
     expect(() => assertEndgameObjectives(projection, 'aa', 'fixture')).toThrow(/invalid/i);
   });
+});
+
+describe('AA Knight clear objectives', () => {
+  const knight = { mode: 'aa', groupId: 12, configId: 1201, variant: 'preliminary' };
+  const template = {
+    ID: 3003,
+    Type: 'ChallengeTarget',
+    AbilityName: 'BattleTarget_TurnLimit_PeakBattle_6',
+    ParamType: 'LessEqual',
+    TargetParam: 6,
+    TargetName: { Hash: wideHash }
+  };
+  const constants = (value: unknown) => [
+    { ConstValueName: 'ChallengePeak_Boss_Turn_Limit', Value: { IntValue: 6 } },
+    { ConstValueName: knightClearThresholdSource.key, Value: { IntValue: value } }
+  ];
+  function setup(templateRow = template) {
+    return createEndgameObjectiveResolver(
+      {
+        ChallengeTargetConfig: [],
+        ChallengeStoryTargetConfig: [],
+        ChallengeBossTargetConfig: [],
+        BattleTargetConfig: [
+          { ...template, ID: 3001, TargetParam: 4 },
+          { ...template, ID: 3002, TargetParam: 2 },
+          { ...template, ID: 3000, AbilityName: 'BattleTarget_DeathCount', TargetParam: undefined },
+          templateRow
+        ]
+      },
+      vi.fn()
+    );
+  }
+
+  it.each([
+    ['zh-CN', '示例 #1[i] 轮', '示例 7 轮'],
+    ['en', 'Example: #1[i] rounds', 'Example: 7 rounds']
+  ] as const)(
+    'projects the Mob constant through the official template reference in %s',
+    async (locale, mockText, expectedText) => {
+      const resolver = setup();
+      const main = resolver.arbitration([3001, 3002, 3000], 'NormalTargetList', knight)!.main;
+      const text = await createTextResolver(getLocaleConfig(locale), { [wideHash]: mockText });
+      const goals = (rounds: number) =>
+        projectChallengeObjectives(
+          { main, clear: resolver.knightClear(constants(rounds)) },
+          text,
+          knight,
+          []
+        );
+      const projected = goals(7);
+      expect(projected.main.map(({ id, threshold }) => [id, threshold])).toEqual([
+        [3001, 4],
+        [3002, 2],
+        [3000, 0]
+      ]);
+      expect(projected.clear).toMatchObject({
+        id: 3003,
+        condition: 'rounds-used',
+        threshold: 7,
+        thresholdSource: knightClearThresholdSource
+      });
+      expect(gameTextToPlain(projected.clear?.text)).toBe(expectedText);
+      expect(gameTextToPlain(goals(8).clear?.text)).toBe(expectedText.replace('7', '8'));
+      expect(() => assertEndgameObjectives(projected, 'aa', locale, 'preliminary')).not.toThrow();
+      expect(() => assertEndgameObjectives(projected, 'aa', locale, 'boss-normal')).toThrow();
+      expect(() =>
+        assertEndgameObjectives({ main: projected.main }, 'aa', locale, 'preliminary')
+      ).toThrow(/Knight clear/);
+      const boss = resolver.arbitration([3003, 3001, 3002], 'NormalTargetList', {
+        mode: 'aa',
+        variant: 'boss-normal'
+      });
+      expect(boss?.clear).toBeUndefined();
+      expect(boss?.main.map(({ id, threshold }) => [id, threshold])).toEqual([
+        [3003, 6],
+        [3001, 4],
+        [3002, 2]
+      ]);
+    }
+  );
+
+  it('diagnoses missing, duplicate and invalid Mob constants without using the Boss value', () => {
+    expect(() => readKnightClearThreshold(constants(6).slice(0, 1))).toThrow(
+      /Mob_Turn_Limit.*found 0/
+    );
+    expect(() => readKnightClearThreshold([...constants(6), constants(7)[1]])).toThrow(
+      /Mob_Turn_Limit.*found 2/
+    );
+    for (const value of [undefined, '6', 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => readKnightClearThreshold(constants(value))).toThrow(
+        /Value\.IntValue.*positive safe integer/
+      );
+    }
+    expect(() =>
+      setup({ ...template, TargetName: { Hash: '' } }).knightClear(constants(6))
+    ).toThrow(/BattleTargetConfig:3003\.TargetName/);
+  });
+
+  it.each([
+    [undefined, /localized text is missing/],
+    ['A template without a parameter', /does not use the round-limit parameter/],
+    ['Invalid parameter #2[i]', /missing-param/]
+  ] as const)(
+    'fails projection for an unusable required template (%s)',
+    async (templateText, reason) => {
+      const text = await createTextResolver(
+        getLocaleConfig('en'),
+        templateText ? { [wideHash]: templateText } : {}
+      );
+      const clear = setup().knightClear(constants(6));
+      const project = () => projectChallengeObjectives({ main: [], clear }, text, knight, []);
+      expect(project).toThrow(/BattleTargetConfig:3003\.TargetName \(en, group=12, config=1201\)/);
+      expect(project).toThrow(reason);
+    }
+  );
 });
 
 it.each(['zh-CN', 'en'] as const)(

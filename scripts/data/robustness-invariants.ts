@@ -496,7 +496,8 @@ function validateEndgame(
           assertEndgameObjectives(
             encounter.challengeObjectives,
             mode,
-            `${groupPath} encounter=${encounter.id}`
+            `${groupPath} encounter=${encounter.id}`,
+            encounter.variant
           );
         } catch (error) {
           issues.push(

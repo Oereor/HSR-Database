@@ -70,7 +70,10 @@ import {
   type TierceRow
 } from './endgame-config.js';
 import { endgamePlacements } from './endgame-occurrences.js';
-import { createEndgameObjectiveResolver } from './endgame-objectives.js';
+import {
+  createEndgameObjectiveResolver,
+  type PeakCommonConstantRow
+} from './endgame-objectives.js';
 import { ENDGAME_TABLE_NAMES } from './source-requirements.js';
 import { resolvePureFictionFinalHp, resolvePureFictionHpModifier } from './pure-fiction-hp.js';
 import {
@@ -624,6 +627,7 @@ interface Tables {
   peakGroups: PeakGroupRow[];
   peakConfigs: PeakConfigRow[];
   peakBosses: PeakBossRow[];
+  peakConstants: PeakCommonConstantRow[];
   planeEvents: PlaneEventRow[];
   stages: StageRow[];
   stageInvasions: StageInvasionRow[];
@@ -685,6 +689,7 @@ async function loadTables(root: string): Promise<Tables> {
     peakGroups: table.ChallengePeakGroupConfig,
     peakConfigs: table.ChallengePeakConfig,
     peakBosses: table.ChallengePeakBossConfig,
+    peakConstants: table.ChallengePeakCommonConst,
     planeEvents: table.PlaneEvent,
     stages: table.StageConfig,
     stageInvasions: table.StageInvasionConfig,
@@ -2479,6 +2484,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
     (row) => row.ID,
     'ChallengePeakBossConfig.ID'
   );
+  const knightClear = objectives.knightClear(tables.peakConstants);
   const aaGroups: AnomalyArbitrationGroup[] = [];
   const resolveAaTraits = (
     ids: readonly number[],
@@ -2558,12 +2564,16 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
         nameSource: neutralTextSource(config.Title),
         ordinal: index + 1,
         variant: 'preliminary',
-        challengeObjectives: objectives.arbitration(config.NormalTargetList, 'NormalTargetList', {
-          mode: 'aa',
-          groupId: group.ID,
-          configId,
-          variant: 'preliminary'
-        }),
+        challengeObjectives: {
+          main:
+            objectives.arbitration(config.NormalTargetList, 'NormalTargetList', {
+              mode: 'aa',
+              groupId: group.ID,
+              configId,
+              variant: 'preliminary'
+            })?.main ?? [],
+          clear: knightClear
+        },
         battles,
         traits
       });

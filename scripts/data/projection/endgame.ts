@@ -49,13 +49,24 @@ export function projectChallengeObjectives(
   sourceContext: EndgameDiagnosticSample['context'],
   diagnostics: EndgameDiagnosticSample[]
 ): EndgameChallengeObjectives {
-  function project({ textSource, ...target }: EndgameObjective): EndgameObjective {
-    if (!textSource) return target;
+  function project(
+    { textSource, ...target }: EndgameObjective,
+    required = false
+  ): EndgameObjective {
     const field = target.table === 'BattleTargetConfig' ? 'TargetName' : 'ChallengeTargetName';
+    const fail = (reason: string): never => {
+      throw new Error(
+        `[Endgame:knight-clear] ${target.table}:${target.id}.${field} (${resolver.locale}, group=${sourceContext.groupId}, config=${sourceContext.configId}): ${reason}`
+      );
+    };
+    if (!textSource) {
+      if (required) fail('missing text reference');
+      return target;
+    }
     const result = resolver.projectGameText(textSource, {
       provenance: provenance(target.table, target.id, field),
       diagnosticDisposition: {
-        requirement: 'optional',
+        requirement: required ? 'required' : 'optional',
         visibility: 'emitted',
         fallbackUsed: false,
         productRouteReachability: 'reachable'
@@ -66,8 +77,18 @@ export function projectChallengeObjectives(
       !result.value.diagnostics.length &&
       gameTextToPlain(result.value.markup).trim()
     ) {
+      if (required && !result.value.usedParameterIndexes.includes(0))
+        fail('template does not use the round-limit parameter');
       return { ...target, text: result.value.markup };
     }
+    if (required)
+      fail(
+        result.status === 'available'
+          ? result.value.diagnostics
+              .map(({ code, placeholder }) => `${code} ${placeholder ?? ''}`.trim())
+              .join(', ') || 'template renders empty text'
+          : `localized text is ${result.status}${'reason' in result ? ` (${result.reason})` : ''}`
+      );
     diagnostics.push({
       code: 'unrenderable-objective-text',
       message: 'Challenge objective has no usable localized text',
@@ -81,13 +102,14 @@ export function projectChallengeObjectives(
     });
     return target;
   }
-  const { main, starward } = objectives;
+  const { main, clear, starward } = objectives;
   return {
-    main: main.map(project),
+    main: main.map((target) => project(target)),
+    ...(clear ? { clear: project(clear, true) } : {}),
     ...(starward
       ? {
           starward: {
-            stars: starward.stars.map(project),
+            stars: starward.stars.map((target) => project(target)),
             ...(starward.clear ? { clear: project(starward.clear) } : {}),
             ...(starward.prismatic ? { prismatic: project(starward.prismatic) } : {})
           }

@@ -757,18 +757,24 @@ function buildChallengeObjectivesView(
   const item = ({ table, id, text }: EndgameObjective): EndgameObjectiveView[] =>
     text ? [{ key: `${table}:${id}`, text }] : [];
   const main = objectives.main.flatMap(item);
+  const [clear] = objectives.clear ? item(objectives.clear) : [];
+  const standard = { main, ...(clear ? { clear } : {}) };
   const starward = objectives.starward;
   if (starward) {
     const stars = starward.stars.flatMap(item);
-    const [clear] = starward.clear ? item(starward.clear) : [];
+    const [starwardClear] = starward.clear ? item(starward.clear) : [];
     const [prismatic] = starward.prismatic ? item(starward.prismatic) : [];
-    if (stars.length || clear || prismatic)
+    if (stars.length || starwardClear || prismatic)
       return {
-        main,
-        starward: { stars, ...(clear ? { clear } : {}), ...(prismatic ? { prismatic } : {}) }
+        ...standard,
+        starward: {
+          stars,
+          ...(starwardClear ? { clear: starwardClear } : {}),
+          ...(prismatic ? { prismatic } : {})
+        }
       };
   }
-  return main.length ? { main } : undefined;
+  return main.length || clear ? standard : undefined;
 }
 
 function buildGroupViewBase<TMode extends EndgameMode>(

@@ -1,5 +1,7 @@
 import {
   challengeObjectiveTables,
+  knightClearTemplateId,
+  knightClearThresholdSource,
   type EndgameChallengeObjectives,
   type EndgameObjective,
   type EndgameObjectiveTable
@@ -12,6 +14,22 @@ import type { EndgameDiagnosticSample } from './endgame.js';
 type Context = EndgameDiagnosticSample['context'];
 type ChallengeMode = keyof typeof challengeObjectiveTables;
 type Row = { ID: number } & Record<string, unknown>;
+export type PeakCommonConstantRow = { ConstValueName?: unknown; Value?: { IntValue?: unknown } };
+
+export function readKnightClearThreshold(rows: readonly PeakCommonConstantRow[]): number {
+  const { table, key, field } = knightClearThresholdSource;
+  const location = `${table}.${key}.${field}`;
+  if (!Array.isArray(rows)) throw new Error(`[Endgame:knight-clear] Expected an array in ${table}`);
+  const entries = rows.filter((row) => row?.ConstValueName === key);
+  if (entries.length !== 1)
+    throw new Error(
+      `[Endgame:knight-clear] Expected one ${location} entry, found ${entries.length}`
+    );
+  const threshold: unknown = entries[0].Value?.IntValue;
+  if (typeof threshold !== 'number' || !Number.isSafeInteger(threshold) || threshold <= 0)
+    throw new Error(`[Endgame:knight-clear] ${location} must be a positive safe integer`);
+  return threshold;
+}
 
 const challengeConditions = new Map<unknown, EndgameObjective['condition']>([
   ['ROUNDS_LEFT', 'rounds-left'],
@@ -229,5 +247,27 @@ export function createEndgameObjectiveResolver(
     return main.length ? { main } : undefined;
   }
 
-  return { challenge, arbitration };
+  function knightClear(constants: readonly PeakCommonConstantRow[]): EndgameObjective {
+    const threshold = readKnightClearThreshold(constants);
+    const table = 'BattleTargetConfig';
+    const source = textSource(indexes[table].get(knightClearTemplateId)?.TargetName);
+    if (!source)
+      throw new Error(
+        `[Endgame:knight-clear] Missing or invalid ${table}:${knightClearTemplateId}.TargetName`
+      );
+    return {
+      id: knightClearTemplateId,
+      table,
+      condition: 'rounds-used',
+      threshold,
+      thresholdSource: knightClearThresholdSource,
+      textSource: {
+        kind: 'parameterized',
+        ref: source.ref,
+        params: [parseDecimal(String(threshold))]
+      }
+    };
+  }
+
+  return { challenge, arbitration, knightClear };
 }
