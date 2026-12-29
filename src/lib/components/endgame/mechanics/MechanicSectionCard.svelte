@@ -23,6 +23,8 @@
 </script>
 
 <script lang="ts">
+  import Flag from '@lucide/svelte/icons/flag';
+  import Star from '@lucide/svelte/icons/star';
   import * as Card from '$lib/components/ui/card';
   import GameText from '$lib/components/shared/GameText.svelte';
 
@@ -36,6 +38,7 @@
 </script>
 
 {#snippet objectiveList(list: MechanicObjectiveList, level: number)}
+  {@const ObjectiveIcon = list.kind === 'clear' ? Flag : Star}
   {#if list.title}
     <svelte:element this={`h${level}`} class="mb-2 text-sm font-semibold">
       {list.title}
@@ -50,7 +53,10 @@
   >
     {#each list.items as item, index (`${item.key}:${index}`)}
       <li class="mechanic-section-card__segment" data-endgame-objective={item.key}>
-        <p><GameText text={item.text} /></p>
+        <p class="mechanic-section-card__objective grid grid-cols-[16px_minmax(0,1fr)] gap-x-2">
+          <ObjectiveIcon size={16} class="text-muted-foreground" aria-hidden="true" />
+          <GameText text={item.text} />
+        </p>
       </li>
     {/each}
   </ul>
@@ -62,12 +68,17 @@
 >
   <Card.Root
     size="sm"
-    class="border-l-2 border-l-[color-mix(in_srgb,var(--mechanic-accent)_72%,transparent)]"
+    class={content.kind === 'objectives'
+      ? undefined
+      : 'border-l-2 border-l-[color-mix(in_srgb,var(--mechanic-accent)_72%,transparent)]'}
   >
     <Card.Header>
       <svelte:element
         this={headingTag}
-        class="mechanic-section-card__title season-mechanic-card__title m-0 text-lg leading-snug font-semibold wrap-anywhere"
+        class="m-0 text-lg leading-snug font-semibold wrap-anywhere"
+        class:mechanic-section-card__title={content.kind !== 'objectives'}
+        class:season-mechanic-card__title={content.kind !== 'objectives'}
+        class:text-foreground={content.kind === 'objectives'}
       >
         <GameText text={title} />
       </svelte:element>
@@ -136,6 +147,10 @@
     font-size: var(--font-body);
     line-height: 1.7;
     overflow-wrap: anywhere;
+  }
+
+  .mechanic-section-card__objective :global(svg.lucide) {
+    margin-block-start: calc((1lh - 16px) / 2);
   }
 
   .mechanic-section-card__segments {

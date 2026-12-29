@@ -1,5 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readGameLabels } from '../helpers/game-labels';
+
+async function expectGoalsAtEnd(page: Page) {
+  const detail = page.locator('.endgame-main-content');
+  const goals = detail.locator('[data-endgame-challenge-objectives]');
+  await expect(goals).toHaveCount(1);
+  await expect(detail.locator(':scope > :last-child')).toHaveAttribute(
+    'data-endgame-challenge-objectives',
+    ''
+  );
+  const enemies = detail.locator('[data-endgame-enemy-card]');
+  await expect(enemies.last()).toBeAttached();
+  expect(
+    await enemies.last().evaluate((enemy) => {
+      const goals = enemy.closest('.endgame-main-content')!.lastElementChild!;
+      return Boolean(enemy.compareDocumentPosition(goals) & Node.DOCUMENT_POSITION_FOLLOWING);
+    })
+  ).toBe(true);
+  return goals;
+}
 
 for (const locale of ['zh-CN', 'en'] as const) {
   for (const theme of ['light', 'dark'] as const) {
@@ -14,8 +33,22 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await page.goto(`${prefix}/endgame/pf/2028/?encounter=20284`);
       await expect(page.locator('[data-app-ready]')).toHaveAttribute('data-app-ready', 'true');
       await expect(page.locator('html')).toHaveClass(theme);
-      const goals = page.locator('[data-endgame-challenge-objectives]');
-      await expect(goals.getByRole('heading', { level: 2 })).toHaveText(labels.challengeGoal);
+      const goals = await expectGoalsAtEnd(page);
+      const heading = goals.getByRole('heading', { level: 2 });
+      await expect(heading).toHaveText(labels.challengeGoal);
+      await expect(heading).toHaveCSS(
+        'color',
+        await page
+          .locator('.endgame-season-hero h1')
+          .evaluate((heading) => getComputedStyle(heading).color)
+      );
+      const card = goals.locator('[data-slot="card"]');
+      const side = await card.evaluate((card) => {
+        const style = getComputedStyle(card);
+        return [style.borderTopWidth, style.borderTopColor];
+      });
+      await expect(card).toHaveCSS('border-left-width', side[0]);
+      await expect(card).toHaveCSS('border-left-color', side[1]);
       await expect(
         goals.getByRole('heading', { name: labels.regularMode, exact: true })
       ).toBeVisible();
@@ -27,14 +60,64 @@ for (const locale of ['zh-CN', 'en'] as const) {
       await expect(list('stars').getByRole('listitem')).toHaveText([/60000/, /75000/, /90000/]);
       await expect(list('clear')).toContainText('45000');
       await expect(list('prismatic')).toContainText('99000');
-      expect(
-        await list('main').evaluate(
-          (list) => getComputedStyle(list).gridTemplateColumns.split(' ').length
-        )
-      ).toBe(isMobile ? 1 : 3);
-      const card = await goals.boundingBox();
-      const node = await page.locator('[data-battle-slot="1"]').boundingBox();
-      expect(card!.y + card!.height).toBeLessThanOrEqual(node!.y);
+      for (const [kind, icon, count] of [
+        ['main', 'star', 3],
+        ['stars', 'star', 3],
+        ['clear', 'flag', 1],
+        ['prismatic', 'star', 1]
+      ] as const) {
+        const icons = list(kind).locator('svg');
+        await expect(icons).toHaveCount(count);
+        for (const svg of await icons.all()) {
+          await expect(svg).toHaveClass(new RegExp(`\\blucide-${icon}\\b`));
+          await expect(svg).toHaveAttribute('aria-hidden', 'true');
+          await expect(svg).toHaveCSS('fill', 'none');
+          await expect(svg).toHaveCSS('width', '16px');
+          await expect(svg).toHaveCSS('height', '16px');
+        }
+      }
+      for (const kind of ['main', 'stars']) {
+        expect(
+          await list(kind).evaluate(
+            (list) => getComputedStyle(list).gridTemplateColumns.split(' ').length
+          )
+        ).toBe(isMobile ? 1 : 3);
+      }
+      const layout = await list('main')
+        .getByRole('listitem')
+        .first()
+        .evaluate((row, locale) => {
+          const paragraph = row.querySelector('p')!;
+          const icon = row.querySelector('svg')!.getBoundingClientRect();
+          const text = row.querySelector('.game-text')!;
+          const sample = document.createTextNode(
+            (locale === 'zh-CN'
+              ? '用于验证换行的长目标文案'
+              : 'A long objective for checking line wraps '
+            ).repeat(12)
+          );
+          text.prepend(sample);
+          const range = document.createRange();
+          range.selectNode(sample);
+          const lines = Array.from(range.getClientRects());
+          const textLeft = text.getBoundingClientRect().left;
+          const lineCenter =
+            paragraph.getBoundingClientRect().top +
+            Number.parseFloat(getComputedStyle(paragraph).lineHeight) / 2;
+          const result = {
+            lines: lines.filter(({ width }) => width > 0).map(({ left }) => left - textLeft),
+            gap: textLeft - icon.right,
+            centerDelta: Math.abs(icon.top + icon.height / 2 - lineCenter),
+            overflow: paragraph.scrollWidth - paragraph.clientWidth
+          };
+          sample.remove();
+          return result;
+        }, locale);
+      expect(layout.lines.length).toBeGreaterThan(1);
+      expect(layout.lines.every((offset) => Math.abs(offset) <= 1)).toBe(true);
+      expect(layout.gap).toBeGreaterThan(0);
+      expect(layout.centerDelta).toBeLessThanOrEqual(1);
+      expect(layout.overflow).toBeLessThanOrEqual(1);
 
       const trigger = page.locator('.endgame-local-nav-trigger');
       if (isMobile) {
@@ -48,23 +131,31 @@ for (const locale of ['zh-CN', 'en'] as const) {
       ).toHaveCount(0);
       await expect(list('main').getByRole('listitem')).toHaveCount(3);
       await expect(page.locator('[data-endgame-recommended-elements]')).toHaveCount(2);
+      await expectGoalsAtEnd(page);
 
-      await page.goto(`${prefix}/endgame/aa/12/?encounter=1204%3Ahard`);
+      for (const route of [
+        'moc/1037/?encounter=5612',
+        'as/3023/?encounter=30234',
+        'aa/12/?encounter=1204%3Ahard'
+      ]) {
+        await page.goto(`${prefix}/endgame/${route}`);
+        await expectGoalsAtEnd(page);
+      }
       const detail = page.locator('[data-aa-stage-detail]');
       await expect(
-        detail.locator('[data-endgame-objective="BattleTargetConfig:3007"]')
+        goals.locator('[data-endgame-objective="BattleTargetConfig:3007"] svg.lucide-star')
       ).toBeVisible();
-      await expect(detail.locator('[data-endgame-objective]')).toHaveCount(1);
+      await expect(goals.locator('[data-endgame-objective]')).toHaveCount(1);
       const sections = await detail
         .locator(':scope > section, :scope > [data-aa-waves]')
         .evaluateAll((sections) =>
           sections.map(
             (section) =>
               section.getAttribute('data-endgame-mechanics') ??
-              (section.hasAttribute('data-aa-waves') ? 'waves' : 'objectives')
+              (section.hasAttribute('data-aa-waves') ? 'waves' : null)
           )
         );
-      expect(sections).toEqual(['chess-traits', 'judgment-quadrant', 'objectives', 'waves']);
+      expect(sections).toEqual(['chess-traits', 'judgment-quadrant', 'waves']);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       ).toBeLessThanOrEqual(1);

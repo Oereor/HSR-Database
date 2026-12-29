@@ -3,7 +3,6 @@
   import SectionHeading from '$lib/components/shared/SectionHeading.svelte';
   import type { PureFictionEncounterView, PureFictionGroupView } from '$lib/domain/endgame-view';
   import EndgameNodeSection from '../EndgameNodeSection.svelte';
-  import ChallengeObjectivesSection from '../mechanics/ChallengeObjectivesSection.svelte';
   import PureFictionMechanicsSection from './PureFictionMechanicsSection.svelte';
 
   export let group: PureFictionGroupView;
@@ -28,12 +27,6 @@
 {#if encounter.baseMechanic}
   <div class="pf-encounter-mechanic mb-6">
     <PureFictionMechanicsSection fixedMechanics={[encounter.baseMechanic]} />
-  </div>
-{/if}
-
-{#if encounter.challengeObjectives}
-  <div class="mb-6 min-[521px]:mb-8">
-    <ChallengeObjectivesSection objectives={encounter.challengeObjectives} />
   </div>
 {/if}
 

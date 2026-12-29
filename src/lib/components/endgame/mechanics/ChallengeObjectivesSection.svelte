@@ -42,7 +42,7 @@
 </script>
 
 {#if content}
-  <section class="min-w-0" data-endgame-challenge-objectives>
+  <section class="mt-6 min-w-0 min-[521px]:mt-8" data-endgame-challenge-objectives>
     <MechanicSectionCard title={$gameLabels.terms.challengeGoal} {content} />
   </section>
 {/if}

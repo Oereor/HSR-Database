@@ -156,18 +156,13 @@
           <MocMechanicsSection mechanic={selectedEncounter.memoryTurbulence} />
         {/if}
 
-        {#if selectedEncounter.challengeObjectives}
-          <div class="mb-6 min-[521px]:mb-8">
-            <ChallengeObjectivesSection objectives={selectedEncounter.challengeObjectives} />
-          </div>
-        {/if}
-
         <div class="moc-node-list grid min-w-0 gap-8 min-[521px]:gap-12">
           {#each selectedEncounter.battles as battle (battle.slot)}
             <EndgameNodeSection {battle} waveLayout="paired" enemyVariant="standard" />
           {/each}
         </div>
       {/if}
+      <ChallengeObjectivesSection objectives={selectedEncounter.challengeObjectives} />
     </div>
   </div>
 {:else}

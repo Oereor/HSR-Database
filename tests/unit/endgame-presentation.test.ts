@@ -8,6 +8,7 @@ import EndgameEnemyCard from '../../src/lib/components/endgame/EndgameEnemyCard.
 import EndgameOverviewCard from '../../src/lib/components/endgame/EndgameOverviewCard.svelte';
 import BuffOptionGroup from '../../src/lib/components/endgame/mechanics/BuffOptionGroup.svelte';
 import MechanicSectionCard from '../../src/lib/components/endgame/mechanics/MechanicSectionCard.svelte';
+import ChallengeObjectivesSection from '../../src/lib/components/endgame/mechanics/ChallengeObjectivesSection.svelte';
 import AnomalyArbitrationDetailContent from '../../src/lib/components/endgame/modes/AnomalyArbitrationDetailContent.svelte';
 import {
   buildEndgameWaveGroups,
@@ -189,6 +190,7 @@ describe('MechanicSectionCard', () => {
     ).toHaveLength(count);
     expect(body.match(/<h3/g) ?? []).toHaveLength(count);
     expect(body).toContain('data-mechanic-tone="buff"');
+    expect(body).toContain('border-l-2');
     expect(body).not.toContain('undefined');
   });
 
@@ -207,7 +209,17 @@ describe('MechanicSectionCard', () => {
     expect(body).toContain('synthetic debuff description');
     expect(body).toContain('mechanic-section-card--debuff');
     expect(body).toContain('data-mechanic-tone="debuff"');
+    expect(body).toContain('border-l-2');
     expect(body).not.toContain('mechanic-section-card__segment');
+  });
+});
+
+describe('ChallengeObjectivesSection', () => {
+  it('omits the entire section for an empty objective list', () => {
+    const { body } = render(ChallengeObjectivesSection, {
+      props: { objectives: { main: [] } }
+    });
+    expect(body).not.toContain('data-endgame-challenge-objectives');
   });
 });
 
