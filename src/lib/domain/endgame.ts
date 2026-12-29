@@ -5,7 +5,7 @@ import type { NeutralTextSource } from './neutral';
 export type DecimalString = string & { readonly __decimalString: unique symbol };
 
 export type EndgameMode = 'moc' | 'pf' | 'as' | 'aa';
-export const ENDGAME_SCHEMA_VERSION = 31 as const;
+export const ENDGAME_SCHEMA_VERSION = 32 as const;
 
 export function supportsEndgameSummons(
   mode: EndgameMode,
@@ -314,6 +314,33 @@ export interface EndgameBattleSlot {
 
 export type EndgameEncounterVariant = 'floor' | 'preliminary' | 'boss-normal' | 'boss-hard';
 
+export const challengeObjectiveTables = {
+  moc: 'ChallengeTargetConfig',
+  pf: 'ChallengeStoryTargetConfig',
+  as: 'ChallengeBossTargetConfig'
+} as const;
+
+export type EndgameObjectiveTable =
+  (typeof challengeObjectiveTables)[keyof typeof challengeObjectiveTables] | 'BattleTargetConfig';
+
+export interface EndgameObjective {
+  id: number;
+  table: EndgameObjectiveTable;
+  condition: 'rounds-left' | 'rounds-used' | 'downed-characters' | 'score';
+  threshold: number;
+  textSource?: NeutralTextSource;
+  text?: string;
+}
+
+export interface EndgameChallengeObjectives<T = EndgameObjective> {
+  main: T[];
+  starward?: {
+    stars: T[];
+    clear?: T;
+    prismatic?: T;
+  };
+}
+
 export interface EndgameEncounter {
   id: string;
   configId: number;
@@ -321,6 +348,7 @@ export interface EndgameEncounter {
   name?: string;
   ordinal?: number;
   variant: EndgameEncounterVariant;
+  challengeObjectives?: EndgameChallengeObjectives;
   battles: EndgameBattleSlot[];
 }
 

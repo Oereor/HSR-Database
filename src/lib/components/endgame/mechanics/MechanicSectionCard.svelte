@@ -1,9 +1,22 @@
 <script lang="ts" context="module">
+  import type { EndgameObjectiveView } from '$lib/domain/endgame-view';
+
+  export interface MechanicObjectiveList {
+    kind: 'main' | 'clear' | 'stars' | 'prismatic';
+    title?: string;
+    items: EndgameObjectiveView[];
+  }
+
   export type MechanicSectionContent =
     | { kind: 'description'; description: string }
     | {
         kind: 'segments';
         items: Array<{ key: string | number; title: string; description: string }>;
+      }
+    | {
+        kind: 'objectives';
+        main?: MechanicObjectiveList;
+        starward?: { title: string; lists: MechanicObjectiveList[] };
       };
 
   export type MechanicSectionTone = 'buff' | 'debuff';
@@ -21,6 +34,27 @@
   $: headingTag = `h${headingLevel}` as const;
   $: itemHeadingTag = `h${Math.min(headingLevel + 1, 5)}` as const;
 </script>
+
+{#snippet objectiveList(list: MechanicObjectiveList, level: number)}
+  {#if list.title}
+    <svelte:element this={`h${level}`} class="mb-2 text-sm font-semibold">
+      {list.title}
+    </svelte:element>
+  {/if}
+  <ul
+    class:mechanic-section-card__segments--two={list.items.length === 2}
+    class:mechanic-section-card__segments--three={list.items.length >= 3}
+    class="mechanic-section-card__segments m-0 list-none p-0"
+    role="list"
+    data-endgame-objective-list={list.kind}
+  >
+    {#each list.items as item, index (`${item.key}:${index}`)}
+      <li class="mechanic-section-card__segment" data-endgame-objective={item.key}>
+        <p><GameText text={item.text} /></p>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <article
   class={`mechanic-section-card season-mechanic-card min-w-0 ${tone === 'debuff' ? 'mechanic-section-card--debuff' : ''}`}
@@ -41,7 +75,7 @@
     <Card.Content>
       {#if content.kind === 'description'}
         <p><GameText text={content.description} /></p>
-      {:else}
+      {:else if content.kind === 'segments'}
         <div
           class:mechanic-section-card__segments--two={content.items.length === 2}
           class:mechanic-section-card__segments--three={content.items.length >= 3}
@@ -57,6 +91,22 @@
               <p><GameText text={item.description} /></p>
             </article>
           {/each}
+        </div>
+      {:else}
+        <div class="grid gap-4">
+          {#if content.main}
+            <div>{@render objectiveList(content.main, headingLevel + 1)}</div>
+          {/if}
+          {#if content.starward}
+            <div class="grid min-w-0 gap-3">
+              <svelte:element this={itemHeadingTag} class="m-0 text-base font-semibold">
+                {content.starward.title}
+              </svelte:element>
+              {#each content.starward.lists as list (list.kind)}
+                <div>{@render objectiveList(list, headingLevel + 2)}</div>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/if}
     </Card.Content>

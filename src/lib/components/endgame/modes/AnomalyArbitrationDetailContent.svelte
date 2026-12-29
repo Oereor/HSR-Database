@@ -7,6 +7,7 @@
   import EndgameNodeHeading from '../EndgameNodeHeading.svelte';
   import EndgameWaveLayout from '../EndgameWaveLayout.svelte';
   import BuffOptionGroup from '../mechanics/BuffOptionGroup.svelte';
+  import ChallengeObjectivesSection from '../mechanics/ChallengeObjectivesSection.svelte';
   import MechanicSectionCard from '../mechanics/MechanicSectionCard.svelte';
   import { buildEndgameWaveGroups } from '../presentation';
   import { m } from '$lib/paraglide/messages.js';
@@ -54,6 +55,8 @@
       />
     </section>
   {/if}
+
+  <ChallengeObjectivesSection objectives={encounter.challengeObjectives} />
 
   <div class="aa-detail__waves grid min-w-0 gap-8 min-[521px]:gap-12" data-aa-waves>
     {#each encounter.battles as battle (battle.slot)}

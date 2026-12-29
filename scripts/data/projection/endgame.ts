@@ -1,12 +1,14 @@
 import type { NeutralExtraEffect, NeutralTextSource } from '../../../src/lib/domain/neutral.js';
 import type {
   ApocalypticShadowBossTrait,
+  EndgameChallengeObjectives,
   EndgameDatasetByMode,
   EndgameGroup,
+  EndgameObjective,
   EnemyOccurrence,
   ResolvedMazeBuff
 } from '../../../src/lib/domain/endgame.js';
-import type { EndgameAudit, EndgameDomain } from '../endgame.js';
+import type { EndgameAudit, EndgameDiagnosticSample, EndgameDomain } from '../endgame.js';
 import { gameTextToPlain, normalizeGameText } from '../../../src/lib/domain/game-text.js';
 import type {
   GameTextProjection,
@@ -28,6 +30,7 @@ export interface EndgameProjectionResult {
 }
 
 interface EndgameProjectionAuditState {
+  objectives: EndgameDiagnosticSample[];
   mazeDisplayReady: Set<number>;
   mazeMissingLocalization: Set<number>;
   mazeMalformed: Set<number>;
@@ -38,6 +41,59 @@ interface EndgameProjectionAuditState {
   unusedParamTags: Set<number>;
   displayReadyLinkedEffects: number;
   omittedLinkedEffects: number;
+}
+
+export function projectChallengeObjectives(
+  objectives: EndgameChallengeObjectives,
+  resolver: TextResolver,
+  sourceContext: EndgameDiagnosticSample['context'],
+  diagnostics: EndgameDiagnosticSample[]
+): EndgameChallengeObjectives {
+  function project({ textSource, ...target }: EndgameObjective): EndgameObjective {
+    if (!textSource) return target;
+    const field = target.table === 'BattleTargetConfig' ? 'TargetName' : 'ChallengeTargetName';
+    const result = resolver.projectGameText(textSource, {
+      provenance: provenance(target.table, target.id, field),
+      diagnosticDisposition: {
+        requirement: 'optional',
+        visibility: 'emitted',
+        fallbackUsed: false,
+        productRouteReachability: 'reachable'
+      }
+    });
+    if (
+      result.status === 'available' &&
+      !result.value.diagnostics.length &&
+      gameTextToPlain(result.value.markup).trim()
+    ) {
+      return { ...target, text: result.value.markup };
+    }
+    diagnostics.push({
+      code: 'unrenderable-objective-text',
+      message: 'Challenge objective has no usable localized text',
+      context: {
+        ...sourceContext,
+        table: target.table,
+        targetId: target.id,
+        field,
+        status: result.status === 'available' ? 'invalid-rendering' : result.status
+      }
+    });
+    return target;
+  }
+  const { main, starward } = objectives;
+  return {
+    main: main.map(project),
+    ...(starward
+      ? {
+          starward: {
+            stars: starward.stars.map(project),
+            ...(starward.clear ? { clear: project(starward.clear) } : {}),
+            ...(starward.prismatic ? { prismatic: project(starward.prismatic) } : {})
+          }
+        }
+      : {})
+  };
 }
 
 function provenance(entity: string, id: string | number, field: string): BuildTextProvenance {
@@ -330,6 +386,18 @@ function projectGroup<T extends EndgameGroup>(
       false
     );
     delete encounter.nameSource;
+    if (sourceEncounter.challengeObjectives)
+      encounter.challengeObjectives = projectChallengeObjectives(
+        sourceEncounter.challengeObjectives,
+        context.resolver,
+        {
+          mode: group.mode,
+          groupId: group.groupId,
+          configId: encounter.configId,
+          variant: encounter.variant
+        },
+        audit.objectives
+      );
     for (const battle of encounter.battles)
       for (const stage of battle.stages) {
         if (stage.waveModel.kind === 'fixed')
@@ -454,6 +522,7 @@ export function projectEndgame(
   context: EndgameProjectionContext
 ): EndgameProjectionResult {
   const auditState: EndgameProjectionAuditState = {
+    objectives: [],
     mazeDisplayReady: new Set(),
     mazeMissingLocalization: new Set(),
     mazeMalformed: new Set(),
@@ -484,6 +553,7 @@ export function projectEndgame(
     }
   };
   const audit = structuredClone(build.audit);
+  audit.challengeObjectives = [...(audit.challengeObjectives ?? []), ...auditState.objectives];
   audit.mazeBuffs = {
     ...audit.mazeBuffs,
     displayReady: auditState.mazeDisplayReady.size,

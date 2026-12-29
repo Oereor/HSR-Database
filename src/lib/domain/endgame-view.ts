@@ -3,10 +3,12 @@ import { formatExactDecimal } from './decimal.js';
 import type { ElementType } from './elements.js';
 import type {
   DecimalString,
+  EndgameChallengeObjectives,
   EndgameEncounter,
   EndgameEncounterVariant,
   EndgameGroup,
   EndgameMode,
+  EndgameObjective,
   EndgameStage,
   EnemyMechanics,
   EnemyOccurrence,
@@ -234,6 +236,11 @@ export interface EndgameOrderedMechanicView extends EndgameMechanicView {
   simpleDescription?: string;
 }
 
+export interface EndgameObjectiveView {
+  key: string;
+  text: string;
+}
+
 interface EndgameEncounterViewBase<
   TMode extends EndgameMode,
   TBattle extends EndgameBattleSlotView
@@ -243,6 +250,7 @@ interface EndgameEncounterViewBase<
   label: string;
   ordinal?: number;
   variant: EndgameEncounterVariant;
+  challengeObjectives?: EndgameChallengeObjectives<EndgameObjectiveView>;
   battles: TBattle[];
 }
 
@@ -730,14 +738,37 @@ function buildEncounterViewBase<TMode extends EndgameMode>(
   encounter: EndgameEncounter,
   enemyReferences: ReadonlyMap<string, EndgameEnemyReference>
 ): EndgameEncounterViewBase<TMode, EndgameBattleSlotView> {
+  const challengeObjectives = buildChallengeObjectivesView(encounter.challengeObjectives);
   return {
     mode,
     id: encounter.id,
     label: encounterLabel(mode, encounter),
     ...(encounter.ordinal ? { ordinal: encounter.ordinal } : {}),
     variant: encounter.variant,
+    ...(challengeObjectives ? { challengeObjectives } : {}),
     battles: encounter.battles.map((battle) => buildBattleSlotView(battle, enemyReferences))
   };
+}
+
+function buildChallengeObjectivesView(
+  objectives: EndgameChallengeObjectives | undefined
+): EndgameChallengeObjectives<EndgameObjectiveView> | undefined {
+  if (!objectives) return;
+  const item = ({ table, id, text }: EndgameObjective): EndgameObjectiveView[] =>
+    text ? [{ key: `${table}:${id}`, text }] : [];
+  const main = objectives.main.flatMap(item);
+  const starward = objectives.starward;
+  if (starward) {
+    const stars = starward.stars.flatMap(item);
+    const [clear] = starward.clear ? item(starward.clear) : [];
+    const [prismatic] = starward.prismatic ? item(starward.prismatic) : [];
+    if (stars.length || clear || prismatic)
+      return {
+        main,
+        starward: { stars, ...(clear ? { clear } : {}), ...(prismatic ? { prismatic } : {}) }
+      };
+  }
+  return main.length ? { main } : undefined;
 }
 
 function buildGroupViewBase<TMode extends EndgameMode>(

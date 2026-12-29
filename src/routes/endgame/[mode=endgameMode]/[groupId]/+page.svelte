@@ -12,6 +12,7 @@
   import EndgameNodeSection from '$lib/components/endgame/EndgameNodeSection.svelte';
   import MocMechanicsSection from '$lib/components/endgame/modes/MocMechanicsSection.svelte';
   import PureFictionDetailContent from '$lib/components/endgame/modes/PureFictionDetailContent.svelte';
+  import ChallengeObjectivesSection from '$lib/components/endgame/mechanics/ChallengeObjectivesSection.svelte';
   import {
     buildAnomalyArbitrationLocalNavigation,
     buildApocalypticShadowLocalNavigation,
@@ -105,6 +106,12 @@
 
         {#if selectedEncounter.memoryTurbulence}
           <MocMechanicsSection mechanic={selectedEncounter.memoryTurbulence} />
+        {/if}
+
+        {#if selectedEncounter.challengeObjectives}
+          <div class="mb-6 min-[521px]:mb-8">
+            <ChallengeObjectivesSection objectives={selectedEncounter.challengeObjectives} />
+          </div>
         {/if}
 
         <div class="moc-node-list grid min-w-0 gap-8 min-[521px]:gap-12">

@@ -15,6 +15,10 @@ export interface TierceRow {
   DLCKKJFMJOB: number;
   HFIAAGAKFMD?: number[];
   LOJCIDLKPKG?: unknown;
+  OGEOMCGNNMP?: unknown;
+  GNGENMHNLAH?: unknown;
+  LDKPJPCMMAE?: unknown;
+  IDBJENCBJHM?: unknown;
 }
 
 export interface EndgameSlotSource {
