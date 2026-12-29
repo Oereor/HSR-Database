@@ -7,7 +7,9 @@ import {
   buildAnomalyArbitrationLocalNavigation,
   buildApocalypticShadowLocalNavigation,
   buildMocLocalNavigation,
-  buildPureFictionLocalNavigation
+  buildPureFictionLocalNavigation,
+  endgameBattleSlotFromHash,
+  endgameEncounterHref
 } from '../../src/lib/domain/endgame-navigation';
 import { buildGroupView, buildPeriodView } from '../../src/lib/domain/endgame-view';
 
@@ -22,6 +24,19 @@ async function groupView(mode: EndgameMode, groupId: number) {
 }
 
 describe('Endgame local navigation presentation', () => {
+  it('keeps encounter-only URLs and parses canonical positive battle slots', () => {
+    expect(endgameEncounterHref('1204:hard')).toBe('?encounter=1204%3Ahard');
+    expect(endgameEncounterHref('5612', 3)).toBe('?encounter=5612#battle-3');
+    expect(endgameBattleSlotFromHash('#battle-2')).toBe(2);
+    for (const hash of [
+      '',
+      '#battle-0',
+      '#battle-03',
+      '#battle-2-wave-1',
+      '#battle-9007199254740992'
+    ])
+      expect(endgameBattleSlotFromHash(hash)).toBeUndefined();
+  });
   it('MoC 生成 01–12 并保留 query route', async () => {
     const view = await groupView('moc', 1034);
     if (view.mode !== 'moc') throw new Error('MoC view mode 不匹配');

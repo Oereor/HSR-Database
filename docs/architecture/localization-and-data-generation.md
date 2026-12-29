@@ -128,6 +128,8 @@ Endgame schema 32 and manifest schema 96 publish ordered encounter objectives. E
 
 AA uses `BattleTargetConfig` for `NormalTargetList` and `HardTarget`. Its cycle limits are maximum Cycles used. `ColorMedalTarget` is reported in the objective audit with its raw value. The pinned sources establish a color reward but leave its threshold unit and completion formula unresolved. Locale projections retain target identity for parity and omit unresolved text from the detail view. Missing and invalid sources appear under `challengeObjectives` in the data audit.
 
+Occurrence headings use the encounter's published slot inventory to link to `?encounter=<id>#battle-<slot>` in MoC, PF and AS. AA uses encounter-only links. The detail route restores the fragment after the selected encounter renders. Local encounter navigation keeps the fragment when the next encounter contains that slot.
+
 ## Endgame static phase HP
 
 Endgame period schedules resolve explicit `ScheduleDataID` and `GlobalScheduleID` foreign keys. A `GlobalScheduleID` searches only `ScheduleDataGlobal`; declaring both keys is an error. Missing or conflicting global boundaries produce structured audit warnings and leave the period schedule unknown. No date or boundary precedence is inferred from group IDs.

@@ -266,7 +266,10 @@ test('a single second-wave match keeps its original number and one encounter lin
 }) => {
   await page.goto('/enemies/4064010/?mode=moc#occurrences');
   const group = page.locator('[data-occurrence-encounter="5512"]');
-  await expect(group.locator('h3 a')).toHaveAttribute('href', '/endgame/moc/1036/?encounter=5512');
+  await expect(group.locator('h3 a')).toHaveAttribute(
+    'href',
+    '/endgame/moc/1036/?encounter=5512#battle-3'
+  );
   await expect(group.locator('h3 svg[aria-hidden="true"]')).toHaveCount(2);
   await expect(group.locator('[data-occurrence-segment="node"]')).toContainText('3');
   await expect(group.locator('[data-occurrence-position]')).toHaveCount(1);

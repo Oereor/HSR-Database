@@ -1,6 +1,7 @@
 <script lang="ts">
   import { useGameLabels } from '$lib/i18n/game-labels';
   import type { ApocalypticShadowBattleSlotView } from '$lib/domain/endgame-view';
+  import { endgameBattleAnchorId } from '$lib/domain/endgame-navigation';
   import EndgameNodeHeading from '../EndgameNodeHeading.svelte';
   import BuffOptionGroup from '../mechanics/BuffOptionGroup.svelte';
   import AsBossDossier from './AsBossDossier.svelte';
@@ -12,7 +13,7 @@
 
 <section
   class="as-node-section min-w-0 scroll-mt-[var(--anchor-offset)]"
-  id={`battle-${battle.slot}`}
+  id={endgameBattleAnchorId(battle.slot)}
   data-as-battle-slot={battle.slot}
   data-battle-slot={battle.slot}
 >

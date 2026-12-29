@@ -110,7 +110,7 @@ test('Endgame 搜索单个命中直接靠左排列并保留实际波次', async 
   await expect(card).toBeVisible();
   await expect(season.locator('h3 a')).toHaveAttribute(
     'href',
-    `/endgame/pf/${locator.groupId}/?encounter=${locator.encounterId}`
+    `/endgame/pf/${locator.groupId}/?encounter=${locator.encounterId}#battle-${locator.battleSlot}`
   );
   const position = season.locator('[data-occurrence-position]');
   await expect(position).toHaveAttribute('data-occurrence-wave', String(order.wave + 1));

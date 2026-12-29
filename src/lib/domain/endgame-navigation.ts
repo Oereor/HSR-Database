@@ -27,8 +27,18 @@ export interface EndgameLocalNavigationModel {
   sections: EndgameLocalNavigationSection[];
 }
 
-export function endgameEncounterHref(id: string): string {
-  return `?encounter=${encodeURIComponent(id)}`;
+export function endgameBattleAnchorId(slot: number): string {
+  return `battle-${slot}`;
+}
+
+export function endgameBattleSlotFromHash(hash: string): number | undefined {
+  const match = /^#battle-([1-9]\d*)$/.exec(hash);
+  const slot = Number(match?.[1]);
+  return Number.isSafeInteger(slot) ? slot : undefined;
+}
+
+export function endgameEncounterHref(id: string, slot?: number): string {
+  return `?encounter=${encodeURIComponent(id)}${slot === undefined ? '' : `#${endgameBattleAnchorId(slot)}`}`;
 }
 
 function currentItem(
