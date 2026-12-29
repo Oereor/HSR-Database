@@ -1,7 +1,7 @@
 import type { EndgameSeasonMetadata } from '../domain/endgame-occurrences.js';
 import type { EndgameEncounter, EndgameGroup, EndgameMode } from '../domain/endgame.js';
 import type { GameLabels } from '../domain/game-labels.js';
-import type { EndgamePeriodPresentation } from '../domain/endgame-view.js';
+import type { EndgamePeriodPresentation, EndgamePeriodStatus } from '../domain/endgame-view.js';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 
@@ -18,6 +18,13 @@ const shortLabels = {
   as: m.endgame_mode_as_short,
   aa: m.endgame_mode_aa_short
 };
+
+export const endgamePeriodStatusMessage = {
+  current: m.endgame_period_current,
+  upcoming: m.endgame_period_upcoming,
+  historical: m.endgame_period_historical,
+  unknown: m.endgame_period_unknown
+} satisfies Record<EndgamePeriodStatus, typeof m.endgame_period_current>;
 
 export function getEndgameModeCopy(
   mode: EndgameMode,

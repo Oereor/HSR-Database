@@ -311,7 +311,13 @@ test('Endgame overview 四张模式卡片直达各自展示的推荐赛期', asy
     const period = view.periods.find(({ groupId }) => groupId === view.recommendedGroupId)!;
     const card = page.locator(`[data-endgame-overview-card="${view.mode}"]`);
     await expect(card).toContainText(period.name);
-    await expect(card).toContainText(period.dateLabel);
+    await expect(card.locator('[data-endgame-overview-status]')).toHaveAttribute(
+      'data-endgame-overview-status',
+      period.status
+    );
+    const date = card.locator('[data-endgame-overview-date]');
+    if (period.status === 'unknown') await expect(date).toHaveCount(0);
+    else await expect(date).toHaveText(period.dateLabel);
     await expect(card).toHaveAttribute('href', `/endgame/${view.mode}/${period.groupId}/`);
   }
   await expect(page.locator('[data-endgame-overview-card="moc"]')).toContainText(
@@ -320,7 +326,6 @@ test('Endgame overview 四张模式卡片直达各自展示的推荐赛期', asy
   await expect(page.locator('[data-endgame-overview-card="pf"]')).toContainText(
     '2026/08/03 – 2026/09/14'
   );
-  await expect(page.locator('[data-endgame-overview-card="aa"]')).toContainText('-');
 });
 
 test('Endgame mode archive 按真实状态共享 Current、Upcoming、Unknown 与 History 布局', async ({

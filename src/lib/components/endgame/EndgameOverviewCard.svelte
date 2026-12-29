@@ -4,6 +4,7 @@
   import type { EndgameModeView } from '$lib/domain/endgame-view';
   import { ENDGAME_MODE_META } from '$lib/domain/endgame-view';
   import EndgameModeIcon from './EndgameModeIcon.svelte';
+  import { endgamePeriodStatusMessage } from '$lib/i18n/endgame';
   import { m } from '$lib/paraglide/messages.js';
   import { localizedHref } from '$lib/i18n/routing';
 
@@ -12,7 +13,12 @@
 
   $: metadata = ENDGAME_MODE_META[mode.mode];
   $: period = mode.periods.find((candidate) => candidate.groupId === mode.recommendedGroupId);
-  $: dateLabel = period?.dateLabel ?? '-';
+  const statusColor = {
+    current: 'text-primary',
+    upcoming: 'text-info',
+    historical: 'text-muted-foreground',
+    unknown: 'text-muted-foreground'
+  };
   $: href = localizedHref(
     period ? `/endgame/${mode.mode}/${period.groupId}` : `/endgame/${mode.mode}`
   );
@@ -39,13 +45,24 @@
       <h2 class="m-0 min-w-0 text-lg leading-snug font-semibold wrap-anywhere">{mode.label}</h2>
     </Card.Header>
     <Card.Content class="endgame-overview-card__season flex flex-1 flex-col gap-2">
-      <span class="text-xs font-medium text-[var(--endgame-accent)]"
-        >{m.endgame_current_period()}</span
-      >
+      {#if period}
+        <span
+          class={`text-xs font-medium ${statusColor[period.status]}`}
+          data-endgame-overview-status={period.status}
+          >{endgamePeriodStatusMessage[period.status]()}</span
+        >
+      {/if}
       <strong class="text-xl leading-snug font-semibold wrap-anywhere"
         >{period?.name ?? m.endgame_no_period()}</strong
       >
-      <span class="text-muted-foreground text-sm wrap-anywhere tabular-nums">{dateLabel}</span>
+      {#if period && period.status !== 'unknown' && period.schedule}
+        <span
+          class="text-muted-foreground text-sm wrap-anywhere tabular-nums"
+          data-endgame-overview-date
+        >
+          {period.dateLabel}
+        </span>
+      {/if}
     </Card.Content>
     <Card.Content class="mt-auto grid gap-3">
       <Separator />

@@ -9,6 +9,7 @@
     type EndgamePeriodView
   } from '$lib/domain/endgame-view';
   import EndgameModeIcon from './EndgameModeIcon.svelte';
+  import { endgamePeriodStatusMessage } from '$lib/i18n/endgame';
   import { localizedHref } from '$lib/i18n/routing';
   import { m } from '$lib/paraglide/messages.js';
 
@@ -16,13 +17,6 @@
   export let period: EndgamePeriodView;
   export let variant: EndgamePeriodStatus;
   export let showStatus = false;
-
-  const statusLabel = {
-    current: m.endgame_period_current,
-    upcoming: m.endgame_period_upcoming,
-    historical: m.endgame_period_historical,
-    unknown: m.endgame_period_unknown
-  };
 
   $: metadata = ENDGAME_MODE_META[mode];
 </script>
@@ -59,7 +53,7 @@
         >{period.dateLabel}</span
       >
       {#if showStatus}
-        <Badge variant="outline">{statusLabel[variant]()}</Badge>
+        <Badge variant="outline">{endgamePeriodStatusMessage[variant]()}</Badge>
       {/if}
     </Card.Header>
     <Card.Content class="mt-auto grid gap-3">

@@ -21,7 +21,7 @@ describe('Endgame overview cards', () => {
             {
               groupId: 42,
               name,
-              dateLabel: 'Synthetic date',
+              dateLabel: '-',
               encounterCount: 12,
               status: 'unknown'
             }
@@ -31,13 +31,49 @@ describe('Endgame overview cards', () => {
       }
     });
     expect(body).toContain(name);
-    expect(body).toContain('Synthetic date');
+    expect(body).toContain('data-endgame-overview-status="unknown"');
+    expect(body).not.toContain('data-endgame-overview-date');
     expect(body).toContain(`href="/endgame/${mode}/42/"`);
     expect(body.match(/<a[ >]/g)).toHaveLength(1);
     expect(body.match(/data-slot="card"/g)).toHaveLength(1);
     expect(body).not.toContain('<button');
     expect(body).not.toContain('endgame-mode-icon');
   });
+  it.each(['current', 'upcoming', 'historical'] as const)(
+    'shows the selected period status %s and its scheduled date',
+    (status) => {
+      const { body } = render(EndgameOverviewCard, {
+        props: {
+          mode: {
+            mode: 'moc',
+            label: 'Synthetic mode',
+            description: '',
+            recommendedGroupId: 42,
+            periods: [
+              {
+                groupId: 99,
+                name: 'Unselected',
+                dateLabel: '-',
+                encounterCount: 0,
+                status: 'unknown'
+              },
+              {
+                groupId: 42,
+                name,
+                dateLabel: 'Synthetic date',
+                encounterCount: 1,
+                status,
+                schedule: { begin: '2026-10-01 04:00:00', end: '2026-10-02 04:00:00' }
+              }
+            ]
+          }
+        }
+      });
+      expect(body).toContain(`data-endgame-overview-status="${status}"`);
+      expect(body).toContain('Synthetic date');
+      expect(body).not.toContain('Unselected');
+    }
+  );
   it('keeps an empty mode linked to its archive', () => {
     const { body } = render(EndgameOverviewCard, {
       props: {
@@ -50,6 +86,8 @@ describe('Endgame overview cards', () => {
       }
     });
     expect(body).toContain('href="/endgame/moc/"');
+    expect(body).not.toContain('data-endgame-overview-status');
+    expect(body).not.toContain('data-endgame-overview-date');
     expect(body).not.toContain('undefined');
   });
 });
