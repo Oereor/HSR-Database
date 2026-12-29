@@ -60,7 +60,14 @@ import {
 } from './endgame-summons.js';
 import { readRaw, readTable } from './raw.js';
 import { createEnemyPhaseHpResolver } from './enemy-phase-hp.js';
-import { createEndgameConfigLoader } from './endgame-config.js';
+import {
+  challengeSlotSources,
+  createEndgameConfigLoader,
+  resolveEndgameSlots,
+  type ChallengeSlotConfig,
+  type EndgameSlotSource,
+  type TierceRow
+} from './endgame-config.js';
 import { endgamePlacements } from './endgame-occurrences.js';
 import { ENDGAME_TABLE_NAMES } from './source-requirements.js';
 import { resolvePureFictionFinalHp, resolvePureFictionHpModifier } from './pure-fiction-hp.js';
@@ -93,13 +100,10 @@ interface ChallengeGroupRow {
   MazeBuffID?: Id;
 }
 
-interface ChallengeConfigRow {
-  ID: Id;
+interface ChallengeConfigRow extends ChallengeSlotConfig {
   GroupID: Id;
   Name?: HashRef;
   Floor?: number;
-  EventIDList1?: Id[];
-  EventIDList2?: Id[];
   MazeBuffID?: Id;
 }
 
@@ -114,12 +118,6 @@ interface ChallengeBossGroupExtraRow {
   BuffList1?: Id[];
   BuffList2?: Id[];
   BuffList3?: Id[];
-}
-
-interface TierceRow {
-  PHFMCACHFIJ: Id;
-  DLCKKJFMJOB: Id;
-  HFIAAGAKFMD?: Id[];
 }
 
 export interface ScheduleRow {
@@ -305,6 +303,7 @@ interface PeakConfigRow {
   ID: Id;
   Title?: HashRef;
   EventIDList?: Id[];
+  DamageType?: unknown;
   TagList?: Id[];
 }
 
@@ -1926,15 +1925,14 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
 
   const buildSlots = async (
     mode: EndgameMode,
-    eventLists: number[][],
+    sources: EndgameSlotSource[],
     contextData: Record<string, string | number | undefined>
   ): Promise<EndgameBattleSlot[]> =>
     Promise.all(
-      eventLists
-        .map((events, index) => ({ events, slot: index + 1 }))
-        .filter(({ events }) => events.length > 0)
-        .map(async ({ events, slot }) => ({
+      resolveEndgameSlots(sources, context(mode, contextData), diagnostics).map(
+        async ({ events, slot, recommendedElements }) => ({
           slot,
+          recommendedElements,
           stages: await Promise.all(
             events.map((eventId) =>
               mode === 'pf' || mode === 'aa'
@@ -1942,7 +1940,8 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
                 : buildFixedStage(mode, eventId, { ...contextData, slot })
             )
           )
-        }))
+        })
+      )
     );
 
   const tierceFor = (
@@ -1976,11 +1975,16 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
     [...(configsByGroup.get(String(groupId)) ?? [])].sort(
       (a, b) => (a.Floor ?? a.ID) - (b.Floor ?? b.ID)
     );
-  const eventListsFor = (config: ChallengeConfigRow, tierce?: TierceRow): number[][] => {
-    const eventLists = [config.EventIDList1 ?? [], config.EventIDList2 ?? []];
-    if (tierce?.DLCKKJFMJOB === config.ID) eventLists.push(tierce.HFIAAGAKFMD ?? []);
-    return eventLists;
-  };
+  const peakSlotSource = (
+    config: PeakConfigRow,
+    events: number[] | undefined
+  ): EndgameSlotSource => ({
+    events,
+    table: 'ChallengePeakConfig',
+    rowId: config.ID,
+    field: 'DamageType',
+    damageTypes: config.DamageType
+  });
 
   const datasets = {} as EndgameDatasetByMode;
 
@@ -2053,7 +2057,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
           nameSource: neutralTextSource(config.Name),
           ...(config.Floor === undefined ? {} : { ordinal: config.Floor }),
           variant: 'floor',
-          battles: await buildSlots(mode, eventListsFor(config, tierce), {
+          battles: await buildSlots(mode, challengeSlotSources(mode, config, tierce), {
             groupId: group.GroupID,
             configId: config.ID
           }),
@@ -2194,7 +2198,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
           nameSource: neutralTextSource(config.Name),
           ...(config.Floor === undefined ? {} : { ordinal: config.Floor }),
           variant: 'floor',
-          battles: await buildSlots(mode, eventListsFor(config, tierce), {
+          battles: await buildSlots(mode, challengeSlotSources(mode, config, tierce), {
             groupId: group.GroupID,
             configId: config.ID
           }),
@@ -2315,7 +2319,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
               encounterMazeBuffId
             }
           );
-        const battles = await buildSlots(mode, eventListsFor(config, tierce), {
+        const battles = await buildSlots(mode, challengeSlotSources(mode, config, tierce), {
           groupId: group.GroupID,
           configId: config.ID
         });
@@ -2497,7 +2501,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
           groupId: group.ID,
           configId
         });
-      const battles = await buildSlots('aa', [config.EventIDList ?? []], {
+      const battles = await buildSlots('aa', [peakSlotSource(config, config.EventIDList)], {
         groupId: group.ID,
         configId,
         variant: 'preliminary'
@@ -2577,11 +2581,15 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
     };
     modifierRelations.aa.judgmentQuadrants += 1;
     modifierRelations.aa.quadrantOptions += judgmentQuadrant.options.length;
-    const normalBattles = await buildSlots('aa', [bossConfig.EventIDList ?? []], {
-      groupId: group.ID,
-      configId: group.BossLevelID,
-      variant: 'boss-normal'
-    });
+    const normalBattles = await buildSlots(
+      'aa',
+      [peakSlotSource(bossConfig, bossConfig.EventIDList)],
+      {
+        groupId: group.ID,
+        configId: group.BossLevelID,
+        variant: 'boss-normal'
+      }
+    );
     auditAaBattleEvents(normalBattles, group.ID, group.BossLevelID, 'boss-normal');
     const normalTraits = resolveAaTraits(
       bossConfig.TagList ?? [],
@@ -2600,7 +2608,7 @@ export async function buildEndgameDomain(root: string): Promise<EndgameDomain> {
       traits: normalTraits,
       judgmentQuadrantKey: judgmentQuadrant.key
     });
-    const hardBattles = await buildSlots('aa', [hard.HardEventIDList ?? []], {
+    const hardBattles = await buildSlots('aa', [peakSlotSource(bossConfig, hard.HardEventIDList)], {
       groupId: group.ID,
       configId: group.BossLevelID,
       variant: 'boss-hard'

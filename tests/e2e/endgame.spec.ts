@@ -731,13 +731,9 @@ test('AA normal/hard 共用新详情组合，并在棋局特性与波次之间�
   await expect(detail).toHaveCount(1);
   expect(
     await detail
-      .locator(':scope > *')
+      .locator(':scope > [data-endgame-mechanics], :scope > [data-aa-waves]')
       .evaluateAll((sections) =>
-        sections.map(
-          (section) =>
-            section.getAttribute('data-endgame-mechanics') ??
-            (section.hasAttribute('data-aa-waves') ? 'waves' : null)
-        )
+        sections.map((section) => section.getAttribute('data-endgame-mechanics') ?? 'waves')
       )
   ).toEqual(['chess-traits', 'judgment-quadrant', 'waves']);
   await expect(quadrant).toHaveCount(1);
@@ -775,7 +771,7 @@ test('AA normal/hard 共用新详情组合，并在棋局特性与波次之间�
   await expect(page.getByRole('heading', { name: '挑衅', exact: true })).toBeVisible();
 });
 
-test('AA 骑士正文从 debuff 棋局特性进入共享波次，且不保留冗余 wrapper 标题', async ({ page }) => {
+test('AA 骑士关卡标题先于棋局特性与共享波次', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/endgame/aa/8/?encounter=801%3Apreliminary');
   const main = page.locator('.endgame-main-content');
@@ -789,14 +785,13 @@ test('AA 骑士正文从 debuff 棋局特性进入共享波次，且不保留冗
   await expect(singleTraits.getByRole('heading', { name: '挑衅', level: 3 })).toBeVisible();
   await expect(singleTraits.locator('[data-mechanic-tone="debuff"]')).toHaveCount(1);
   expect(await gridColumnCount(singleTraits.locator('[data-mechanic-section-segments]'))).toBe(1);
-  expect(
-    await main
-      .locator('h2, h3, h4')
+  await expect(
+    knight
+      .getByRole('heading', { level: 2 })
       .first()
-      .evaluate((heading) =>
-        heading.closest('[data-endgame-mechanics]')?.getAttribute('data-endgame-mechanics')
-      )
-  ).toBe('chess-traits');
+      .locator('..')
+      .locator('[data-endgame-recommended-elements]')
+  ).toBeVisible();
 
   await page.goto('/endgame/aa/8/?encounter=802%3Apreliminary');
   const traits = page.locator('[data-endgame-mechanics="chess-traits"]');

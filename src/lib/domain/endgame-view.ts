@@ -1,5 +1,6 @@
 import { enemyDetailHref } from './enemy-view.js';
 import { formatExactDecimal } from './decimal.js';
+import type { ElementType } from './elements.js';
 import type {
   DecimalString,
   EndgameEncounter,
@@ -218,6 +219,7 @@ export interface EndgameStageView {
 
 export interface EndgameBattleSlotView {
   slot: number;
+  recommendedElements: ElementType[];
   stages: EndgameStageView[];
 }
 
@@ -713,6 +715,7 @@ function buildBattleSlotView(
 ): EndgameBattleSlotView {
   return {
     slot: battle.slot,
+    recommendedElements: battle.recommendedElements,
     stages: battle.stages.map((stage, stageIndex) => ({
       key: `${stage.stageId}-${stageIndex}`,
       index: stageIndex + 1,

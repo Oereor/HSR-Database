@@ -201,6 +201,7 @@ it('updates dictionary labels and status-based names with the same source refere
       '3': locale + ' property',
       '4': locale + ' resource',
       '5': locale + ' status',
+      '13762152268003403075': locale + ' recommended types',
       '18446744073709551614': locale + ' replacement mode',
       '18446744073709551611': locale + ' atlas label'
     };
@@ -216,6 +217,7 @@ it('updates dictionary labels and status-based names with the same source refere
     assertGameLabels(labels, locale);
     expect(labels.endgameModes.pf).toBe(locale + ' replacement mode');
     expect(labels.terms.enemyCreatures).toBe(locale + ' atlas label');
+    expect(labels.terms.recommendedTypes).toBe(locale + ' recommended types');
     expect(new Set(Object.values(labels.relicSlots))).toEqual(new Set([locale + ' slot']));
     expect(new Set(Object.values(labels.elements))).toEqual(new Set([locale + ' element']));
     expect(new Set(Object.values(labels.properties))).toEqual(new Set([locale + ' property']));

@@ -39,6 +39,7 @@ const terms = {
   bossTrait: '10198121386399022568',
   finalityAxiom: '10627054308685872738',
   arbitralQuadrant: '1543716119820417382',
+  recommendedTypes: '13762152268003403075',
   characters: ['FunctionHud', 'ID', '4', 'Name'],
   character: ['IntroData', 'ID', '4', 'Title'],
   lightCones: ['FunctionHud', 'ID', '401', 'Name'],

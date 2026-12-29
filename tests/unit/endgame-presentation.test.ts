@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderWithGameLabels as render } from '../helpers/render-with-game-labels';
 import { m } from '../../src/lib/paraglide/messages.js';
 import AsBossDossier from '../../src/lib/components/endgame/as/AsBossDossier.svelte';
+import EndgameNodeHeading from '../../src/lib/components/endgame/EndgameNodeHeading.svelte';
 import EndgameWaveLayout from '../../src/lib/components/endgame/EndgameWaveLayout.svelte';
 import EndgameEnemyCard from '../../src/lib/components/endgame/EndgameEnemyCard.svelte';
 import EndgameOverviewCard from '../../src/lib/components/endgame/EndgameOverviewCard.svelte';
@@ -65,6 +66,7 @@ function arbitrationEncounter(
     battles: [
       {
         slot: 1,
+        recommendedElements: [],
         stages: [
           {
             key: 'stage-aa',
@@ -94,9 +96,18 @@ const judgmentQuadrant: AnomalyArbitrationJudgmentQuadrantView = {
 };
 
 describe('Endgame presentation', () => {
+  it('omits recommendation metadata for an empty element list', () => {
+    const { body } = render(EndgameNodeHeading, {
+      props: { battle: { slot: 1, recommendedElements: [], stages: [] } }
+    });
+    expect(body).toContain('<h3');
+    expect(body).not.toContain('data-endgame-recommended-elements');
+  });
+
   it('flattens legacy stages into ordered wave groups while preserving each stage level', () => {
     const battle: EndgameBattleSlotView = {
       slot: 1,
+      recommendedElements: [],
       stages: [
         {
           key: 'stage-a',

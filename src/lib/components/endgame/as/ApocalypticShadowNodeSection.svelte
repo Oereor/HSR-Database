@@ -16,7 +16,7 @@
   data-as-battle-slot={battle.slot}
   data-battle-slot={battle.slot}
 >
-  <EndgameNodeHeading slot={battle.slot} />
+  <EndgameNodeHeading {battle} />
 
   <AsBossDossier stages={battle.stages} bossGuide={battle.bossGuide} />
 

@@ -1,10 +1,11 @@
+import type { ElementType } from './elements.js';
 import type { ExtraEffect } from './types';
 import type { NeutralTextSource } from './neutral';
 
 export type DecimalString = string & { readonly __decimalString: unique symbol };
 
 export type EndgameMode = 'moc' | 'pf' | 'as' | 'aa';
-export const ENDGAME_SCHEMA_VERSION = 30 as const;
+export const ENDGAME_SCHEMA_VERSION = 31 as const;
 
 export function supportsEndgameSummons(
   mode: EndgameMode,
@@ -307,6 +308,7 @@ export interface EndgameStage {
 
 export interface EndgameBattleSlot {
   slot: number;
+  recommendedElements: ElementType[];
   stages: EndgameStage[];
 }
 

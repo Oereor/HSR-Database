@@ -626,14 +626,14 @@ main {
 .enemy-resistance-subsection .semantic-icon-label__text {
   min-width: 0;
 }
-.enemy-weakness-list {
+:is(.enemy-weakness-list, .endgame-recommended-element-list) {
   --semantic-icon-image-size: 1.05rem;
 
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
 }
-.enemy-weakness-list .semantic-icon-label {
+:is(.enemy-weakness-list, .endgame-recommended-element-list) .semantic-icon-label {
   border: 1px solid color-mix(in srgb, currentColor 35%, var(--border));
   border-radius: 999px;
   background: color-mix(in srgb, var(--foreground) 3%, transparent);

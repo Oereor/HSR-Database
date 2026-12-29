@@ -118,6 +118,10 @@ The generated detail contains the template, the default MonsterID, concrete reco
 
 The static detail route accepts a browser-side `?monster=<MonsterID>` selection and preserves it during locale navigation. Summons retain the exact target MonsterID in name, weaknesses and href. Endgame occurrence identity, calculation and search grouping continue to use their existing contracts. Display names, weaknesses and outbound detail links resolve the exact concrete Monster. Catalog cards use Template identity and the default Monster's weaknesses. Search inputs include locale-specific Monster labels and stable IDs.
 
+## Endgame recommended elements
+
+Endgame schema 31 and manifest schema 95 publish ordered `recommendedElements` on each battle slot. MoC, PF and AS use the ordinary MazeConfig damage types and the validated Tierce row for slot 3. AA uses the base `ChallengePeakConfig` row for each knight and the shared `BossLevelID` base row for both kings. The existing game label projection resolves the standalone recommendation heading and the element names from each pinned TextMap.
+
 ## Endgame static phase HP
 
 Endgame period schedules resolve explicit `ScheduleDataID` and `GlobalScheduleID` foreign keys. A `GlobalScheduleID` searches only `ScheduleDataGlobal`; declaring both keys is an error. Missing or conflicting global boundaries produce structured audit warnings and leave the period schedule unknown. No date or boundary precedence is inferred from group IDs.

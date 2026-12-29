@@ -34,6 +34,7 @@ export const gameLabelTerms = [
   'bossTrait',
   'finalityAxiom',
   'arbitralQuadrant',
+  'recommendedTypes',
   'characters',
   'character',
   'lightCones',

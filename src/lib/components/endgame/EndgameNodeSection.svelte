@@ -20,6 +20,6 @@
   id={`battle-${battle.slot}`}
   data-battle-slot={battle.slot}
 >
-  <EndgameNodeHeading slot={battle.slot} />
+  <EndgameNodeHeading {battle} />
   <EndgameWaveLayout {groups} policy={waveLayout} {enemyVariant} />
 </section>
