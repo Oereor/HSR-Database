@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "turnBasedGameData": {
     "repository": "https://github.com/DimbreathBot/TurnBasedGameData.git",
-    "commit": "dde48a7383175f4f12782d145f57c3054d3a5c93"
+    "commit": "ed78bd9ee63773bd41d86ba48c4baa75bfdfce9b"
   },
   "hsrAssets": {
     "repository": "https://github.com/Oereor/HSR-Assets.git",
